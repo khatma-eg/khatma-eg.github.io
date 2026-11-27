@@ -2633,9 +2633,15 @@ function renderReaderStatus() {
   const bar = document.getElementById('r-audioprog');
   if (bar) bar.style.width = `${(R.audioFrac || 0) * 100}%`;
   const rp = document.getElementById('r-readprog');
-  if (rp && R.data) {
+  const brp = document.getElementById('r-bigreadprog');
+  if ((rp || brp) && R.data) {
     const idx = R.data.pages.indexOf(R.curPage);
-    rp.style.width = `${R.data.pages.length && idx >= 0 ? Math.round(((idx + 1) / R.data.pages.length) * 100) : 0}%`;
+    const pct = R.data.pages.length && idx >= 0 ? Math.round(((idx + 1) / R.data.pages.length) * 100) : 0;
+    for (const el of [rp, brp]) {
+      if (!el) continue;
+      el.style.width = `${pct}%`;
+      el.parentElement?.setAttribute('aria-valuenow', String(pct));
+    }
   }
 }
 function readerFooterHtml() {
@@ -2751,6 +2757,7 @@ function renderReader() {
         <svg viewBox="0 0 24 24" style="height:1.25rem;width:1.25rem" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v3a2 2 0 0 1-2 2H3" /><path d="M21 8h-3a2 2 0 0 1-2-2V3" /><path d="M3 16h3a2 2 0 0 1 2 2v3" /><path d="M16 21v-3a2 2 0 0 1 2-2h3" /></svg>
       </button>
     </div>
+    <div class="mini-progress gold" style="margin:0.5rem 0.75rem 0;flex:none" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="تقدّمك في قراءة الجزء"><i id="r-bigreadprog" style="width:0%"></i></div>
     <div class="big-notice" id="r-bignotice" style="display:none">
       <p class="xs" style="flex:1;min-width:0;font-weight:700">الصوت لا يعمل حالياً — جرّب مرة أخرى</p>
       <button type="button" class="btn btn-acc" style="padding:0.375rem 0.75rem;font-size:12px;flex:none" onclick="retryBroken()">حاول مرة أخرى</button>
