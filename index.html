@@ -296,7 +296,7 @@ ul { padding: 0; list-style: none; }
 .r-scroll.big { overflow: hidden; }
 .r-page-wrap { width: 100%; max-width: 42rem; margin: 0 auto; padding: 1.25rem 0.75rem; }
 @media (min-width: 640px) { .r-page-wrap { padding-left: 1rem; padding-right: 1rem; } }
-.r-big-wrap { display: flex; height: 100%; align-items: center; justify-content: center; container-type: size; }
+.r-big-wrap { display: flex; height: 100%; align-items: center; justify-content: center; container-type: size; position: relative; }
 .page-head-row { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; font-size: 12px; font-weight: 700; color: #5c532e; margin-bottom: 0.75rem; }
 .page-num { margin-top: 0.75rem; text-align: center; font-size: 14px; font-weight: 700; color: #5c532e; }
 .page-rel { position: relative; }
@@ -310,8 +310,12 @@ ul { padding: 0; list-style: none; }
 .edge-prev { right: 0; }
 .edge-next { left: 0; }
 /* Big mode: the turn controls carry their written labels as slim pills
-   on the page edges — «الصفحة التالية» on the LEFT, «الصفحة السابقة» on
-   the RIGHT — semi-opaque so the print stays readable beneath them. */
+   — «الصفحة التالية» on the LEFT, «الصفحة السابقة» on the RIGHT. They
+   are anchored to the big wrap's edges, in the side gutters the page
+   width reserves for them (see renderReaderPage), NEVER on top of the
+   printed page: as page children they sat mid-page over the first and
+   last glyphs of the middle lines — the «تداخل» Mohamed reported on
+   2026-11-27 («الكلام مغطي علي المصحف»). */
 .turn-pill {
   position: absolute; top: 50%; transform: translateY(-50%); z-index: 6;
   background: rgba(0,0,0,0.45); color: #fff; border-radius: 999px;
@@ -1904,37 +1908,17 @@ function exitBig() {
 }
 
 /* ---------- Page geometry (fractions of the printed page image) ---------- */
-/* Per-page vertical offsets, measured against the actual mirror PNGs
-   (ink-band analysis of all 604 pages, 2026-11-27): most pages sit
-   exactly on the shared grid below, but about one file in four renders
-   its whole text block a few thousandths of the page height lower (a
-   few: higher), which put the recitation underline through the glyphs
-   on those pages. Each value shifts the grid's first-line center for
-   that page only, by the measured amount. */
-const PAGE_Y_OFF = {
-  3:0.009, 6:0.008, 7:0.005, 9:-0.006, 16:0.007, 17:0.01, 19:0.006, 21:0.006, 24:0.007, 31:0.005,
-  34:0.005, 36:0.005, 42:0.009, 44:0.009, 49:0.007, 55:0.007, 58:0.006, 66:0.005, 77:-0.008, 82:0.005,
-  86:0.005, 87:0.005, 91:0.006, 93:0.005, 102:0.005, 106:0.006, 111:0.006, 114:0.007, 126:0.007, 130:0.008,
-  131:0.006, 132:0.006, 133:0.006, 137:0.007, 141:0.007, 145:0.005, 149:0.006, 152:0.006, 164:0.009, 171:0.006,
-  172:0.006, 175:0.006, 176:0.007, 179:0.005, 183:0.008, 193:0.005, 208:-0.008, 212:0.009, 213:0.009, 221:0.008,
-  223:0.008, 225:0.009, 226:0.005, 227:0.006, 230:0.009, 233:0.008, 234:0.006, 235:0.007, 236:0.008, 237:0.005,
-  241:0.005, 247:0.009, 251:0.005, 252:0.005, 254:0.009, 255:0.008, 259:0.006, 260:0.006, 261:0.009, 273:0.007,
-  274:0.006, 279:0.008, 283:0.007, 288:0.006, 289:0.008, 293:0.007, 297:0.005, 299:0.005, 304:0.009, 306:0.007,
-  307:0.009, 311:0.005, 320:0.008, 321:0.008, 325:0.005, 326:0.006, 327:0.006, 332:-0.006, 334:0.005, 337:0.01,
-  338:0.01, 339:0.008, 341:0.005, 342:-0.006, 343:0.005, 345:0.009, 346:0.006, 350:-0.007, 351:0.009, 353:0.01,
-  354:0.007, 355:0.006, 356:0.006, 357:0.009, 367:-0.007, 372:0.006, 377:-0.007, 378:0.006, 404:0.008, 405:0.007,
-  408:0.005, 412:0.008, 415:-0.005, 418:-0.006, 422:0.005, 424:0.01, 425:0.007, 427:0.009, 429:0.01, 430:0.01,
-  431:0.009, 432:0.005, 433:0.005, 434:0.005, 435:0.009, 437:0.007, 439:0.009, 443:0.007, 446:-0.008, 453:-0.008,
-  455:0.008, 463:0.005, 469:0.008, 470:0.006, 478:0.007, 479:0.007, 482:0.005, 488:0.008, 489:0.005, 492:0.01,
-  497:0.007, 499:-0.007, 504:0.009, 507:-0.007, 509:0.009, 515:0.005, 517:0.006, 519:0.007, 525:0.007, 526:-0.009,
-  530:0.009, 540:0.007, 546:0.008, 549:-0.008, 556:-0.007, 558:-0.007, 566:0.008, 573:0.008, 581:0.005, 585:-0.009,
-  587:-0.008, 591:-0.008, 595:-0.009
-};
+/* The shared printed-page grid, EXACTLY as in the approved preview
+   (JuzReader.tsx pageGrid): 15 line slots on a fixed grid; the two
+   opening pages (1–2) use their own narrower, shorter grid. No
+   per-page offsets — the preview's single grid is what was approved
+   and seen working. (A PAGE_Y_OFF map measured by ink-band analysis
+   was added here on 2026-11-27 and removed the same day: it made the
+   underline placement differ from the approved preview on 163
+   pages.) */
 function pageGrid(page) {
-  const off = PAGE_Y_OFF[page] || 0;
-  return page > 2
-    ? { first: 0.0393 + off, pitch: 0.0646, band: 0.058, x0: 0.038, xw: 0.929 }
-    : { first: 0.057, pitch: 0.0541, band: 0.0498, x0: 0.198, xw: 0.605 };
+  if (page <= 2) return { first: 0.057, pitch: 0.0541, band: 0.0498, x0: 0.198, xw: 0.605 };
+  return { first: 0.0393, pitch: 0.0646, band: 0.058, x0: 0.038, xw: 0.929 };
 }
 function pageSegs(page) {
   const data = R.data;
@@ -1961,13 +1945,19 @@ function ulStyle(page, r, from, to) {
   const f = from ?? r.from;
   const t = to ?? r.to;
   const center = g.first + (r.line - 1) * g.pitch;
-  const top = center + g.band / 2 - 0.0035;
-  return `position:absolute;top:${top * 100}%;height:0.5%;left:${(g.x0 + (1 - t) * g.xw) * 100}%;width:${Math.max(0.004, t - f) * g.xw * 100}%`;
+  const top = ((center + g.band / 2 - 0.0035) * 100).toFixed(2);
+  const left = ((g.x0 + (1 - t) * g.xw) * 100).toFixed(2);
+  const width = (Math.max(0.004, t - f) * g.xw * 100).toFixed(2);
+  return `position:absolute;top:${top}%;height:0.5%;left:${left}%;width:${width}%`;
 }
 function rectStyle(page, r) {
   const g = pageGrid(page);
   const center = g.first + (r.line - 1) * g.pitch;
-  return `top:${(center - g.band / 2) * 100}%;height:${g.band * 100}%;left:${(g.x0 + (1 - r.to) * g.xw) * 100}%;width:${Math.max(0.004, r.to - r.from) * g.xw * 100}%`;
+  const top = ((center - g.band / 2) * 100).toFixed(2);
+  const height = (g.band * 100).toFixed(2);
+  const left = ((g.x0 + (1 - r.to) * g.xw) * 100).toFixed(2);
+  const width = (Math.max(0.004, r.to - r.from) * g.xw * 100).toFixed(2);
+  return `top:${top}%;height:${height}%;left:${left}%;width:${width}%`;
 }
 function currentWordRect(playSeg) {
   const ayah = R.data?.ayahs[R.playIdx];
@@ -2112,10 +2102,8 @@ function pageRelInner(shown, pending) {
     const dIdx = data.pages.indexOf(R.displayPage);
     if (dIdx > 0) h += `<button type="button" class="ayah-tap edge-strip edge-prev" onclick="goPage(-1)" aria-label="الصفحة السابقة"></button>`;
     if (dIdx >= 0 && dIdx < data.pages.length - 1) h += `<button type="button" class="ayah-tap edge-strip edge-next" onclick="goPage(1)" aria-label="الصفحة التالية"></button>`;
-    if (R.big) {
-      if (dIdx > 0) h += `<button type="button" class="turn-pill turn-pill-prev" onclick="goPage(-1)" aria-label="الصفحة السابقة من المصحف">الصفحة<br />السابقة</button>`;
-      if (dIdx >= 0 && dIdx < data.pages.length - 1) h += `<button type="button" class="turn-pill turn-pill-next" onclick="goPage(1)" aria-label="الصفحة التالية من المصحف">الصفحة<br />التالية</button>`;
-    };
+    /* The labeled turn pills are NOT emitted here: they belong to the
+       big wrap, in the gutters beside the page — see renderReaderPage. */
   }
   return h;
 }
@@ -2146,10 +2134,25 @@ function renderReaderPage() {
   const pageSurahName = firstOfDisplay?.surahName ?? '';
   const turnCls = R.turnDir === 'prev' ? 'page-turn-prev' : 'page-turn-next';
   if (R.big) {
+    /* Page sizing: the width is the smaller of (wrap width minus the
+       two pill gutters) and (wrap height × the page aspect, via cqh —
+       the wrap is the size container). The dvh line is only a fallback
+       for browsers without container queries; it must never override
+       the exact cqh value. The old single value used max(cqh, dvh
+       estimate): whenever the in-flow chrome (bigbar + notice +
+       big-done) exceeded the estimated 11rem, the dvh term won and
+       the page came out taller than the space left for it, sliding
+       its top and bottom under the bars. The labeled pills are
+       children of the wrap, sitting in the reserved gutters — never
+       on the print. */
+    const dIdx = data.pages.indexOf(R.displayPage);
+    let pills = '';
+    if (shown && dIdx > 0) pills += `<button type="button" class="turn-pill turn-pill-prev" onclick="goPage(-1)" aria-label="الصفحة السابقة من المصحف">الصفحة<br />السابقة</button>`;
+    if (shown && dIdx >= 0 && dIdx < data.pages.length - 1) pills += `<button type="button" class="turn-pill turn-pill-next" onclick="goPage(1)" aria-label="الصفحة التالية من المصحف">الصفحة<br />التالية</button>`;
     wrap.innerHTML = `
-    <div class="real-page ${turnCls}" style="width:min(100%, max(61.82cqh, calc((100dvh - 11rem) * 0.6182)));aspect-ratio:1300/2103;position:relative">
+    <div class="real-page ${turnCls}" style="width:min(calc(100% - 4.8rem), calc((100dvh - 11rem) * 0.6182));width:min(calc(100% - 4.8rem), 61.82cqh);aspect-ratio:1300/2103;position:relative">
       <div class="page-rel" id="r-pagerel" style="height:100%">${pageRelInner(shown, pending)}</div>
-    </div>`;
+    </div>${pills}`;
   } else {
     wrap.innerHTML = `
     <div class="mushaf-page real-page ${turnCls}" style="padding:1rem 0.75rem">
