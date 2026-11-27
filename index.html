@@ -425,6 +425,32 @@ ul { padding: 0; list-style: none; }
 }
 .intro-play:active { transform: scale(0.98); }
 .intro-play.playing { opacity: 0.55; box-shadow: none; }
+
+/* ---------- Hifz (memorization) ---------- */
+.hifz-box { margin-top: 0.75rem; border: 1px solid var(--border); background: var(--bg); border-radius: 1rem; padding: 0.625rem 0.75rem; }
+.rep-group { display: inline-flex; gap: 0.375rem; flex-wrap: wrap; }
+.rep-btn { border: 1px solid var(--border); background: var(--surface); color: var(--dim); border-radius: 999px; padding: 0.375rem 0.75rem; font-size: 14px; font-weight: 700; min-height: 2.25rem; }
+.rep-btn.sel { border-color: var(--gold); background: var(--gold-soft); color: var(--text); }
+/* Big mode: the hifz toolbar is another overlay row under the audio
+   bar (the juz progress strip hides in hifz mode — the portion is
+   what matters — and the broken-audio notice drops below it). */
+.big-hifz {
+  position: absolute; top: calc(4.55rem + env(safe-area-inset-top, 0px)); left: 0.75rem; right: 0.75rem;
+  z-index: 30; border-radius: 1rem; background: rgba(0,0,0,0.55); padding: 0.5rem 0.625rem; color: #fff;
+  backdrop-filter: blur(4px); transition: opacity 0.25s ease;
+}
+.big-hifz .rep-btn { background: rgba(255,255,255,0.15); border-color: transparent; color: #fff; }
+.big-hifz .rep-btn.sel { background: var(--gold); color: #fff; }
+.reader.chrome-hidden .big-hifz { opacity: 0; pointer-events: none; }
+.reader.has-hifz .big-prog { display: none; }
+.reader.has-hifz .big-notice { top: calc(10.8rem + env(safe-area-inset-top, 0px)); }
+/* Tasmii' (recitation test): an opaque block in the printed page's
+   own paper colour over an ayah's line rects — the ayah is hidden
+   until its tap target (later in DOM order, so it stays clickable
+   above the covers) reveals it. */
+.tasmii-cover { position: absolute; background: #fdf8ea; border-radius: 2px; }
+.member-row { display: flex; align-items: center; gap: 0.75rem; border: 1px solid var(--border); background: var(--surface); border-radius: 1rem; padding: 0.75rem; width: 100%; text-align: start; }
+.member-row.me { border-color: var(--gold); background: var(--gold-soft); }
 </style>
 </head>
 <body>
@@ -709,6 +735,8 @@ const S = {
   khatmas: null,
   listError: false,
   khatma: null,
+  hifz: null,
+  hifzError: false,
   timer: null
 };
 const khatmaCache = new Map();
@@ -746,6 +774,23 @@ function setUrlKhatma(code) {
     const url = new URL(location.href);
     if (code) url.searchParams.set('k', code);
     else url.searchParams.delete('k');
+    url.searchParams.delete('h');
+    url.searchParams.delete('hc');
+    history.replaceState(null, '', url);
+  } catch {}
+}
+/* Hifz deep links mirror the khatma one: ?h=CODE opens a personal
+   plan, ?hc=CODE opens a circle. */
+function hifzLink(kind, code) {
+  return `${siteBase()}?${kind === 'circle' ? 'hc' : 'h'}=${encodeURIComponent(code)}`;
+}
+function setUrlHifz(kind, code) {
+  try {
+    const url = new URL(location.href);
+    url.searchParams.delete('k');
+    url.searchParams.delete('h');
+    url.searchParams.delete('hc');
+    if (code) url.searchParams.set(kind === 'circle' ? 'hc' : 'h', code);
     history.replaceState(null, '', url);
   } catch {}
 }
@@ -769,6 +814,13 @@ async function pollHome() {
     S.khatmas = list;
     S.listError = false;
     if (changed) renderHomeList();
+  } catch { /* keep showing what we have */ }
+  try {
+    const hz = await api('listHifz');
+    const hzChanged = JSON.stringify(hz) !== JSON.stringify(S.hifz);
+    S.hifz = hz;
+    S.hifzError = false;
+    if (hzChanged) renderHifzLists();
   } catch { /* keep showing what we have */ }
 }
 
@@ -872,6 +924,7 @@ async function renderHome() {
       <h2 class="h-lg" style="margin-bottom:0.75rem">الختمات</h2>
       <div id="home-list"></div>
     </section>
+    <div id="hifz-root" style="margin-top:1.75rem"></div>
   </div>`;
   renderCreateForm();
   if (S.khatmas == null && !S.listError) {
@@ -893,6 +946,14 @@ async function renderHome() {
     } catch { S.listError = true; }
     renderHomeList();
   }
+  renderHifzHome();
+  if (S.hifz == null) {
+    try {
+      S.hifz = await api('listHifz');
+      S.hifzError = false;
+    } catch { S.hifzError = true; }
+  }
+  renderHifzLists();
 }
 
 function renderHomeList() {
@@ -1654,7 +1715,8 @@ const R = {
   playIdx: -1, playWord: 0, audioFrac: 0, lastProgressKey: '',
   audioError: '', broken: false, big: true,
   busyDone: false, doneError: '', bmError: '', bmBusy: false,
-  suppressTapUntil: 0
+  suppressTapUntil: 0,
+  hifz: null, seekAyah: null, openArgs: null
 };
 const pageImgCache = new Set();
 function ensurePageImg(page) {
@@ -1682,23 +1744,32 @@ function readerSyncPart() {
   renderReaderOverlay();
 }
 function canBookmark() {
+  if (R.hifz) return false;
   return !!R.part && R.part.status !== 'available';
 }
 
-function openReader(juz) {
+function openReader(juz, opts = {}) {
   if (R.engine) { R.engine.destroy(); R.engine = null; }
   Object.assign(R, {
-    open: true, juz, part: S.khatma?.parts.find(p => p.juz === juz) ?? null,
+    open: true, juz, part: opts.hifz ? null : (S.khatma?.parts.find(p => p.juz === juz) ?? null),
     status: 'loading', data: null, curPage: 0, displayPage: null, turnDir: 'next',
     imgError: false, pendingError: false, engine: null, engineOn: false, playing: false,
     playIdx: -1, playWord: 0, audioFrac: 0, lastProgressKey: '',
     audioError: '', broken: false, big: true,
-    busyDone: false, doneError: '', bmError: '', bmBusy: false, suppressTapUntil: 0
+    busyDone: false, doneError: '', bmError: '', bmBusy: false, suppressTapUntil: 0,
+    hifz: opts.hifz ?? null,
+    seekAyah: opts.ayah ?? (opts.hifz ? { surah: opts.hifz.startSurah, ayah: opts.hifz.startAyah } : null),
+    openArgs: { juz, opts }
   });
+  /* A hifz portion can straddle a juz boundary: load every juz it
+     touches and merge their ayahs (ajza are sequential, so plain
+     concatenation keeps the recitation order). */
+  const loadList = (opts.juzList && opts.juzList.length) ? opts.juzList : [juz];
   renderReader();
   scrollViewToTop();
-  fetchJuzText(juz).then(rawAyahs => {
+  Promise.all(loadList.map(j => fetchJuzText(j))).then(lists => {
     if (!R.open || R.juz !== juz) return;
+    const rawAyahs = lists.flat();
     const ayahs = (rawAyahs ?? []).filter(a => a.page != null);
     const pages = [...new Set(ayahs.map(a => a.page))].sort((x, y) => x - y);
     const data = { ayahs, pages };
@@ -1707,6 +1778,13 @@ function openReader(juz) {
     const bm = R.part?.bookmark;
     const bmAyah = bm ? data.ayahs.find(a => a.surah === bm.surah && a.ayah === bm.ayah) : undefined;
     R.curPage = bmAyah ? bmAyah.page : data.pages[0];
+    /* A seek target (a hifz portion start, or a review range start)
+       wins over the bookmark/first page: land exactly on its page —
+       the loaded juz data carries exact printed pages. */
+    if (R.seekAyah) {
+      const t = data.ayahs.find(a => a.surah === R.seekAyah.surah && a.ayah === R.seekAyah.ayah);
+      if (t) R.curPage = t.page;
+    }
     R.displayPage = R.curPage;
     renderReader();
     if (data.pages.length) {
@@ -1724,6 +1802,8 @@ function closeReader() {
   if (R.engine) { R.engine.destroy(); R.engine = null; }
   R.open = false;
   R.big = false;
+  R.hifz = null;
+  R.seekAyah = null;
   window.clearTimeout(bigChromeTimer);
   applyBigFullscreen();
   const l = $('#reader-layer');
@@ -1910,6 +1990,20 @@ function overlayHtml() {
       out.push(`<div class="page-ul-word" style="${ulStyle(page, wr.rect, wr.start, wr.end)}"><div class="page-ul-fill" id="r-wordfill" style="width:${fillPct}%"></div></div>`);
     }
   }
+  /* Tasmii' covers go in BEFORE the tap targets: the targets are
+     later in DOM order, so they paint (and click) above the covers,
+     while the covers hide the printed text AND the gold underline of
+     every ayah the reader has not revealed yet. Because they are
+     built here in overlayHtml(), they re-apply by themselves on
+     every page turn and progress re-render. */
+  if (R.hifz && R.hifz.tasmii) {
+    for (const s of segs) {
+      if (R.hifz.revealed.has(s.idx)) continue;
+      for (const r of s.rects) {
+        out.push(`<div class="tasmii-cover" style="${rectStyle(page, r)}"></div>`);
+      }
+    }
+  }
   for (const s of segs) {
     for (const r of s.rects) {
       out.push(`<button type="button" class="ayah-tap tap-target" data-ai="${s.idx}" aria-label="تشغيل التلاوة من ${esc(data.ayahs[s.idx].surahName)} — الآية ${arNum(data.ayahs[s.idx].ayah)}" style="${rectStyle(page, r)}"></button>`);
@@ -2034,7 +2128,7 @@ function renderReaderPage() {
     wrap.innerHTML = `
     <div style="padding:5rem 0;text-align:center">
       <p style="color:var(--danger)">تعذّر تجهيز صفحات الجزء — تحقق من الاتصال وحاول مرة أخرى</p>
-      <button type="button" class="btn btn-acc" style="margin-top:1rem;padding:0.625rem 1.25rem" onclick="openReader(${R.juz})">حاول مرة أخرى</button>
+      <button type="button" class="btn btn-acc" style="margin-top:1rem;padding:0.625rem 1.25rem" onclick="retryReaderOpen()">حاول مرة أخرى</button>
     </div>`;
     return;
   }
@@ -2102,6 +2196,10 @@ function renderBmpagePill() {
   <button type="button" class="bm-page-btn" ${at || R.bmBusy ? 'disabled' : ''} aria-pressed="${at}" onclick="plantPageBookmark()">
     ${at ? 'علامة وقوفك عند هذه الصفحة ✓' : R.bmBusy ? 'جارٍ حفظ العلامة…' : 'علّم وقوفك عند هذه الصفحة'}
   </button>`;
+}
+function retryReaderOpen() {
+  const args = R.openArgs ?? { juz: R.juz, opts: {} };
+  openReader(args.juz, args.opts);
 }
 function pageAtDelta(delta) {
   const data = R.data;
@@ -2414,8 +2512,39 @@ function computePlayWord(ayah, frac, sec) {
   const totalLineWords = ayah.lines ? ayah.lines.reduce((sum, t) => sum + t[3], 0) : 0;
   return frac * totalLineWords;
 }
+/* Hifz repeat: the engine is gapless and has no per-ayah "ended"
+   hook, so a finished ayah is detected here — the progress index
+   advancing one step past the ayah we were tracking. If that ayah
+   is inside the portion and still owes repeats, seek the engine
+   back to its start (its buffer pipeline restarts from there);
+   repeat 0 means ∞ — loop until the reader taps another ayah or
+   pauses. When the portion's LAST ayah finishes its repeats,
+   playback pauses instead of running on into what comes after. */
+function hifzProgressHook(idx) {
+  const hz = R.hifz;
+  if (!hz || !R.engine || !R.data) return false;
+  if (hz.fromIdx == null) {
+    hz.fromIdx = R.data.ayahs.findIndex(a => a.surah === hz.startSurah && a.ayah === hz.startAyah);
+    hz.toIdx = R.data.ayahs.findIndex(a => a.surah === hz.endSurah && a.ayah === hz.endAyah);
+  }
+  if (hz.hpIdx == null || idx < hz.hpIdx) { hz.hpIdx = idx; hz.hpCount = 1; return false; }
+  if (idx === hz.hpIdx) return false;
+  if (idx !== hz.hpIdx + 1) { hz.hpIdx = idx; hz.hpCount = 1; return false; }
+  const finished = hz.hpIdx;
+  const inPortion = hz.fromIdx >= 0 && finished >= hz.fromIdx && finished <= hz.toIdx;
+  if (inPortion && (hz.repeat === 0 || hz.hpCount < hz.repeat)) {
+    hz.hpCount += 1;
+    R.engine.seekTo(finished);
+    return true; /* this tick's position is stale after the seek */
+  }
+  hz.hpIdx = idx;
+  hz.hpCount = 1;
+  if (inPortion && finished === hz.toIdx) R.engine.setPlaying(false);
+  return false;
+}
 function onEngineProgress(idx, frac, sec) {
   if (!R.data) return;
+  if (hifzProgressHook(idx)) return;
   const ayah = R.data.ayahs[idx];
   R.playIdx = idx;
   R.playWord = computePlayWord(ayah, frac, sec);
@@ -2441,6 +2570,7 @@ function startEngineFrom(idx) {
   R.playWord = 0;
   R.audioFrac = R.data.ayahs.length ? idx / R.data.ayahs.length : 0;
   R.lastProgressKey = '';
+  if (R.hifz) { R.hifz.hpIdx = idx; R.hifz.hpCount = 1; R.hifz.fromIdx = null; R.hifz.toIdx = null; }
   const eng = makeEngine(R.data.ayahs, idx, {
     onProgress: (i, f, s) => { if (R.engine === eng) onEngineProgress(i, f, s); },
     onEnded: () => {
@@ -2478,10 +2608,15 @@ function readerTogglePlay() {
   R.audioError = '';
   if (!R.engine) {
     let start = 0;
-    const bm = R.part?.bookmark;
-    if (bm) {
-      const i = R.data.ayahs.findIndex(a => a.surah === bm.surah && a.ayah === bm.ayah);
-      if (i >= 0) start = i;
+    if (R.hifz) {
+      const si = R.data.ayahs.findIndex(a => a.surah === R.hifz.startSurah && a.ayah === R.hifz.startAyah);
+      if (si >= 0) start = si;
+    } else {
+      const bm = R.part?.bookmark;
+      if (bm) {
+        const i = R.data.ayahs.findIndex(a => a.surah === bm.surah && a.ayah === bm.ayah);
+        if (i >= 0) start = i;
+      }
     }
     startEngineFrom(start);
     enterBig();
@@ -2501,6 +2636,13 @@ function retryBroken() {
 function onAyahTap(ai) {
   const a = R.data?.ayahs[ai];
   if (!a) return;
+  /* Tasmii' mode: a tap on a covered ayah REVEALS it (a self-test,
+     not a recitation jump) — and only that ayah. */
+  if (R.hifz && R.hifz.tasmii) {
+    R.hifz.revealed.add(ai);
+    renderReaderOverlay();
+    return;
+  }
   // No view change on tap: only the recitation jumps (and, on a part
   // the reader holds, the bookmark plants where they tapped).
   if (canBookmark()) void saveBookmark(a.surah, a.ayah);
@@ -2605,6 +2747,7 @@ function renderReaderStatus() {
   }
 }
 function readerFooterHtml() {
+  if (R.hifz) return '';
   const part = R.part;
   if (!part) return '';
   if (part.status === 'reserved') {
@@ -2654,11 +2797,18 @@ function renderReaderChrome() {
   if (bn) bn.style.display = R.broken ? '' : 'none';
   const foot = document.getElementById('r-footer-inner');
   if (foot) foot.innerHTML = readerFooterHtml();
+  const hzEl = document.getElementById('r-hifz');
+  if (hzEl) hzEl.innerHTML = R.hifz ? hifzBarHtml(false) : '';
+  const bhz = document.getElementById('r-bighifz');
+  if (bhz) {
+    bhz.style.display = R.hifz ? '' : 'none';
+    bhz.innerHTML = R.hifz ? hifzBarHtml(true) : '';
+  }
   const bd = document.getElementById('r-bigdone');
   if (bd) {
-    bd.innerHTML = part?.status === 'reserved' ? `
+    bd.innerHTML = R.hifz ? '' : (part?.status === 'reserved' ? `
       <button type="button" ${R.busyDone ? 'disabled' : ''} onclick="readerMarkDone()">${R.busyDone ? 'جارٍ الحفظ…' : `خلصت قراءة الجزء ${arNum(part.juz)} ✓`}</button>
-      ${R.doneError ? `<p style="margin-top:0.5rem;border-radius:999px;background:rgba(0,0,0,0.7);padding:0.25rem 0.75rem;text-align:center;font-size:12px;font-weight:700;color:#fff">${esc(R.doneError)}</p>` : ''}` : '';
+      ${R.doneError ? `<p style="margin-top:0.5rem;border-radius:999px;background:rgba(0,0,0,0.7);padding:0.25rem 0.75rem;text-align:center;font-size:12px;font-weight:700;color:#fff">${esc(R.doneError)}</p>` : ''}` : '');
   }
   renderReaderStatus();
 }
@@ -2668,7 +2818,7 @@ function renderReader() {
   const juzName = JUZ_NAMES[R.juz - 1];
   const big = R.big;
   layer.innerHTML = `
-  <div class="reader" role="dialog" aria-modal="true" aria-label="قراءة الجزء ${arNum(R.juz)}">
+  <div class="reader${R.hifz ? ' has-hifz' : ''}" role="dialog" aria-modal="true" aria-label="قراءة الجزء ${arNum(R.juz)}">
     ${big ? '' : `
     <header class="r-head">
       <div class="r-inner">
@@ -2702,6 +2852,7 @@ function renderReader() {
         </div>
         <div id="r-bm"></div>
         <p class="err-text" id="r-bmerr" style="font-size:12px;margin-top:0.25rem;text-align:center;display:none"></p>
+        <div id="r-hifz"></div>
         <div class="mini-progress gold" style="margin-top:0.75rem" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="تقدّمك في قراءة الجزء"><i id="r-readprog" style="width:0%"></i></div>
       </div>
     </header>`}
@@ -2721,7 +2872,8 @@ function renderReader() {
     <div class="big-notice" id="r-bignotice" style="display:none">
       <p class="xs" style="flex:1;min-width:0;font-weight:700">الصوت لا يعمل حالياً — جرّب مرة أخرى</p>
       <button type="button" class="btn btn-acc" style="padding:0.375rem 0.75rem;font-size:12px;flex:none" onclick="retryBroken()">حاول مرة أخرى</button>
-    </div>` : ''}
+    </div>
+    <div class="big-hifz" id="r-bighifz" style="display:none"></div>` : ''}
     <div class="r-scroll ${big ? 'big' : ''}">
       ${big
         ? `<div class="r-big-wrap" id="r-pagewrap"></div>`
@@ -2736,10 +2888,742 @@ function renderReader() {
   if (R.big) showBigChrome(); else window.clearTimeout(bigChromeTimer);
 }
 
+/* ================= HIFZ — memorization plans & circles =================
+   A personal plan (خطة) or a group circle (حلقة) picks a target —
+   one surah or one juz — and a daily portion (ورد) of new ayahs.
+   The reader gains a hifz mode for the portion: per-ayah repeat,
+   tasmii' (the printed text covered until tapped), and one button
+   that marks the whole portion memorized. Memorized ayahs come back
+   as reviews on the backend's spaced schedule (nextReview dates);
+   the plan/circle views list what is due today. All state lives in
+   the same Apps Script backend (see the HIFZ actions in Code.gs). */
+
+/* ---------- Reference data (standard Madinah mushaf figures) ---------- */
+const SURAH_AYAHS = [7,286,200,176,120,165,206,75,129,109,123,111,43,52,99,128,111,110,98,135,112,78,118,64,77,227,93,88,69,60,34,30,73,54,45,83,182,88,75,85,54,53,89,59,37,35,38,29,18,45,60,49,62,55,78,96,29,22,24,13,14,11,11,18,12,12,30,52,52,44,28,28,20,56,40,31,50,40,46,42,29,19,36,25,22,17,19,26,30,20,15,21,11,8,8,19,5,8,8,11,11,8,3,9,5,4,7,3,6,3,5,4,5,6];
+const SURAH_NAMES = ['الفاتحة','البقرة','آل عمران','النساء','المائدة','الأنعام','الأعراف','الأنفال','التوبة','يونس','هود','يوسف','الرعد','إبراهيم','الحجر','النحل','الإسراء','الكهف','مريم','طه','الأنبياء','الحج','المؤمنون','النور','الفرقان','الشعراء','النمل','القصص','العنكبوت','الروم','لقمان','السجدة','الأحزاب','سبأ','فاطر','يس','الصافات','ص','الزمر','غافر','فصلت','الشورى','الزخرف','الدخان','الجاثية','الأحقاف','محمد','الفتح','الحجرات','ق','الذاريات','الطور','النجم','القمر','الرحمن','الواقعة','الحديد','المجادلة','الحشر','الممتحنة','الصف','الجمعة','المنافقون','التغابن','الطلاق','التحريم','الملك','القلم','الحاقة','المعارج','نوح','الجن','المزمل','المدثر','القيامة','الإنسان','المرسلات','النبأ','النازعات','عبس','التكوير','الانفطار','المطففين','الانشقاق','البروج','الطارق','الأعلى','الغاشية','الفجر','البلد','الشمس','الليل','الضحى','الشرح','التين','العلق','القدر','البينة','الزلزلة','العاديات','القارعة','التكاثر','العصر','الهمزة','الفيل','قريش','الماعون','الكوثر','الكافرون','النصر','المسد','الإخلاص','الفلق','الناس'];
+const JUZ_STARTS = [[1,1],[2,142],[2,253],[3,93],[4,24],[4,148],[5,82],[6,111],[7,88],[8,41],[9,93],[11,6],[12,53],[15,1],[17,1],[18,75],[21,1],[23,1],[25,21],[27,56],[29,46],[33,31],[36,28],[39,32],[41,47],[46,1],[51,31],[58,1],[67,1],[78,1]];
+const SURAH_START_PAGE = [1,2,50,77,106,128,151,177,187,208,221,235,249,255,262,267,282,293,305,312,322,332,342,350,359,367,377,385,396,404,411,415,418,428,434,440,446,453,458,467,477,483,489,496,499,502,507,511,515,518,520,523,526,528,531,534,537,542,545,549,551,553,554,556,558,560,562,564,566,568,570,572,574,575,577,578,580,582,583,585,586,587,587,589,590,591,592,592,593,594,595,595,596,596,597,597,598,598,599,599,600,600,601,601,601,602,602,602,603,603,603,604,604,604];
+const JUZ_ORDINALS = ['الأول','الثاني','الثالث','الرابع','الخامس','السادس','السابع','الثامن','التاسع','العاشر','الحادي عشر','الثاني عشر','الثالث عشر','الرابع عشر','الخامس عشر','السادس عشر','السابع عشر','الثامن عشر','التاسع عشر','العشرون','الحادي والعشرون','الثاني والعشرون','الثالث والعشرون','الرابع والعشرون','الخامس والعشرون','السادس والعشرون','السابع والعشرون','الثامن والعشرون','التاسع والعشرون','الثلاثون'];
+
+function juzOf(surah, ayah) {
+  let j = 1;
+  for (let i = 0; i < 30; i++) {
+    const [s, a] = JUZ_STARTS[i];
+    if (surah > s || (surah === s && ayah >= a)) j = i + 1;
+    else break;
+  }
+  return j;
+}
+/* Fallback page estimate for an ayah: the reader itself always uses
+   the exact pages from its loaded juz data (every ayah record the
+   reader loads carries its printed page), so this is only a
+   last-resort approximation — the page its surah begins on. */
+function ayahPageEstimate(surah, ayah) {
+  return SURAH_START_PAGE[surah - 1] ?? 1;
+}
+const targetSeqCache = new Map();
+function targetSeq(targetType, targetRef) {
+  const key = `${targetType}:${targetRef}`;
+  if (targetSeqCache.has(key)) return targetSeqCache.get(key);
+  const seq = [];
+  if (targetType === 'surah') {
+    const n = SURAH_AYAHS[targetRef - 1];
+    for (let a = 1; a <= n; a++) seq.push({ surah: targetRef, ayah: a });
+  } else {
+    const [ss, sa] = JUZ_STARTS[targetRef - 1];
+    let end;
+    if (targetRef === 30) end = { surah: 114, ayah: SURAH_AYAHS[113] };
+    else {
+      const [ns, na] = JUZ_STARTS[targetRef];
+      end = na > 1 ? { surah: ns, ayah: na - 1 } : { surah: ns - 1, ayah: SURAH_AYAHS[ns - 2] };
+    }
+    for (let s = ss; s <= end.surah; s++) {
+      const from = s === ss ? sa : 1;
+      const to = s === end.surah ? end.ayah : SURAH_AYAHS[s - 1];
+      for (let a = from; a <= to; a++) seq.push({ surah: s, ayah: a });
+    }
+  }
+  targetSeqCache.set(key, seq);
+  return seq;
+}
+function targetLabel(targetType, targetRef) {
+  return targetType === 'surah'
+    ? `سورة ${SURAH_NAMES[targetRef - 1]}`
+    : `الجزء ${JUZ_ORDINALS[targetRef - 1]}`;
+}
+function todayCairo() {
+  try {
+    return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  } catch {
+    return new Date().toISOString().slice(0, 10);
+  }
+}
+function posLabel(surah, ayah) { return `سورة ${SURAH_NAMES[surah - 1]} — الآية ${arNum(ayah)}`; }
+function rangeLabel(seg) {
+  return seg.fromAyah === seg.toAyah
+    ? posLabel(seg.surah, seg.fromAyah)
+    : `سورة ${SURAH_NAMES[seg.surah - 1]} — الآيات ${arNum(seg.fromAyah)} إلى ${arNum(seg.toAyah)}`;
+}
+function portionLabel(w) {
+  const f = w.portion[0], l = w.portion[w.portion.length - 1];
+  if (!f) return '';
+  if (f.surah === l.surah && f.ayah === l.ayah) return posLabel(f.surah, f.ayah);
+  if (f.surah === l.surah) return `سورة ${SURAH_NAMES[f.surah - 1]} — الآيات ${arNum(f.ayah)} إلى ${arNum(l.ayah)}`;
+  return `من ${posLabel(f.surah, f.ayah)} إلى ${posLabel(l.surah, l.ayah)}`;
+}
+
+/* The day's work for one owner (a plan, or one circle member):
+   the next dailyAyahs unmemorized ayahs in target order, plus the
+   review ranges whose nextReview is due (grouped per surah). */
+function computeWird(targetType, targetRef, dailyAyahs, progress) {
+  const seq = targetSeq(targetType, targetRef);
+  const memo = new Map();
+  for (const r of progress || []) memo.set(`${r.surah}:${r.ayah}`, r);
+  let memorizedCount = 0;
+  let startIdx = -1;
+  let lastPos = null;
+  seq.forEach((p, i) => {
+    if (memo.has(`${p.surah}:${p.ayah}`)) { memorizedCount += 1; lastPos = p; }
+    else if (startIdx === -1) startIdx = i;
+  });
+  const doneAll = startIdx === -1;
+  const portion = doneAll ? [] : seq.slice(startIdx, startIdx + Math.max(1, dailyAyahs || 5));
+  const segments = [];
+  for (const p of portion) {
+    const last = segments[segments.length - 1];
+    if (last && last.surah === p.surah && last.toAyah === p.ayah - 1) last.toAyah = p.ayah;
+    else segments.push({ surah: p.surah, fromAyah: p.ayah, toAyah: p.ayah });
+  }
+  const today = todayCairo();
+  const dueRows = (progress || [])
+    .filter(r => r.nextReview && r.nextReview <= today)
+    .slice().sort((a, b) => a.surah - b.surah || a.ayah - b.ayah);
+  const reviews = [];
+  for (const r of dueRows) {
+    const last = reviews[reviews.length - 1];
+    if (last && last.surah === r.surah && last.toAyah === r.ayah - 1) last.toAyah = r.ayah;
+    else reviews.push({ surah: r.surah, fromAyah: r.ayah, toAyah: r.ayah });
+  }
+  return { total: seq.length, memorizedCount, doneAll, portion, segments, reviews, lastPos };
+}
+
+/* ---------- Home: create forms + lists ---------- */
+const HF = {
+  name: '', targetType: 'surah', surah: 1, juz: 1, daily: 5,
+  cTitle: '', cTargetType: 'surah', cSurah: 1, cJuz: 1, cDaily: 5,
+  code: '', busy: false, error: '', codeError: ''
+};
+function surahOptions(sel) {
+  return SURAH_NAMES.map((n, i) => `<option value="${i + 1}" ${sel === i + 1 ? 'selected' : ''}>${arNum(i + 1)} — ${n} (${arNum(SURAH_AYAHS[i])} آية)</option>`).join('');
+}
+function juzOptions(sel) {
+  return JUZ_NAMES.map((n, i) => `<option value="${i + 1}" ${sel === i + 1 ? 'selected' : ''}>الجزء ${JUZ_ORDINALS[i]} — «${n}»</option>`).join('');
+}
+function hifzTargetFields(c) {
+  const tt = c ? HF.cTargetType : HF.targetType;
+  return `
+  <div>
+    <span class="lbl">الهدف</span>
+    <div class="radio-grid" role="radiogroup" aria-label="نوع الهدف">
+      <button type="button" role="radio" aria-checked="${tt === 'surah'}" onclick="hfSetTargetType(${c ? 1 : 0}, 'surah')" class="radio-mini ${tt === 'surah' ? 'sel-acc' : ''}">سورة</button>
+      <button type="button" role="radio" aria-checked="${tt === 'juz'}" onclick="hfSetTargetType(${c ? 1 : 0}, 'juz')" class="radio-mini ${tt === 'juz' ? 'sel-acc' : ''}">جزء كامل</button>
+    </div>
+    <div style="margin-top:0.5rem">
+      ${tt === 'surah'
+        ? `<select class="inp" aria-label="اختر السورة" onchange="HF.${c ? 'cSurah' : 'surah'}=Number(this.value)">${surahOptions(c ? HF.cSurah : HF.surah)}</select>`
+        : `<select class="inp" aria-label="اختر الجزء" onchange="HF.${c ? 'cJuz' : 'juz'}=Number(this.value)">${juzOptions(c ? HF.cJuz : HF.juz)}</select>`}
+    </div>
+  </div>`;
+}
+function hfSetTargetType(c, tt) {
+  if (c) HF.cTargetType = tt; else HF.targetType = tt;
+  HF.error = '';
+  renderHifzHome();
+}
+function renderHifzHome() {
+  const root = $('#hifz-root');
+  if (!root) return;
+  root.innerHTML = `
+  <section aria-label="حفظ القرآن">
+    <h2 class="h-lg" style="margin-bottom:0.25rem">حفظ القرآن</h2>
+    <p class="sm dim">خطة حفظ على قدّك: ورد يومي صغير، تكرار بالتلاوة لحد ما يثبت، تسميع، ومراجعة في معادها — لوحدك أو في حلقة مع أهلك وأصحابك.</p>
+    <div class="card" style="margin-top:0.75rem">
+      <h3 class="h-base">خطة حفظ فردية</h3>
+      <div style="margin-top:0.75rem;display:flex;flex-direction:column;gap:0.75rem">
+        <div>
+          <label class="lbl" for="hf-name">اسمك</label>
+          <input id="hf-name" class="inp" value="${esc(HF.name)}" oninput="HF.name=this.value" placeholder="اكتب اسمك" />
+        </div>
+        ${hifzTargetFields(false)}
+        <div>
+          <label class="lbl" for="hf-daily">الورد اليومي (عدد الآيات)</label>
+          <input id="hf-daily" class="inp" type="number" min="1" max="50" value="${HF.daily}" oninput="HF.daily=Number(this.value)" dir="ltr" style="text-align:center" />
+        </div>
+      </div>
+      <button type="button" class="btn btn-acc btn-block" style="margin-top:1rem" ${HF.busy ? 'disabled' : ''} onclick="hfCreatePlan()">${HF.busy ? 'جارٍ الإنشاء…' : 'إنشاء خطة حفظ'}</button>
+    </div>
+    <div class="card" style="margin-top:0.75rem">
+      <h3 class="h-base">حلقة حفظ جماعية</h3>
+      <div style="margin-top:0.75rem;display:flex;flex-direction:column;gap:0.75rem">
+        <div>
+          <label class="lbl" for="hf-ctitle">اسم الحلقة</label>
+          <input id="hf-ctitle" class="inp" value="${esc(HF.cTitle)}" oninput="HF.cTitle=this.value" placeholder="مثال: حلقة العائلة — حلقة الصحاب" />
+        </div>
+        ${hifzTargetFields(true)}
+        <div>
+          <label class="lbl" for="hf-cdaily">الورد اليومي لكل عضو (عدد الآيات)</label>
+          <input id="hf-cdaily" class="inp" type="number" min="1" max="50" value="${HF.cDaily}" oninput="HF.cDaily=Number(this.value)" dir="ltr" style="text-align:center" />
+        </div>
+      </div>
+      <button type="button" class="btn btn-acc btn-block" style="margin-top:1rem" ${HF.busy ? 'disabled' : ''} onclick="hfCreateCircle()">${HF.busy ? 'جارٍ الإنشاء…' : 'إنشاء حلقة حفظ'}</button>
+    </div>
+    <div class="card" style="margin-top:0.75rem">
+      <h3 class="h-base">معك رمز خطة أو حلقة حفظ؟</h3>
+      <div class="join-row">
+        <input id="hf-code" class="inp join-inp" dir="ltr" placeholder="الرمز" value="${esc(HF.code)}" oninput="HF.code=this.value;HF.codeError=''" aria-label="رمز خطة أو حلقة الحفظ" />
+        <button type="button" class="btn btn-acc btn-pad" style="flex:none" onclick="hfOpenByCode()">افتح</button>
+      </div>
+      <p class="err-text" style="margin-top:0.5rem">${esc(HF.codeError)}</p>
+    </div>
+    ${HF.error ? `<p class="err-text" style="margin-top:0.5rem">${esc(HF.error)}</p>` : ''}
+    <div id="hifz-lists" style="margin-top:1rem"></div>
+  </section>`;
+  renderHifzLists();
+}
+function renderHifzLists() {
+  const el = $('#hifz-lists');
+  if (!el) return;
+  if (S.hifzError && S.hifz == null) {
+    el.innerHTML = '<p class="sm" style="text-align:center;padding:0.75rem 0"><span class="err-text">تعذّر تحميل خطط وحلقات الحفظ — حاول مرة أخرى</span></p>';
+    return;
+  }
+  if (S.hifz == null) {
+    el.innerHTML = '<p class="sm dim" style="text-align:center;padding:0.75rem 0">جارٍ التحميل…</p>';
+    return;
+  }
+  const plans = S.hifz.plans || [];
+  const circles = S.hifz.circles || [];
+  let h = '';
+  if (plans.length) {
+    h += `<h3 class="h-base" style="margin:0.5rem 0 0.75rem">خطط الحفظ</h3><div style="display:flex;flex-direction:column;gap:0.75rem">${plans.map(hifzPlanCardHtml).join('')}</div>`;
+  }
+  if (circles.length) {
+    h += `<h3 class="h-base" style="margin:1.25rem 0 0.75rem">حلقات الحفظ</h3><div style="display:flex;flex-direction:column;gap:0.75rem">${circles.map(hifzCircleCardHtml).join('')}</div>`;
+  }
+  if (!plans.length && !circles.length) {
+    h = '<p class="card-dashed sm dim">لا توجد خطط أو حلقات حفظ بعد — أنشئ أول خطة من فوق وابدأ وردك النهاردة.</p>';
+  }
+  el.innerHTML = h;
+}
+function hifzPlanCardHtml(p) {
+  const total = targetSeq(p.targetType, p.targetRef).length;
+  const done = Number(p.memorizedCount || 0);
+  const pct = total ? Math.round((done / total) * 100) : 0;
+  return `
+  <button type="button" class="card kcard" onclick="openHifzPlan('${p.code}')" aria-label="افتح خطة حفظ ${esc(p.name)} — ${targetLabel(p.targetType, p.targetRef)}">
+    <div class="row-badges">
+      <span class="badge badge-acc">خطة فردية</span>
+      <code class="code-chip">${esc(p.code)}</code>
+    </div>
+    <h3>${esc(p.name)}</h3>
+    <p class="sm dim" style="margin-top:0.125rem">الهدف: ${targetLabel(p.targetType, p.targetRef)} · الورد اليومي ${arNum(p.dailyAyahs)} آيات</p>
+    <div class="progress" style="margin-top:0.75rem" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="تقدّم الحفظ">
+      <i style="width:${pct}%"></i>
+    </div>
+    <p class="sm dim" style="margin-top:0.5rem">حفظت ${arNum(done)} من ${arNum(total)} آية · ${arNum(pct)}٪</p>
+  </button>`;
+}
+function hifzCircleCardHtml(c) {
+  return `
+  <button type="button" class="card kcard" onclick="openHifzCircle('${c.code}')" aria-label="افتح حلقة حفظ ${esc(c.title)} — ${targetLabel(c.targetType, c.targetRef)}">
+    <div class="row-badges">
+      <span class="badge badge-gold">حلقة جماعية</span>
+      <code class="code-chip">${esc(c.code)}</code>
+    </div>
+    <h3>${esc(c.title)}</h3>
+    <p class="sm dim" style="margin-top:0.125rem">الهدف: ${targetLabel(c.targetType, c.targetRef)} · الورد اليومي ${arNum(c.dailyAyahs)} آيات · ${arNum(c.memberCount || 0)} أعضاء</p>
+  </button>`;
+}
+function hfClampDaily(v) {
+  const n = Math.round(Number(v) || 0);
+  return Math.min(50, Math.max(1, n || 5));
+}
+async function hfCreatePlan() {
+  HF.error = '';
+  const name = HF.name.trim();
+  if (!name) { HF.error = 'اكتب اسمك أولاً'; renderHifzHome(); return; }
+  HF.busy = true;
+  renderHifzHome();
+  try {
+    const r = await api('createHifzPlan', {
+      name,
+      targetType: HF.targetType,
+      targetRef: HF.targetType === 'surah' ? HF.surah : HF.juz,
+      dailyAyahs: hfClampDaily(HF.daily)
+    });
+    HF.busy = false;
+    if (S.hifz) S.hifz.plans = [Object.assign({}, r.plan, { memorizedCount: 0 }), ...(S.hifz.plans || [])];
+    openHifzPlan(r.plan.code);
+  } catch (e) {
+    HF.busy = false;
+    HF.error = e instanceof Error ? e.message : 'حدث خطأ — حاول مرة أخرى';
+    renderHifzHome();
+  }
+}
+async function hfCreateCircle() {
+  HF.error = '';
+  const title = HF.cTitle.trim();
+  if (!title) { HF.error = 'اكتب اسم الحلقة أولاً'; renderHifzHome(); return; }
+  HF.busy = true;
+  renderHifzHome();
+  try {
+    const r = await api('createHifzCircle', {
+      title,
+      targetType: HF.cTargetType,
+      targetRef: HF.cTargetType === 'surah' ? HF.cSurah : HF.cJuz,
+      dailyAyahs: hfClampDaily(HF.cDaily)
+    });
+    HF.busy = false;
+    if (S.hifz) S.hifz.circles = [Object.assign({}, r.circle, { memberCount: 0 }), ...(S.hifz.circles || [])];
+    openHifzCircle(r.circle.code);
+  } catch (e) {
+    HF.busy = false;
+    HF.error = e instanceof Error ? e.message : 'حدث خطأ — حاول مرة أخرى';
+    renderHifzHome();
+  }
+}
+async function hfOpenByCode() {
+  const code = HF.code.trim().toUpperCase();
+  if (!code) { HF.codeError = 'اكتب الرمز أولاً'; renderHifzHome(); return; }
+  HF.codeError = '';
+  try {
+    const rp = await api('getHifz', { kind: 'plan', code });
+    if (rp.found) { openHifzPlan(code); return; }
+    const rc = await api('getHifz', { kind: 'circle', code });
+    if (rc.found) { openHifzCircle(code); return; }
+    HF.codeError = 'لم نجد خطة ولا حلقة حفظ بهذا الرمز — تأكد منه وحاول مرة أخرى';
+  } catch {
+    HF.codeError = 'حدث خطأ — حاول مرة أخرى';
+  }
+  renderHifzHome();
+}
+
+/* ---------- Shared: not-found / wird card / share ---------- */
+function renderHifzNotFound(what) {
+  $('#app').innerHTML = `<div class="main"><div style="padding:4rem 0;text-align:center">
+    <p style="font-size:18px;font-weight:700">لم نجد ${what} بهذا الرمز</p>
+    <p class="sm dim" style="margin-top:0.25rem">تأكد من الرمز وحاول مرة أخرى</p>
+    <button type="button" class="btn btn-acc btn-pad" style="margin-top:1.25rem" onclick="goHome()">عودة للرئيسية</button>
+  </div></div>`;
+}
+const HR = { busy: false };
+function wirdCardHtml(src, w) {
+  let h = `<section class="card" aria-label="ورد النهاردة">
+    <h2 class="h-base">ورد النهاردة</h2>`;
+  if (w.doneAll) {
+    h += `<p class="sm" style="margin-top:0.5rem;border-radius:0.75rem;background:var(--accent-soft);padding:0.75rem;text-align:center"><strong>ماشاء الله، خلّصت الهدف كله</strong><br /><span class="dim">راجع اللي حفظته من قائمة المراجعة تحت عشان الحفظ يثبت</span></p>`;
+  } else {
+    h += `<p class="sm" style="margin-top:0.5rem">حفظ جديد: <strong>${portionLabel(w)}</strong> (${arNum(w.portion.length)} ${w.portion.length === 1 ? 'آية' : 'آيات'})</p>
+    <button type="button" class="btn btn-acc btn-block" style="margin-top:0.75rem" onclick="startHifzWird('${src}')">ابدأ الحفظ</button>
+    <p class="xs dim" style="margin-top:0.5rem;text-align:center;line-height:1.6">هيفتح المصحف عند أول آية في الورد — كرّر كل آية بالتلاوة لحد ما تثبت، وجرّب «التسميع» وانت بتسمّع من حفظك، ولما تخلّص دوس «حفظت الورد ده»</p>`;
+  }
+  h += `<h3 class="h-base" style="margin-top:1.25rem">مراجعة مستحقة</h3>`;
+  if (!w.reviews.length) {
+    h += `<p class="sm dim" style="margin-top:0.25rem">مفيش مراجعة مستحقة النهاردة</p>`;
+  } else {
+    h += `<div style="display:flex;flex-direction:column;gap:0.5rem;margin-top:0.5rem">${w.reviews.map((r, i) => `
+      <div class="member-row">
+        <span class="sm" style="flex:1;min-width:0;font-weight:700">${rangeLabel(r)}</span>
+        <button type="button" class="btn btn-outline-acc" style="padding:0.375rem 0.75rem;font-size:14px;flex:none" onclick="hifzOpenReview('${src}', ${i})">افتح</button>
+        <button type="button" class="btn btn-acc" style="padding:0.375rem 0.75rem;font-size:14px;flex:none" ${HR.busy ? 'disabled' : ''} onclick="hifzMarkReviewed('${src}', ${i})">${HR.busy ? 'جارٍ الحفظ…' : 'راجعتها ✓'}</button>
+      </div>`).join('')}</div>`;
+  }
+  return h + '</section>';
+}
+function hifzOpenReview(src, i) {
+  const w = (src === 'plan' ? HP : HC).wird;
+  const r = w?.reviews[i];
+  if (!r) return;
+  openReader(juzOf(r.surah, r.fromAyah), { ayah: { surah: r.surah, ayah: r.fromAyah } });
+}
+async function hifzMarkReviewed(src, i) {
+  if (HR.busy) return;
+  const st = src === 'plan' ? HP : HC;
+  const r = st.wird?.reviews[i];
+  if (!r) return;
+  const ownerType = src === 'plan' ? 'plan' : 'member';
+  const ownerId = src === 'plan' ? HP.plan.id : HC.myMemberId;
+  HR.busy = true;
+  if (src === 'plan') renderHifzPlan(); else renderHifzCircle();
+  try {
+    for (let a = r.fromAyah; a <= r.toAyah; a++) {
+      await api('markReviewed', { ownerType, ownerId, surah: r.surah, ayah: a });
+    }
+  } catch { /* the refresh below shows the server's truth either way */ }
+  HR.busy = false;
+  if (src === 'plan') refreshHifzPlan();
+  else refreshHifzCircle();
+}
+async function shareHifz(kind) {
+  const code = kind === 'plan' ? HP.plan?.code : HC.circle?.code;
+  if (!code) return;
+  const link = hifzLink(kind, code);
+  const text = kind === 'plan'
+    ? `أنا عامل خطة حفظ قرآن على موقع «ختمة» — هدفي ${targetLabel(HP.plan.targetType, HP.plan.targetRef)}، وبورد يومي ${arNum(HP.plan.dailyAyahs)} آيات. شوف خطتي أو اعمل خطتك من هنا:\n${link}`
+    : `انضم لحلقة حفظ «${HC.circle.title}» على موقع «ختمة» — هدفنا ${targetLabel(HC.circle.targetType, HC.circle.targetRef)}، ووردنا اليومي ${arNum(HC.circle.dailyAyahs)} آيات. ادخل من الرابط واكتب اسمك وابدأ وردك معانا:\n${link}`;
+  if (typeof navigator !== 'undefined' && 'share' in navigator) {
+    try {
+      await navigator.share({ title: 'حفظ القرآن — ختمة', text, url: link });
+      return;
+    } catch (e) {
+      if (e instanceof DOMException && e.name === 'AbortError') return;
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(text);
+    const lbl = $('#h-share-label');
+    if (lbl) lbl.textContent = 'تم نسخ الدعوة ✓ — الصقها في أي محادثة';
+    setTimeout(() => { const l2 = $('#h-share-label'); if (l2) l2.textContent = kind === 'plan' ? 'شارك الخطة' : 'شارك الحلقة'; }, 2500);
+  } catch { /* the code stays visible to copy by hand */ }
+}
+
+/* ---------- Plan view ---------- */
+const HP = { code: null, plan: null, progress: [], wird: null };
+async function openHifzPlan(code, soft = false) {
+  code = String(code || '').trim().toUpperCase();
+  if (!code) return;
+  stopPolls();
+  closeSheet();
+  S.khatma = null;
+  S.route = { view: 'hifzPlan', code };
+  setUrlHifz('plan', code);
+  HP.code = code;
+  if (!soft) {
+    HP.plan = null;
+    HP.progress = [];
+    HP.wird = null;
+    $('#app').innerHTML = '<div class="main"><p style="padding:4rem 0;text-align:center" class="dim">جارٍ فتح خطة الحفظ…</p></div>';
+    scrollTopSoon();
+  }
+  try {
+    const r = await api('getHifz', { kind: 'plan', code });
+    if (S.route.view !== 'hifzPlan' || HP.code !== code) return;
+    if (!r.found) { renderHifzNotFound('خطة حفظ'); return; }
+    HP.plan = r.plan;
+    HP.progress = r.progress || [];
+    HP.wird = computeWird(r.plan.targetType, r.plan.targetRef, r.plan.dailyAyahs, HP.progress);
+    renderHifzPlan();
+    if (!soft) scrollTopSoon($('#app'));
+  } catch (e) {
+    if (!soft && S.route.view === 'hifzPlan') {
+      $('#app').innerHTML = `<div class="main"><div style="padding:4rem 0;text-align:center">
+        <p style="font-size:18px;font-weight:700">تعذّر فتح خطة الحفظ</p>
+        <p class="sm dim" style="margin-top:0.25rem">${esc(e.message || '')}</p>
+        <button type="button" class="btn btn-acc btn-pad" style="margin-top:1.25rem" onclick="goHome()">عودة للرئيسية</button>
+      </div></div>`;
+    }
+  }
+}
+function refreshHifzPlan() { if (HP.code) openHifzPlan(HP.code, true); }
+function renderHifzPlan() {
+  const p = HP.plan, w = HP.wird;
+  if (!p || !w) return;
+  const pct = w.total ? Math.round((w.memorizedCount / w.total) * 100) : 0;
+  $('#app').innerHTML = `
+  <div class="main">
+    <button type="button" class="back-btn" onclick="goHome()">
+      <svg viewBox="0 0 24 24" style="height:1rem;width:1rem" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+      الرئيسية
+    </button>
+    <header class="card pattern-bg" style="padding:1.5rem 1.25rem;text-align:center">
+      <p class="sm" style="font-weight:500;color:var(--gold)">خطة حفظ فردية</p>
+      <h1 style="margin-top:0.25rem;font-size:24px;line-height:32px;font-weight:800">${esc(p.name)}</h1>
+      <p class="sm dim" style="margin-top:0.25rem">الهدف: ${targetLabel(p.targetType, p.targetRef)} · الورد اليومي ${arNum(p.dailyAyahs)} آيات</p>
+      <p style="margin-top:1rem;font-size:30px;line-height:36px;font-weight:800">${arNum(pct)}٪</p>
+      <div class="progress" style="margin-top:0.5rem" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="تقدّم الحفظ">
+        <i style="width:${pct}%"></i>
+      </div>
+      <p class="sm dim" style="margin-top:0.5rem">حفظت ${arNum(w.memorizedCount)} من ${arNum(w.total)} آية</p>
+      <button type="button" class="share-btn" onclick="shareHifz('plan')" aria-label="شارك خطة الحفظ">
+        <svg viewBox="0 0 24 24" style="height:1.25rem;width:1.25rem" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4" /></svg>
+        <span id="h-share-label">شارك الخطة</span>
+      </button>
+      <div class="code-row">
+        <span class="sm dim">رمز الخطة:</span>
+        <code class="code-chip">${esc(p.code)}</code>
+      </div>
+    </header>
+    <div style="margin-top:1.25rem">${wirdCardHtml('plan', w)}</div>
+    <div class="card" style="margin-top:1.25rem">
+      <h2 class="h-base">اللي حفظته</h2>
+      <p class="sm dim" style="margin-top:0.25rem">${w.memorizedCount
+        ? `حفظت ${arNum(w.memorizedCount)} آية من ${targetLabel(p.targetType, p.targetRef)}${w.lastPos ? ` — وآخر موضع وصلت له: ${posLabel(w.lastPos.surah, w.lastPos.ayah)}` : ''}`
+        : 'لسه ما حفظتش حاجة — ابدأ ورد النهاردة من فوق'}</p>
+    </div>
+  </div>`;
+}
+
+/* ---------- Circle view ---------- */
+const HC = { code: null, circle: null, members: [], myMemberId: null, myProgress: [], wird: null, joinName: '', busy: false, error: '' };
+function hifzMemberKey(circleId) { return `hifzMember:${circleId}`; }
+function storedMemberId(circleId) {
+  try { return localStorage.getItem(hifzMemberKey(circleId)) || null; } catch { return null; }
+}
+async function openHifzCircle(code, soft = false) {
+  code = String(code || '').trim().toUpperCase();
+  if (!code) return;
+  stopPolls();
+  closeSheet();
+  S.khatma = null;
+  S.route = { view: 'hifzCircle', code };
+  setUrlHifz('circle', code);
+  HC.code = code;
+  if (!soft) {
+    HC.circle = null;
+    HC.members = [];
+    HC.myMemberId = null;
+    HC.myProgress = [];
+    HC.wird = null;
+    HC.error = '';
+    $('#app').innerHTML = '<div class="main"><p style="padding:4rem 0;text-align:center" class="dim">جارٍ فتح حلقة الحفظ…</p></div>';
+    scrollTopSoon();
+  }
+  try {
+    const r = await api('getHifz', { kind: 'circle', code });
+    if (S.route.view !== 'hifzCircle' || HC.code !== code) return;
+    if (!r.found) { renderHifzNotFound('حلقة حفظ'); return; }
+    HC.circle = r.circle;
+    HC.members = r.members || [];
+    const stored = storedMemberId(r.circle.id);
+    HC.myMemberId = stored && HC.members.some(m => m.id === stored) ? stored : null;
+    if (!HC.myMemberId && stored) {
+      try { localStorage.removeItem(hifzMemberKey(r.circle.id)); } catch {}
+    }
+    if (HC.myMemberId) {
+      const rm = await api('getHifz', { kind: 'circle', code, memberId: HC.myMemberId });
+      if (S.route.view !== 'hifzCircle' || HC.code !== code) return;
+      HC.myProgress = rm.progress || [];
+      HC.wird = computeWird(r.circle.targetType, r.circle.targetRef, r.circle.dailyAyahs, HC.myProgress);
+    } else {
+      HC.myProgress = [];
+      HC.wird = null;
+    }
+    renderHifzCircle();
+    if (!soft) scrollTopSoon($('#app'));
+  } catch (e) {
+    if (!soft && S.route.view === 'hifzCircle') {
+      $('#app').innerHTML = `<div class="main"><div style="padding:4rem 0;text-align:center">
+        <p style="font-size:18px;font-weight:700">تعذّر فتح حلقة الحفظ</p>
+        <p class="sm dim" style="margin-top:0.25rem">${esc(e.message || '')}</p>
+        <button type="button" class="btn btn-acc btn-pad" style="margin-top:1.25rem" onclick="goHome()">عودة للرئيسية</button>
+      </div></div>`;
+    }
+  }
+}
+function refreshHifzCircle() { if (HC.code) openHifzCircle(HC.code, true); }
+function renderHifzCircle() {
+  const c = HC.circle;
+  if (!c) return;
+  const total = targetSeq(c.targetType, c.targetRef).length;
+  const identified = !!HC.myMemberId;
+  $('#app').innerHTML = `
+  <div class="main">
+    <button type="button" class="back-btn" onclick="goHome()">
+      <svg viewBox="0 0 24 24" style="height:1rem;width:1rem" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+      الرئيسية
+    </button>
+    <header class="card pattern-bg" style="padding:1.5rem 1.25rem;text-align:center">
+      <p class="sm" style="font-weight:500;color:var(--gold)">حلقة حفظ جماعية</p>
+      <h1 style="margin-top:0.25rem;font-size:24px;line-height:32px;font-weight:800">${esc(c.title)}</h1>
+      <p class="sm dim" style="margin-top:0.25rem">الهدف: ${targetLabel(c.targetType, c.targetRef)} · الورد اليومي ${arNum(c.dailyAyahs)} آيات · ${arNum(HC.members.length)} أعضاء</p>
+      <button type="button" class="share-btn" onclick="shareHifz('circle')" aria-label="شارك حلقة الحفظ">
+        <svg viewBox="0 0 24 24" style="height:1.25rem;width:1.25rem" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4" /></svg>
+        <span id="h-share-label">شارك الحلقة</span>
+      </button>
+      <div class="code-row">
+        <span class="sm dim">رمز الحلقة:</span>
+        <code class="code-chip">${esc(c.code)}</code>
+      </div>
+    </header>
+    <section aria-label="أعضاء الحلقة" style="margin-top:1.25rem">
+      <h2 class="h-base" style="margin-bottom:0.75rem">أعضاء الحلقة (${arNum(HC.members.length)})</h2>
+      ${HC.members.length ? `<div style="display:flex;flex-direction:column;gap:0.5rem">${HC.members.map(m => {
+        const cnt = Number(m.memorizedCount || 0);
+        const pct = total ? Math.round((cnt / total) * 100) : 0;
+        const me = identified && m.id === HC.myMemberId;
+        return `
+        <div class="member-row ${me ? 'me' : ''}">
+          <div style="flex:1;min-width:0">
+            <p class="sm" style="font-weight:700">${esc(m.name)}${me ? ' <span class="badge badge-gold">أنت</span>' : ''}</p>
+            <div class="progress" style="margin-top:0.375rem" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>
+            <p class="xs dim" style="margin-top:0.25rem">حفظ ${arNum(cnt)} من ${arNum(total)} آية · ${arNum(pct)}٪</p>
+          </div>
+          ${!identified ? `<button type="button" class="btn btn-outline-acc" style="padding:0.375rem 0.75rem;font-size:14px;flex:none" onclick="hcSelectMe('${m.id}')">ده أنا</button>` : ''}
+          ${me ? `<button type="button" class="btn-link" style="flex:none" onclick="hcClearMe()">مش أنا؟</button>` : ''}
+        </div>`;
+      }).join('')}</div>`
+      : '<p class="card-dashed sm dim">لا يوجد أعضاء بعد — كن أول من ينضم للحلقة.</p>'}
+    </section>
+    ${identified && HC.wird ? `<div style="margin-top:1.25rem">${wirdCardHtml('circle', HC.wird)}</div>` : ''}
+    ${!identified ? `
+    <div class="card" style="margin-top:1.25rem">
+      <h2 class="h-base">انضم للحلقة</h2>
+      <p class="sm dim" style="margin-top:0.25rem">لو اسمك موجود فوق دوس «ده أنا»، ولو لسه جديد اكتب اسمك وانضم — وردك اليومي هيظهر لك على طول.</p>
+      <label class="lbl" for="hc-join-name" style="margin-top:0.75rem">اسمك</label>
+      <input id="hc-join-name" class="inp" value="${esc(HC.joinName)}" oninput="HC.joinName=this.value;HC.error=''" placeholder="اكتب اسمك" />
+      ${HC.error ? `<p class="err-text" style="margin-top:0.5rem">${esc(HC.error)}</p>` : ''}
+      <button type="button" class="btn btn-acc btn-block" style="margin-top:0.75rem" ${HC.busy ? 'disabled' : ''} onclick="hcJoin()">${HC.busy ? 'جارٍ الانضمام…' : 'انضم للحلقة'}</button>
+    </div>` : ''}
+  </div>`;
+}
+async function hcSelectMe(memberId) {
+  if (!HC.circle) return;
+  try { localStorage.setItem(hifzMemberKey(HC.circle.id), memberId); } catch {}
+  HC.myMemberId = memberId;
+  try {
+    const rm = await api('getHifz', { kind: 'circle', code: HC.circle.code, memberId });
+    HC.myProgress = rm.progress || [];
+  } catch { HC.myProgress = []; }
+  HC.wird = computeWird(HC.circle.targetType, HC.circle.targetRef, HC.circle.dailyAyahs, HC.myProgress);
+  renderHifzCircle();
+  scrollTopSoon($('#app'));
+}
+function hcClearMe() {
+  if (HC.circle) {
+    try { localStorage.removeItem(hifzMemberKey(HC.circle.id)); } catch {}
+  }
+  HC.myMemberId = null;
+  HC.myProgress = [];
+  HC.wird = null;
+  renderHifzCircle();
+}
+async function hcJoin() {
+  if (!HC.circle || HC.busy) return;
+  const name = HC.joinName.trim();
+  if (!name) { HC.error = 'اكتب اسمك أولاً'; renderHifzCircle(); return; }
+  HC.error = '';
+  HC.busy = true;
+  renderHifzCircle();
+  try {
+    const r = await api('joinHifzCircle', { code: HC.circle.code, name });
+    try { localStorage.setItem(hifzMemberKey(HC.circle.id), r.member.id); } catch {}
+    saveMyName(name);
+    HC.busy = false;
+    refreshHifzCircle();
+  } catch (e) {
+    HC.busy = false;
+    HC.error = e instanceof Error ? e.message : 'حدث خطأ — حاول مرة أخرى';
+    renderHifzCircle();
+  }
+}
+
+/* ---------- Reader hifz mode ---------- */
+function hifzPortionLabel(hz) {
+  const segs = hz.portion.segments;
+  const f = segs[0], l = segs[segs.length - 1];
+  if (!f) return '';
+  if (f.surah === l.surah && f.fromAyah === l.toAyah) return posLabel(f.surah, f.fromAyah);
+  if (f.surah === l.surah) return `سورة ${SURAH_NAMES[f.surah - 1]} — الآيات ${arNum(f.fromAyah)} إلى ${arNum(l.toAyah)}`;
+  return `من ${posLabel(f.surah, f.fromAyah)} إلى ${posLabel(l.surah, l.toAyah)}`;
+}
+function startHifzWird(src) {
+  const st = src === 'plan' ? HP : HC;
+  const w = st.wird;
+  if (!w || w.doneAll || !w.segments.length) return;
+  const first = w.segments[0];
+  const last = w.segments[w.segments.length - 1];
+  const hz = {
+    ownerType: src === 'plan' ? 'plan' : 'member',
+    ownerId: src === 'plan' ? HP.plan.id : HC.myMemberId,
+    returnTo: src === 'plan' ? { kind: 'plan', code: HP.plan.code } : { kind: 'circle', code: HC.circle.code },
+    portion: { segments: w.segments.map(s => ({ surah: s.surah, fromAyah: s.fromAyah, toAyah: s.toAyah })) },
+    startSurah: first.surah, startAyah: first.fromAyah,
+    endSurah: last.surah, endAyah: last.toAyah,
+    repeat: 1, tasmii: false, revealed: new Set(),
+    busy: false, error: '', hpIdx: null, hpCount: 1, fromIdx: null, toIdx: null
+  };
+  const j1 = juzOf(hz.startSurah, hz.startAyah);
+  const j2 = juzOf(hz.endSurah, hz.endAyah);
+  openReader(j1, { hifz: hz, juzList: j1 === j2 ? [j1] : [j1, j2] });
+}
+function hifzBarHtml(big) {
+  const hz = R.hifz;
+  if (!hz) return '';
+  const reps = [[1, '×١'], [3, '×٣'], [5, '×٥'], [0, '∞']];
+  const inner = `
+  <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap">
+    <span class="sm" style="font-weight:700">تكرار الآية:</span>
+    <span class="rep-group">${reps.map(([v, l]) => `<button type="button" class="rep-btn ${hz.repeat === v ? 'sel' : ''}" aria-pressed="${hz.repeat === v}" onclick="hifzSetRepeat(${v})">${l}</button>`).join('')}</span>
+    <button type="button" class="rep-btn ${hz.tasmii ? 'sel' : ''}" aria-pressed="${hz.tasmii}" onclick="hifzToggleTasmii()">${hz.tasmii ? 'التسميع شغّال — النص مغطّى' : 'التسميع: غطِّ النص وسمّع'}</button>
+    <button type="button" class="btn btn-acc" style="padding:0.5rem 1rem;font-size:14px;margin-inline-start:auto" ${hz.busy ? 'disabled' : ''} onclick="hifzMarkDone()">${hz.busy ? 'جارٍ الحفظ…' : 'حفظت الورد ده ✓'}</button>
+  </div>
+  <p class="xs" style="margin-top:0.375rem;${big ? 'color:#e8e2cf' : 'color:var(--dim)'}">وردك: ${esc(hifzPortionLabel(hz))} — كرّر كل آية لحد ما تثبت، وبوضع التسميع النص بيتغطّى ودوس على أي آية عشان تكشفها.</p>
+  ${hz.error ? `<p class="err-text" style="margin-top:0.25rem;font-size:12px">${esc(hz.error)}</p>` : ''}`;
+  return big ? inner : `<div class="hifz-box">${inner}</div>`;
+}
+function hifzSetRepeat(n) {
+  if (!R.hifz) return;
+  R.hifz.repeat = n;
+  renderReaderChrome();
+}
+function hifzToggleTasmii() {
+  const hz = R.hifz;
+  if (!hz) return;
+  hz.tasmii = !hz.tasmii;
+  if (hz.tasmii) hz.revealed = new Set();
+  renderReaderChrome();
+  renderReaderOverlay();
+}
+async function hifzMarkDone() {
+  const hz = R.hifz;
+  if (!hz || hz.busy) return;
+  hz.busy = true;
+  hz.error = '';
+  renderReaderChrome();
+  try {
+    for (const seg of hz.portion.segments) {
+      await api('markMemorized', { ownerType: hz.ownerType, ownerId: hz.ownerId, surah: seg.surah, fromAyah: seg.fromAyah, toAyah: seg.toAyah });
+    }
+    const back = hz.returnTo;
+    closeReader();
+    if (back.kind === 'plan') openHifzPlan(back.code);
+    else openHifzCircle(back.code);
+    showHifzBlessing();
+  } catch (e) {
+    hz.busy = false;
+    hz.error = e instanceof Error ? e.message : 'حدث خطأ — حاول مرة أخرى';
+    renderReaderChrome();
+  }
+}
+function showHifzBlessing() {
+  const layer = $('#dua-layer');
+  if (!layer) return;
+  layer.innerHTML = `
+  <div class="dua-overlay" role="dialog" aria-modal="true" aria-label="تهنئة بإتمام الورد">
+    <div class="dua-box pattern-bg">
+      <p class="font-quran dua-body">بارك الله فيك، ثبّت الله حفظك وجعله نوراً لك في الدنيا والآخرة</p>
+      <button type="button" class="btn btn-acc btn-block" style="margin-top:1.25rem" onclick="document.getElementById('dua-layer').innerHTML=''">الحمد لله</button>
+    </div>
+  </div>`;
+}
+
 /* ================= Boot (runs last, after every definition) =================
    A deep link (?k=CODE or #k=CODE) opens its khatma immediately — the
    intro splash fades over it on its own schedule and never blocks it. */
 (async () => {
+  const q = new URLSearchParams(location.search);
+  const hcCode = (q.get('hc') || '').trim().toUpperCase();
+  const hCode = (q.get('h') || '').trim().toUpperCase();
+  if (hcCode) {
+    S.route = { view: 'hifzCircle', code: hcCode };
+    await openHifzCircle(hcCode);
+    return;
+  }
+  if (hCode) {
+    S.route = { view: 'hifzPlan', code: hCode };
+    await openHifzPlan(hCode);
+    return;
+  }
   const code = deepLinkCode();
   if (code) {
     S.route = { view: 'khatma', code };
