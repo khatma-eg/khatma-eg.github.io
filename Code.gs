@@ -6,6 +6,10 @@
  *   Khatmas  — one row per khatma
  *   Parts    — one row per juz' (30 per khatma)
  *   Settings — key/value rows (adminPinHash, feeEnabled, feeEgp)
+ *   HifzPlans    — one row per personal memorization plan
+ *   HifzCircles  — one row per group memorization circle
+ *   HifzMembers  — one row per circle member
+ *   HifzProgress — one row per memorized ayah (per plan or per member)
  *
  * Deploy: Extensions → Apps Script → paste this file → Deploy → Web app
  * (Execute as: Me, Who has access: Anyone). Copy the Web App URL into
@@ -41,6 +45,19 @@ var SETTING_HEADERS = ['key', 'value'];
 function khatmasSheet_() { return sheet_('Khatmas', KHATMA_HEADERS); }
 function partsSheet_() { return sheet_('Parts', PART_HEADERS); }
 function settingsSheet_() { return sheet_('Settings', SETTING_HEADERS); }
+
+var HIFZ_PLAN_HEADERS = ['id', 'code', 'name', 'targetType', 'targetRef',
+  'dailyAyahs', 'createdAt'];
+var HIFZ_CIRCLE_HEADERS = ['id', 'code', 'title', 'targetType', 'targetRef',
+  'dailyAyahs', 'createdAt'];
+var HIFZ_MEMBER_HEADERS = ['id', 'circleId', 'name', 'createdAt'];
+var HIFZ_PROGRESS_HEADERS = ['id', 'ownerType', 'ownerId', 'surah', 'ayah',
+  'memorizedAt', 'reviewStage', 'nextReview'];
+
+function hifzPlansSheet_() { return sheet_('HifzPlans', HIFZ_PLAN_HEADERS); }
+function hifzCirclesSheet_() { return sheet_('HifzCircles', HIFZ_CIRCLE_HEADERS); }
+function hifzMembersSheet_() { return sheet_('HifzMembers', HIFZ_MEMBER_HEADERS); }
+function hifzProgressSheet_() { return sheet_('HifzProgress', HIFZ_PROGRESS_HEADERS); }
 
 function sha256_(text) {
   var bytes = Utilities.computeDigest(
@@ -167,6 +184,172 @@ function ok_(extra) {
 }
 
 function err_(msg) { return json_({ ok: false, error: msg }); }
+
+// ---------------------------------------------------------------- HIFZ
+// Quran memorization (حفظ): personal plans and group circles. A plan's
+// progress is owned by the plan itself (ownerType 'plan', ownerId = plan
+// id); a circle member's progress is owned by the member (ownerType
+// 'member', ownerId = member id). Progress dates (memorizedAt/nextReview)
+// are yyyy-mm-dd strings in Africa/Cairo terms.
+
+function todayCairo_() {
+  return Utilities.formatDate(new Date(), 'Africa/Cairo', 'yyyy-MM-dd');
+}
+
+function addDaysStr_(dateStr, days) {
+  var parts = String(dateStr).split('-');
+  var d = new Date(Date.UTC(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2])));
+  d.setUTCDate(d.getUTCDate() + days);
+  return Utilities.formatDate(d, 'Etc/UTC', 'yyyy-MM-dd');
+}
+
+// Sheets may hand a stored yyyy-mm-dd string back as a Date object;
+// normalize either form to a yyyy-mm-dd string in Cairo terms.
+function dateStr_(v) {
+  if (!v) return '';
+  if (Object.prototype.toString.call(v) === '[object Date]') {
+    return Utilities.formatDate(v, 'Africa/Cairo', 'yyyy-MM-dd');
+  }
+  return String(v).slice(0, 10);
+}
+
+function genId_(prefix) {
+  return prefix + new Date().getTime().toString(36) +
+    Math.floor(Math.random() * 1e6).toString(36);
+}
+
+function genHifzCode_(existingRows) {
+  var chars = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  var existing = {};
+  existingRows.forEach(function (r) { existing[r.code] = true; });
+  for (var tries = 0; tries < 100; tries++) {
+    var code = '';
+    for (var i = 0; i < 8; i++) code += chars.charAt(Math.floor(Math.random() * chars.length));
+    if (!existing[code]) return code;
+  }
+  return 'H' + new Date().getTime().toString(36).toUpperCase();
+}
+
+function findHifzPlan_(idOrCode) {
+  var rows = rows_(hifzPlansSheet_());
+  for (var i = 0; i < rows.length; i++) {
+    if (rows[i].id === idOrCode || rows[i].code === idOrCode) return rows[i];
+  }
+  return null;
+}
+
+function findHifzCircle_(idOrCode) {
+  var rows = rows_(hifzCirclesSheet_());
+  for (var i = 0; i < rows.length; i++) {
+    if (rows[i].id === idOrCode || rows[i].code === idOrCode) return rows[i];
+  }
+  return null;
+}
+
+function findHifzMember_(id) {
+  var rows = rows_(hifzMembersSheet_());
+  for (var i = 0; i < rows.length; i++) {
+    if (rows[i].id === id) return rows[i];
+  }
+  return null;
+}
+
+function publicHifzPlan_(r) {
+  return {
+    id: r.id,
+    code: r.code,
+    name: r.name || '',
+    targetType: r.targetType,
+    targetRef: Number(r.targetRef),
+    dailyAyahs: Number(r.dailyAyahs),
+    createdAt: r.createdAt || ''
+  };
+}
+
+function publicHifzCircle_(r) {
+  return {
+    id: r.id,
+    code: r.code,
+    title: r.title || '',
+    targetType: r.targetType,
+    targetRef: Number(r.targetRef),
+    dailyAyahs: Number(r.dailyAyahs),
+    createdAt: r.createdAt || ''
+  };
+}
+
+function publicHifzProgress_(r) {
+  return {
+    surah: Number(r.surah),
+    ayah: Number(r.ayah),
+    memorizedAt: dateStr_(r.memorizedAt),
+    reviewStage: Number(r.reviewStage) || 0,
+    nextReview: dateStr_(r.nextReview)
+  };
+}
+
+function progressOf_(ownerType, ownerId) {
+  return rows_(hifzProgressSheet_()).filter(function (r) {
+    return r.ownerType === ownerType && r.ownerId === ownerId;
+  }).map(publicHifzProgress_).sort(function (a, b) {
+    return (a.surah - b.surah) || (a.ayah - b.ayah);
+  });
+}
+
+function progressRowOf_(ownerType, ownerId, surah, ayah) {
+  var rows = rows_(hifzProgressSheet_());
+  for (var i = 0; i < rows.length; i++) {
+    if (rows[i].ownerType === ownerType && rows[i].ownerId === ownerId &&
+        Number(rows[i].surah) === Number(surah) &&
+        Number(rows[i].ayah) === Number(ayah)) {
+      return rows[i];
+    }
+  }
+  return null;
+}
+
+// Resolves {ownerType, ownerId} params to the canonical owner id
+// (a plan may be passed by id or code), or {error} with an Arabic message.
+function resolveHifzOwner_(p) {
+  if (p.ownerType === 'plan') {
+    var plan = findHifzPlan_(p.ownerId);
+    if (!plan) return { error: 'خطة الحفظ غير موجودة' };
+    return { ownerType: 'plan', ownerId: plan.id };
+  }
+  if (p.ownerType === 'member') {
+    var member = findHifzMember_(p.ownerId);
+    if (!member) return { error: 'العضو غير موجود' };
+    return { ownerType: 'member', ownerId: member.id };
+  }
+  return { error: 'نوع المالك غير صحيح' };
+}
+
+function hifzTargetError_(targetType, targetRef) {
+  if (targetType !== 'surah' && targetType !== 'juz') {
+    return 'نوع الهدف لازم يكون سورة أو جزء';
+  }
+  var ref = Number(targetRef);
+  if (!ref || Math.floor(ref) !== ref) return 'رقم الهدف غير صحيح';
+  if (targetType === 'surah' && (ref < 1 || ref > 114)) {
+    return 'رقم السورة لازم يكون من ١ إلى ١١٤';
+  }
+  if (targetType === 'juz' && (ref < 1 || ref > 30)) {
+    return 'رقم الجزء لازم يكون من ١ إلى ٣٠';
+  }
+  return '';
+}
+
+// dailyAyahs: default 5 when absent, -1 when present but out of 1–50.
+function hifzDaily_(p) {
+  if (p.dailyAyahs === undefined || p.dailyAyahs === null || p.dailyAyahs === '') {
+    return 5;
+  }
+  var d = Number(p.dailyAyahs);
+  if (!d || Math.floor(d) !== d || d < 1 || d > 50) return -1;
+  return d;
+}
+
+var REVIEW_LADDER_ = [1, 3, 7, 16, 35];
 
 // ---------------------------------------------------------------- actions
 
@@ -325,6 +508,172 @@ var ACTIONS = {
     if (!khatmaPinOk_(k, p.pin)) return err_('الرقم السري غير صحيح');
     setCell_(khatmasSheet_(), k._row, 'feePaid', !!p.paid);
     return ok_({ khatma: publicKhatma_(findKhatma_(k.id)) });
+  },
+
+  // -------------------------------------------------------------- HIFZ
+
+  createHifzPlan: function (p) {
+    var name = String(p.name || '').trim();
+    if (!name) return err_('اكتب الاسم');
+    var tErr = hifzTargetError_(p.targetType, p.targetRef);
+    if (tErr) return err_(tErr);
+    var daily = hifzDaily_(p);
+    if (daily < 0) return err_('عدد الآيات اليومي لازم يكون من ١ إلى ٥٠');
+    var id = genId_('hp');
+    var code = genHifzCode_(rows_(hifzPlansSheet_()));
+    hifzPlansSheet_().appendRow([
+      id, code, name, p.targetType, Number(p.targetRef), daily,
+      new Date().toISOString()
+    ]);
+    return ok_({ plan: publicHifzPlan_(findHifzPlan_(id)) });
+  },
+
+  createHifzCircle: function (p) {
+    var title = String(p.title || '').trim();
+    if (!title) return err_('اكتب اسم الحلقة');
+    var tErr = hifzTargetError_(p.targetType, p.targetRef);
+    if (tErr) return err_(tErr);
+    var daily = hifzDaily_(p);
+    if (daily < 0) return err_('عدد الآيات اليومي لازم يكون من ١ إلى ٥٠');
+    var id = genId_('hc');
+    var code = genHifzCode_(rows_(hifzCirclesSheet_()));
+    hifzCirclesSheet_().appendRow([
+      id, code, title, p.targetType, Number(p.targetRef), daily,
+      new Date().toISOString()
+    ]);
+    return ok_({ circle: publicHifzCircle_(findHifzCircle_(id)) });
+  },
+
+  joinHifzCircle: function (p) {
+    var c = findHifzCircle_(p.circleId || p.code);
+    if (!c) return err_('الحلقة غير موجودة');
+    var name = String(p.name || '').trim();
+    if (!name) return err_('اكتب اسمك');
+    var members = rows_(hifzMembersSheet_());
+    for (var i = 0; i < members.length; i++) {
+      if (members[i].circleId === c.id &&
+          String(members[i].name || '').trim() === name) {
+        return err_('الاسم ده موجود في الحلقة خلاص');
+      }
+    }
+    var id = genId_('hm');
+    var createdAt = new Date().toISOString();
+    hifzMembersSheet_().appendRow([id, c.id, name, createdAt]);
+    return ok_({ member: { id: id, circleId: c.id, name: name, createdAt: createdAt } });
+  },
+
+  listHifz: function () {
+    var progressCounts = {};
+    rows_(hifzProgressSheet_()).forEach(function (r) {
+      var key = r.ownerType + ':' + r.ownerId;
+      progressCounts[key] = (progressCounts[key] || 0) + 1;
+    });
+    var memberCounts = {};
+    rows_(hifzMembersSheet_()).forEach(function (m) {
+      memberCounts[m.circleId] = (memberCounts[m.circleId] || 0) + 1;
+    });
+    var plans = rows_(hifzPlansSheet_()).map(function (r) {
+      var out = publicHifzPlan_(r);
+      out.memorizedCount = progressCounts['plan:' + r.id] || 0;
+      return out;
+    });
+    var circles = rows_(hifzCirclesSheet_()).map(function (r) {
+      var out = publicHifzCircle_(r);
+      out.memberCount = memberCounts[r.id] || 0;
+      return out;
+    });
+    return ok_({ plans: plans, circles: circles });
+  },
+
+  getHifz: function (p) {
+    if (p.kind === 'circle') {
+      var c = findHifzCircle_(p.id || p.code);
+      if (!c) return ok_({ found: false });
+      var counts = {};
+      rows_(hifzProgressSheet_()).forEach(function (r) {
+        if (r.ownerType === 'member') {
+          counts[r.ownerId] = (counts[r.ownerId] || 0) + 1;
+        }
+      });
+      var members = rows_(hifzMembersSheet_()).filter(function (m) {
+        return m.circleId === c.id;
+      }).map(function (m) {
+        return { id: m.id, name: m.name || '', memorizedCount: counts[m.id] || 0 };
+      });
+      var out = { found: true, circle: publicHifzCircle_(c), members: members };
+      if (p.memberId) out.progress = progressOf_('member', p.memberId);
+      return ok_(out);
+    }
+    var plan = findHifzPlan_(p.id || p.code);
+    if (!plan) return ok_({ found: false });
+    return ok_({
+      found: true,
+      plan: publicHifzPlan_(plan),
+      progress: progressOf_('plan', plan.id)
+    });
+  },
+
+  markMemorized: function (p) {
+    var owner = resolveHifzOwner_(p);
+    if (owner.error) return err_(owner.error);
+    var surah = Number(p.surah);
+    var from = Number(p.fromAyah);
+    var to = Number(p.toAyah);
+    if (!surah || Math.floor(surah) !== surah || surah < 1 || surah > 114) {
+      return err_('رقم السورة لازم يكون من ١ إلى ١١٤');
+    }
+    if (!from || !to || Math.floor(from) !== from || Math.floor(to) !== to ||
+        from < 1 || to < from) {
+      return err_('نطاق الآيات غير صحيح');
+    }
+    if (to - from > 999) return err_('نطاق الآيات كبير جداً');
+    var sh = hifzProgressSheet_();
+    var existing = {};
+    rows_(sh).forEach(function (r) {
+      if (r.ownerType === owner.ownerType && r.ownerId === owner.ownerId) {
+        existing[Number(r.surah) + ':' + Number(r.ayah)] = true;
+      }
+    });
+    var today = todayCairo_();
+    var next = addDaysStr_(today, 1);
+    var newRows = [];
+    for (var a = from; a <= to; a++) {
+      if (existing[surah + ':' + a]) continue; // re-marking leaves review state untouched
+      newRows.push([genId_('hg') + a.toString(36), owner.ownerType,
+        owner.ownerId, surah, a, today, 0, next]);
+    }
+    if (newRows.length) {
+      sh.getRange(sh.getLastRow() + 1, 1, newRows.length,
+        HIFZ_PROGRESS_HEADERS.length).setValues(newRows);
+    }
+    return ok_({
+      marked: newRows.length,
+      progress: progressOf_(owner.ownerType, owner.ownerId)
+    });
+  },
+
+  markReviewed: function (p) {
+    var owner = resolveHifzOwner_(p);
+    if (owner.error) return err_(owner.error);
+    var row = progressRowOf_(owner.ownerType, owner.ownerId, p.surah, p.ayah);
+    if (!row) return err_('الآية دي مش متعلم عليها إنها اتحفظت');
+    var stage = Number(row.reviewStage) || 0;
+    var days = stage < REVIEW_LADDER_.length ? REVIEW_LADDER_[stage] : 60;
+    var next = addDaysStr_(todayCairo_(), days);
+    var sh = hifzProgressSheet_();
+    setCell_(sh, row._row, 'reviewStage', stage + 1);
+    setCell_(sh, row._row, 'nextReview', next);
+    var updated = progressRowOf_(owner.ownerType, owner.ownerId, p.surah, p.ayah);
+    return ok_({ progress: publicHifzProgress_(updated) });
+  },
+
+  unmarkMemorized: function (p) {
+    var owner = resolveHifzOwner_(p);
+    if (owner.error) return err_(owner.error);
+    var row = progressRowOf_(owner.ownerType, owner.ownerId, p.surah, p.ayah);
+    if (!row) return err_('الآية دي مش متعلم عليها إنها اتحفظت');
+    hifzProgressSheet_().deleteRow(row._row);
+    return ok_({ removed: true });
   }
 
   // Future (Paymob): createPayment / paymentCallback go here.
