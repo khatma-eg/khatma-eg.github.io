@@ -556,6 +556,28 @@ ul { padding: 0; list-style: none; }
    ================================================================ */
 const API_URL = 'https://script.google.com/macros/s/AKfycbwZVLvvTJwtZeqvyiuQXjdwT9WZajSdgAZhaNO2WVWRGPx55gRSCXbReYcCcWkiC58gUQ/exec';
 const MUSHAF_IMG_BASE = 'https://cdn.jsdelivr.net/gh/GovarJabbar/Quran-PNG@master';
+const SITE_BUILD = '20261128-2';
+/* Self-update guard: a phone may keep showing a cached copy of an
+   older build (an old tab or a restored session — the old design
+   appears until a manual refresh). Quietly ask the server for the
+   current build stamp; if it differs, reload once to the fresh
+   copy, so nobody stays stuck on an old design. */
+(function checkBuild() {
+  try {
+    fetch('build.txt?cb=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.text() : ''; })
+      .then(function (t) {
+        var server = (t || '').trim();
+        if (!server || server === SITE_BUILD) return;
+        if (sessionStorage.getItem('khatmaBuildReload') === server) return;
+        sessionStorage.setItem('khatmaBuildReload', server);
+        var u = new URL(location.href);
+        u.searchParams.set('_b', server);
+        location.replace(u.toString());
+      })
+      .catch(function () {});
+  } catch (e) {}
+})();
 </script>
 <script>
 'use strict';
@@ -3083,13 +3105,6 @@ function juzOf(surah, ayah) {
     else break;
   }
   return j;
-}
-/* Fallback page estimate for an ayah: the reader itself always uses
-   the exact pages from its loaded juz data (every ayah record the
-   reader loads carries its printed page), so this is only a
-   last-resort approximation — the page its surah begins on. */
-function ayahPageEstimate(surah, ayah) {
-  return SURAH_START_PAGE[surah - 1] ?? 1;
 }
 const targetSeqCache = new Map();
 function targetSeq(targetType, targetRef) {
