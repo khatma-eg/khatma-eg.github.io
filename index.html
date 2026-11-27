@@ -303,10 +303,11 @@ ul { padding: 0; list-style: none; }
 }
 .broken-bar { margin-top: 0.5rem; display: flex; align-items: center; gap: 0.5rem; border-radius: 0.75rem; background: var(--gold-soft); padding: 0.5rem 0.75rem; }
 .r-scroll { flex: 1; overflow: auto; }
-/* Big mode: a flex column, so the page wrap's height comes from flex
-   layout itself — not from a percentage against a flex-sized parent,
-   which could leave the wrap shorter than the space actually left
-   between the bigbar and the done row (dead black bands). */
+/* Big mode: the chrome (audio bar, progress, notice, bottom row) is
+   absolutely-positioned OVERLAY — it consumes no layout height — so
+   the scroll area is the reader's only in-flow child and the page
+   wrap stretches to the FULL reader height, centering the page in
+   the whole screen instead of the strip left between in-flow bars. */
 .r-scroll.big { overflow: hidden; display: flex; flex-direction: column; }
 .r-page-wrap { width: 100%; max-width: 42rem; margin: 0 auto; padding: 1.25rem 0.75rem; }
 @media (min-width: 640px) { .r-page-wrap { padding-left: 1rem; padding-right: 1rem; } }
@@ -323,27 +324,22 @@ ul { padding: 0; list-style: none; }
 .edge-strip { position: absolute; top: 0; bottom: 0; width: 2.5rem; cursor: pointer; z-index: 4; }
 .edge-prev { right: 0; }
 .edge-next { left: 0; }
-/* Big mode: the turn controls carry their written labels as slim pills
-   — «الصفحة التالية» on the LEFT, «الصفحة السابقة» on the RIGHT. They
-   are anchored to the big wrap's edges, in the side gutters the page
-   width reserves for them (see renderReaderPage), NEVER on top of the
-   printed page: as page children they sat mid-page over the first and
-   last glyphs of the middle lines — the «تداخل» Mohamed reported on
-   2026-11-27 («الكلام مغطي علي المصحف»). */
+/* Big mode: the labeled turn pills live in the bottom overlay row,
+   beside the «خلصت قراءة الجزء» button — «الصفحة السابقة» on the
+   visual right, «الصفحة التالية» on the visual left (see
+   renderReader). They are ordinary in-flow buttons there: no side
+   gutters are reserved anymore, so the page gets the full width.
+   (They used to sit in reserved side gutters as absolutes — that
+   wasted 5.9rem of page width on every phone.) */
 .turn-pill {
-  position: absolute; top: 50%; transform: translateY(-50%); z-index: 6;
-  background: rgba(0,0,0,0.45); color: #fff; border-radius: 999px;
-  padding: 0.55rem 0.1rem; width: 2.45rem; text-align: center;
-  font-size: 11px; font-weight: 700; line-height: 1.55; cursor: pointer;
-  backdrop-filter: blur(2px);
+  background: rgba(255,255,255,0.15); color: #fff; border-radius: 999px;
+  padding: 0.35rem 0.8rem; min-width: 3.4rem; min-height: 2.75rem;
+  display: flex; align-items: center; justify-content: center;
+  text-align: center; font-size: 12px; font-weight: 700; line-height: 1.45;
+  cursor: pointer;
 }
-/* The pill footprint is 0.25rem (offset) + 2.45rem (width) = 2.70rem;
-   the page width reserves 2.95rem per side (see renderReaderPage), so
-   each pill sits FULLY inside its gutter: 0.25rem clear of the screen
-   edge and 0.25rem clear of the printed page — never half off-screen
-   (the old min-width pill was wider than its 2.4rem gutter). */
-.turn-pill-next { left: 0.25rem; }
-.turn-pill-prev { right: 0.25rem; }
+.pill-slot { flex: none; display: flex; }
+.pill-slot:empty { display: none; }
 /* Drag-to-turn: horizontal drags reach the pointer handlers (vertical
    page scrolling in normal mode still works). */
 .real-page { touch-action: pan-y; }
@@ -354,28 +350,50 @@ ul { padding: 0; list-style: none; }
 .bm-page-btn { border: 1px solid var(--gold); background: var(--gold-soft); border-radius: 999px; padding: 0.5rem 1rem; font-size: 14px; font-weight: 700; color: var(--text); }
 .bm-page-btn:disabled { opacity: 0.6; }
 .r-foot { border-top: 1px solid var(--border); background: var(--surface); padding: 0.75rem 1rem; }
+/* Big-mode chrome = overlays: the audio bar, the juz progress bar,
+   the broken-audio notice and the bottom row (turn pills + done
+   button) float over the reader on translucent blurred bars and take
+   NO layout space, so the mushaf page can use the full screen. They
+   fade out after a few idle seconds (see showBigChrome in the JS):
+   .chrome-hidden on .reader zeroes opacity and pointer events. */
 .bigbar {
-  margin: 0.75rem 0.75rem 0; z-index: 30; display: flex; align-items: center; gap: 0.5rem; flex: none;
+  position: absolute; top: calc(0.75rem + env(safe-area-inset-top, 0px)); left: 0.75rem; right: 0.75rem;
+  z-index: 30; display: flex; align-items: center; gap: 0.5rem;
   border-radius: 1rem; background: rgba(0,0,0,0.55); padding: 0.5rem 0.625rem; color: #fff; backdrop-filter: blur(4px);
 }
 .bigbar .icon-btn { background: rgba(255,255,255,0.15); color: #fff; }
 .bigbar .play-btn { height: 2.5rem; width: 2.5rem; }
+.big-prog {
+  position: absolute; top: calc(4.6rem + env(safe-area-inset-top, 0px)); left: 0.75rem; right: 0.75rem; z-index: 30;
+}
 .big-notice {
-  margin: 0.5rem 0.75rem 0; z-index: 30; display: flex; align-items: center; gap: 0.5rem; flex: none;
+  position: absolute; top: calc(5.3rem + env(safe-area-inset-top, 0px)); left: 0.75rem; right: 0.75rem;
+  z-index: 30; display: flex; align-items: center; gap: 0.5rem;
   border-radius: 1rem; background: rgba(0,0,0,0.7); padding: 0.5rem 0.75rem; color: #fff;
 }
-.big-done { z-index: 30; display: flex; flex-direction: column; align-items: center; padding: 0.75rem 1rem 1rem; flex: none; }
-.big-done:empty { padding: 0; }
+.big-bottombar {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 30;
+  display: flex; align-items: center; gap: 0.5rem;
+  padding: 0.625rem 0.75rem calc(0.625rem + env(safe-area-inset-bottom, 0px));
+  background: rgba(0,0,0,0.55); backdrop-filter: blur(4px);
+}
+.big-done { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .big-done > button {
   border-radius: 999px; background: var(--accent); color: #fff; padding: 0.75rem 1.5rem;
   font-size: 16px; font-weight: 700; box-shadow: 0 8px 20px rgba(0,0,0,0.3);
+  max-width: 100%; min-height: 2.75rem;
 }
 .big-done > button:disabled { opacity: 0.6; }
+.bigbar, .big-prog, .big-notice, .big-bottombar { transition: opacity 0.25s ease; }
+.reader.chrome-hidden .bigbar,
+.reader.chrome-hidden .big-prog,
+.reader.chrome-hidden .big-notice,
+.reader.chrome-hidden .big-bottombar { opacity: 0; pointer-events: none; }
 .hidden { display: none !important; }
 
 /* ---------- Intro (splash) ---------- */
 .intro {
-  position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center;
+  position: fixed; inset: 0; height: 100svh; z-index: 100; display: flex; align-items: center; justify-content: center;
   background: var(--bg); padding: 1.5rem; cursor: pointer;
   opacity: 1; transition: opacity 0.7s ease;
 }
@@ -406,6 +424,7 @@ ul { padding: 0; list-style: none; }
   box-shadow: 0 6px 18px rgba(0,0,0,0.12);
 }
 .intro-play:active { transform: scale(0.98); }
+.intro-play.playing { opacity: 0.55; box-shadow: none; }
 </style>
 </head>
 <body>
@@ -423,7 +442,7 @@ ul { padding: 0; list-style: none; }
     <p class="brand">صدقة جارية — تقبّل الله منّا ومنكم</p>
     <button id="intro-play" class="intro-play" type="button">
       <svg viewBox="0 0 24 24" style="height:1.2rem;width:1.2rem" fill="currentColor" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z" /><path d="M15.5 8.5a5 5 0 0 1 0 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /><path d="M18.4 5.6a9 9 0 0 1 0 12.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
-      اسمع التلاوة بصوت العفاسي
+      <span id="intro-play-label">اسمع التلاوة بصوت العفاسي</span>
     </button>
     <p class="tap-hint">المس في أي مكان لسماع التلاوة — والمسة تانية للمتابعة</p>
   </div>
@@ -1063,7 +1082,16 @@ async function cfSubmit() {
    splash. If no sound has started, the splash auto-dismisses after
    12s (15s after the first tap); when the recitation ends it fades
    out shortly after. Dismissal always stops the audio, and the
-   splash (a single static element) never reappears. */
+   splash (a single static element) never reappears.
+
+   Layout stability: a tap changes NOTHING visually except starting
+   the audio. The splash height is locked at show time (100svh in CSS
+   + an inline height from window.innerHeight, re-locked only on
+   orientation change) so browser-chrome show/hide cannot resize it,
+   and the play button is never hidden — when playback starts it only
+   dims and relabels inside its init-locked box. (Hiding it reflowed
+   the centered column and made the splash look like a second,
+   smaller intro.) */
 const INTRO_FILES = [27, 28, 29, 30].map(n => `https://audio.qurancdn.com/Alafasy/mp3/089${String(n).padStart(3, '0')}.mp3`);
 let introGone = false;       // splash dismissed — terminal, never comes back
 let introEl = null;          // the one and only <audio> element
@@ -1081,8 +1109,17 @@ function markIntroPlaying() {
   if (introPlaying) return;
   introPlaying = true;
   clearTimeout(introAutoTimer);
+  // The button must NOT disappear or change size when playback starts:
+  // hiding it (display:none) removed its box from the centered column,
+  // the whole splash reflowed smaller, and it looked like a second,
+  // different intro. Instead the button keeps its exact box (its size
+  // is locked at init) and only dims + relabels.
   const b = document.getElementById('intro-play');
-  if (b) b.classList.add('hidden');
+  if (b) {
+    b.classList.add('playing');
+    const lbl = document.getElementById('intro-play-label');
+    if (lbl) lbl.textContent = 'جارية التلاوة…';
+  }
 }
 /* Idempotent starter: creates the single element on first use, then
    calls play() on it. The pending flag is set BEFORE play() and is
@@ -1135,6 +1172,14 @@ function dismissIntro() {
 (function initIntro() {
   const el = document.getElementById('intro');
   if (!el) return;
+  // Lock the splash height NOW, at show time. A fixed inset:0 layer
+  // otherwise tracks the layout viewport, which phone browsers resize
+  // when the URL bar shows/hides — the splash visibly shrank and
+  // re-centered on tap. The locked inline height ignores resizes;
+  // only a real orientation change re-locks it.
+  const lockIntroHeight = () => { el.style.height = window.innerHeight + 'px'; };
+  lockIntroHeight();
+  window.addEventListener('orientationchange', () => setTimeout(lockIntroHeight, 250));
   const muteBtn = document.getElementById('intro-mute');
   muteBtn.addEventListener('click', e => {
     e.stopPropagation();
@@ -1157,6 +1202,20 @@ function dismissIntro() {
   };
   const playBtn = document.getElementById('intro-play');
   if (playBtn) playBtn.addEventListener('click', e => { e.stopPropagation(); onTap(); });
+  // Lock the play button's natural size (once the real font is in), so
+  // the «جارية التلاوة…» label swap in markIntroPlaying() can never
+  // change its box and reflow the splash column.
+  if (playBtn) {
+    let btnSized = false;
+    const lockPlayBtnSize = () => {
+      if (btnSized || introPlaying) return;
+      btnSized = true;
+      playBtn.style.minWidth = playBtn.offsetWidth + 'px';
+      playBtn.style.minHeight = playBtn.offsetHeight + 'px';
+    };
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(lockPlayBtnSize);
+    setTimeout(lockPlayBtnSize, 1500);
+  }
   el.addEventListener('click', onTap);
   introArmAutoDismiss(12000);
   // One autoplay attempt on load; phones reject it silently (the
@@ -1665,6 +1724,7 @@ function closeReader() {
   if (R.engine) { R.engine.destroy(); R.engine = null; }
   R.open = false;
   R.big = false;
+  window.clearTimeout(bigChromeTimer);
   applyBigFullscreen();
   const l = $('#reader-layer');
   if (l) l.innerHTML = '';
@@ -1710,6 +1770,46 @@ function onFullscreenChange() {
 }
 document.addEventListener('fullscreenchange', onFullscreenChange);
 document.addEventListener('webkitfullscreenchange', onFullscreenChange);
+
+/* ---------- Big-mode overlay chrome: auto-hide ----------
+   The big-mode bars (audio bar, juz progress, notice, bottom row)
+   are overlays (see the CSS): they show on entering big mode, on any
+   pointerdown inside the reader, and on every page turn, then fade
+   out after ~3.5s idle (.chrome-hidden on .reader). A tap on the
+   page's center third toggles them manually (see attachPageHandlers).
+   While hidden they take no pointer events, so the first tap both
+   wakes them and does its own job everywhere except the bars' own
+   footprints. The timer callback re-checks state, so a stale timer
+   can never hide chrome outside big mode. */
+let bigChromeTimer = 0;
+let bigChromeWokeAt = 0;
+function showBigChrome() {
+  const rd = document.querySelector('#reader-layer .reader');
+  if (rd) rd.classList.remove('chrome-hidden');
+  window.clearTimeout(bigChromeTimer);
+  if (R.open && R.big) {
+    bigChromeTimer = window.setTimeout(() => {
+      const cur = document.querySelector('#reader-layer .reader');
+      if (cur && R.open && R.big) cur.classList.add('chrome-hidden');
+    }, 3500);
+  }
+}
+function toggleBigChrome() {
+  const rd = document.querySelector('#reader-layer .reader');
+  if (!rd || !R.big) return;
+  /* A tap that just WOKE the chrome (pointerdown showed it moments
+     ago) must not read as a manual hide in the same gesture. */
+  if (Date.now() - bigChromeWokeAt < 600) return;
+  if (rd.classList.contains('chrome-hidden')) showBigChrome();
+  else { rd.classList.add('chrome-hidden'); window.clearTimeout(bigChromeTimer); }
+}
+document.addEventListener('pointerdown', e => {
+  if (R.open && R.big && e.target && e.target.closest && e.target.closest('#reader-layer')) {
+    const rd = document.querySelector('#reader-layer .reader');
+    if (rd && rd.classList.contains('chrome-hidden')) bigChromeWokeAt = Date.now();
+    showBigChrome();
+  }
+}, true);
 
 /* ---------- Page geometry (fractions of the printed page image) ---------- */
 /* The shared printed-page grid, EXACTLY as in the approved preview
@@ -1829,6 +1929,7 @@ function turnToPage(page) {
   const list = data.pages;
   const clamped = Math.min(list[list.length - 1], Math.max(list[0], page));
   if (clamped === R.curPage && R.displayPage === clamped) return;
+  if (R.big) showBigChrome();
   if (clamped !== R.curPage) R.turnDir = clamped > R.curPage ? 'next' : 'prev';
   R.curPage = clamped;
   R.pendingError = false;
@@ -1907,18 +2008,29 @@ function pageRelInner(shown, pending) {
     if (dIdx > 0) h += `<button type="button" class="ayah-tap edge-strip edge-prev" onclick="goPage(-1)" aria-label="الصفحة السابقة"></button>`;
     if (dIdx >= 0 && dIdx < data.pages.length - 1) h += `<button type="button" class="ayah-tap edge-strip edge-next" onclick="goPage(1)" aria-label="الصفحة التالية"></button>`;
     /* The labeled turn pills are NOT emitted here: they belong to the
-       big wrap, in the gutters beside the page — see renderReaderPage. */
+       bottom overlay row, flanking the done button — see
+       renderReaderPage / setBigPills. */
   }
   return h;
+}
+/* The labeled turn pills live in the bottom overlay row's slots (see
+   renderReader) — renderReaderPage fills or clears them per page. */
+function setBigPills(prevHtml, nextHtml) {
+  const p = document.getElementById('r-pill-prev');
+  const n = document.getElementById('r-pill-next');
+  if (p) p.innerHTML = prevHtml;
+  if (n) n.innerHTML = nextHtml;
 }
 function renderReaderPage() {
   const wrap = document.getElementById('r-pagewrap');
   if (!wrap || !R.open) return;
   if (R.status === 'loading') {
+    setBigPills('', '');
     wrap.innerHTML = `<p class="dim" style="padding:5rem 0;text-align:center">جارٍ تجهيز صفحات الجزء من المصحف…</p>`;
     return;
   }
   if (R.status === 'error') {
+    setBigPills('', '');
     wrap.innerHTML = `
     <div style="padding:5rem 0;text-align:center">
       <p style="color:var(--danger)">تعذّر تجهيز صفحات الجزء — تحقق من الاتصال وحاول مرة أخرى</p>
@@ -1928,6 +2040,7 @@ function renderReaderPage() {
   }
   const data = R.data;
   if (!data || data.pages.length === 0) {
+    setBigPills('', '');
     wrap.innerHTML = `<p class="dim" style="padding:5rem 0;text-align:center">صفحات المصحف لهذا الجزء غير متاحة حالياً — حاول مرة أخرى بعد قليل</p>`;
     return;
   }
@@ -1938,28 +2051,29 @@ function renderReaderPage() {
   const pageSurahName = firstOfDisplay?.surahName ?? '';
   const turnCls = R.turnDir === 'prev' ? 'page-turn-prev' : 'page-turn-next';
   if (R.big) {
-    /* Page sizing: the width is the smaller of (wrap width minus the
-       two pill gutters, 2.95rem per side — the pill footprint is
-       2.70rem, see .turn-pill) and (wrap height × the page aspect, via
-       cqh — the wrap is the size container and now flex-stretches to
-       the full height left between the bigbar and the done row, in
-       true fullscreen when the browser grants it). The dvh line is
+    /* Page sizing: the width is the smaller of (wrap width minus a
+       hair of breathing room, 0.5rem total — the side gutters are
+       GONE: the turn pills moved into the bottom overlay row) and
+       (wrap height × the page aspect, via cqh — the wrap is the size
+       container and now stretches to the FULL reader height, because
+       every bar is an overlay that consumes no layout space; in true
+       fullscreen that is the whole phone screen). The dvh line is
        only a fallback for browsers without container queries; it must
-       never override the exact cqh value. The old single value used
-       max(cqh, dvh estimate): whenever the in-flow chrome (bigbar +
-       notice + big-done) exceeded the estimated 11rem, the dvh term
-       won and the page came out taller than the space left for it,
-       sliding its top and bottom under the bars. The labeled pills
-       are children of the wrap, sitting fully inside the reserved
-       gutters — never on the print, never half off-screen. */
+       never override the exact cqh value. This width-driven maximum
+       is the honest fill: the printed page's own ink margins are only
+       ~5–6% per side, so cropping sideways to fill by height would
+       cut Quran text — never done. The labeled pills are NOT page
+       children anymore: they fill the bottom row's slots, flanking
+       the done button — never on the print, never off-screen. */
     const dIdx = data.pages.indexOf(R.displayPage);
-    let pills = '';
-    if (shown && dIdx > 0) pills += `<button type="button" class="turn-pill turn-pill-prev" onclick="goPage(-1)" aria-label="الصفحة السابقة من المصحف">الصفحة<br />السابقة</button>`;
-    if (shown && dIdx >= 0 && dIdx < data.pages.length - 1) pills += `<button type="button" class="turn-pill turn-pill-next" onclick="goPage(1)" aria-label="الصفحة التالية من المصحف">الصفحة<br />التالية</button>`;
+    setBigPills(
+      shown && dIdx > 0 ? `<button type="button" class="turn-pill" onclick="goPage(-1)" aria-label="الصفحة السابقة من المصحف">الصفحة<br />السابقة</button>` : '',
+      shown && dIdx >= 0 && dIdx < data.pages.length - 1 ? `<button type="button" class="turn-pill" onclick="goPage(1)" aria-label="الصفحة التالية من المصحف">الصفحة<br />التالية</button>` : ''
+    );
     wrap.innerHTML = `
-    <div class="real-page ${turnCls}" style="width:min(calc(100% - 5.9rem), calc((100dvh - 12rem) * 0.6182));width:min(calc(100% - 5.9rem), 61.82cqh);aspect-ratio:1300/2103;position:relative">
+    <div class="real-page ${turnCls}" style="width:min(calc(100% - 0.5rem), calc(100dvh * 0.6182));width:min(calc(100% - 0.5rem), 61.82cqh);aspect-ratio:1300/2103;position:relative">
       <div class="page-rel" id="r-pagerel" style="height:100%">${pageRelInner(shown, pending)}</div>
-    </div>${pills}`;
+    </div>`;
   } else {
     wrap.innerHTML = `
     <div class="mushaf-page real-page ${turnCls}" style="padding:1rem 0.75rem">
@@ -2007,7 +2121,18 @@ function attachPageHandlers() {
       return;
     }
     const btn = e.target.closest('[data-ai]');
-    if (btn) onAyahTap(Number(btn.dataset.ai));
+    if (btn) { onAyahTap(Number(btn.dataset.ai)); return; }
+    /* Big mode: a tap on the bare page (not on an ayah target or any
+       button) in the page's CENTER third toggles the overlay chrome
+       manually — show it if idle-hidden, hide it if visible. */
+    if (R.big && !e.target.closest('button')) {
+      const pageEl = rel.closest('.real-page');
+      if (pageEl) {
+        const r = pageEl.getBoundingClientRect();
+        const fx = (e.clientX - r.left) / (r.width || 1);
+        if (fx > 1 / 3 && fx < 2 / 3) toggleBigChrome();
+      }
+    }
   }, true);
   // Drag-follow turning: the page tracks the finger horizontally;
   // releasing past a threshold completes the turn in the drag
@@ -2592,7 +2717,7 @@ function renderReader() {
         <svg viewBox="0 0 24 24" style="height:1.25rem;width:1.25rem" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v3a2 2 0 0 1-2 2H3" /><path d="M21 8h-3a2 2 0 0 1-2-2V3" /><path d="M3 16h3a2 2 0 0 1 2 2v3" /><path d="M16 21v-3a2 2 0 0 1 2-2h3" /></svg>
       </button>
     </div>
-    <div class="mini-progress gold" style="margin:0.5rem 0.75rem 0;flex:none" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="تقدّمك في قراءة الجزء"><i id="r-bigreadprog" style="width:0%"></i></div>
+    <div class="mini-progress gold big-prog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="تقدّمك في قراءة الجزء"><i id="r-bigreadprog" style="width:0%"></i></div>
     <div class="big-notice" id="r-bignotice" style="display:none">
       <p class="xs" style="flex:1;min-width:0;font-weight:700">الصوت لا يعمل حالياً — جرّب مرة أخرى</p>
       <button type="button" class="btn btn-acc" style="padding:0.375rem 0.75rem;font-size:12px;flex:none" onclick="retryBroken()">حاول مرة أخرى</button>
@@ -2603,11 +2728,12 @@ function renderReader() {
         : `<div class="r-page-wrap" id="r-pagewrap"></div>`}
     </div>
     ${big ? '' : `<footer class="r-foot"><div class="r-inner" id="r-footer-inner"></div></footer>`}
-    ${big ? `<div class="big-done" id="r-bigdone"></div>` : ''}
+    ${big ? `<div class="big-bottombar"><span class="pill-slot" id="r-pill-prev"></span><div class="big-done" id="r-bigdone"></div><span class="pill-slot" id="r-pill-next"></span></div>` : ''}
   </div>`;
   renderReaderPage();
   renderReaderChrome();
   applyBigFullscreen();
+  if (R.big) showBigChrome(); else window.clearTimeout(bigChromeTimer);
 }
 
 /* ================= Boot (runs last, after every definition) =================
