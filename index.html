@@ -1176,32 +1176,84 @@ async function cpSaveFee(btn) {
 'use strict';
 /* ================= Intro splash + its Alafasy recitation =================
    The intro shows Al-Fajr 27–30 and plays the same passage in Alafasy's
-   recitation (four small per-ayah files from audio.qurancdn.com,
-   scheduled back-to-back on one Web Audio timeline). Autoplay is
-   attempted on load; where the browser blocks sound before any
-   interaction, the FIRST tap starts the recitation instead of
-   dismissing — a later tap, the end of the recitation, or a few
-   seconds without sound dismisses it. Playback stops when it closes. */
-const INTRO_FILES = [27, 28, 29, 30].map(n => `https://audio.qurancdn.com/Alafasy/mp3/089${String(n).padStart(3, '0')}.mp3`);
-let introGone = false, introAudioOn = false, introStarting = false, introTapStarted = false, introMuted = false;
-let introCtx = null, introGain = null, introBuffers = null, introSources = [], introElem = null;
-let introAutoTimer = setTimeout(() => { if (!introAudioOn) dismissIntro(); }, 12000);
+   recitation (four small per-ayah files from audio.qurancdn.com).
 
+   ONE mechanism only: a single plain <audio> element that chains the
+   four files via 'ended'. No Web Audio, no fetch/decode in JS — the
+   previous dual-path design (a load-time element player racing a
+   Web Audio gapless chain) is what broke the intro on phones: taps
+   bailed silently on a suspended AudioContext, the button appeared to
+   freeze while files were fetched/decoded with no feedback, and the
+   two paths could end up playing the same recitation over each other.
+
+   Behavior: autoplay is attempted once on load (desktop browsers may
+   allow it; phones reject it silently). The FIRST tap anywhere on the
+   splash — or on the «اسمع التلاوة» button — starts the recitation
+   via startIntroAudio(); a tap while it is playing dismisses the
+   splash. If no sound has started, the splash auto-dismisses after
+   12s (15s after the first tap); when the recitation ends it fades
+   out shortly after. Dismissal always stops the audio, and the
+   splash (a single static element) never reappears. */
+const INTRO_FILES = [27, 28, 29, 30].map(n => `https://audio.qurancdn.com/Alafasy/mp3/089${String(n).padStart(3, '0')}.mp3`);
+let introGone = false;       // splash dismissed — terminal, never comes back
+let introEl = null;          // the one and only <audio> element
+let introIdx = 0;            // which ayah file is currently loaded
+let introPlayPending = false; // a play() call has not settled yet
+let introPlaying = false;    // playback actually started
+let introMuted = false;
+let introAutoTimer = null;
+
+function introArmAutoDismiss(ms) {
+  clearTimeout(introAutoTimer);
+  introAutoTimer = setTimeout(() => { if (!introPlaying) dismissIntro(); }, ms);
+}
 function markIntroPlaying() {
+  if (introPlaying) return;
+  introPlaying = true;
+  clearTimeout(introAutoTimer);
   const b = document.getElementById('intro-play');
   if (b) b.classList.add('hidden');
 }
-let introEnsureTries = 0;
-function ensureIntroAudio() {
-  if (introGone || introAudioOn) return;
-  if (introStarting) {
-    if (introEnsureTries < 15) { introEnsureTries += 1; setTimeout(ensureIntroAudio, 400); }
-    return;
+/* Idempotent starter: creates the single element on first use, then
+   calls play() on it. The pending flag is set BEFORE play() and is
+   cleared when the promise settles, so a blocked autoplay attempt
+   leaves the element ready for the next tap's play() — the standard
+   gesture-unlock — while taps during a pending/playing start can
+   never double-start it. Rejections are swallowed: no retry loops. */
+function startIntroAudio() {
+  if (introGone || introPlaying || introPlayPending) return;
+  if (!introEl) {
+    introEl = new Audio();
+    introEl.preload = 'auto';
+    introEl.addEventListener('ended', () => {
+      introIdx += 1;
+      if (introIdx < INTRO_FILES.length) {
+        introEl.src = INTRO_FILES[introIdx];
+        const p = introEl.play();
+        if (p) p.catch(() => {});
+      } else if (!introGone) {
+        setTimeout(dismissIntro, 500);
+      }
+    });
+    introEl.addEventListener('playing', markIntroPlaying);
+    introEl.src = INTRO_FILES[0];
   }
-  introEnsureTries = 0;
-  startIntroAudio();
+  introEl.muted = introMuted;
+  introPlayPending = true;
+  const p = introEl.play();
+  if (p) {
+    p.then(() => { introPlayPending = false; markIntroPlaying(); })
+     .catch(() => { introPlayPending = false; });
+  } else {
+    introPlayPending = false;
+  }
 }
-
+function stopIntroAudio() {
+  if (!introEl) return;
+  try { introEl.pause(); } catch {}
+  introEl.removeAttribute('src');
+  introEl = null;
+}
 function dismissIntro() {
   if (introGone) return;
   introGone = true;
@@ -1210,116 +1262,36 @@ function dismissIntro() {
   const el = document.getElementById('intro');
   if (el) { el.classList.add('hide'); setTimeout(() => el.remove(), 800); }
 }
-function stopIntroAudio() {
-  for (const s of introSources) { try { s.onended = null; s.stop(); } catch {} }
-  introSources = [];
-  if (introCtx) { const c = introCtx; introCtx = null; c.close().catch(() => {}); }
-  if (introElem) { try { introElem.pause(); } catch {} introElem = null; }
-}
-async function startIntroAudio() {
-  if (introGone || introAudioOn || introStarting) return;
-  introStarting = true;
-  try {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) throw new Error('no-webaudio');
-    if (!introCtx) {
-      introCtx = new AC();
-      introGain = introCtx.createGain();
-      introGain.gain.value = introMuted ? 0 : 1;
-      introGain.connect(introCtx.destination);
-    }
-    await introCtx.resume().catch(() => {});
-    if (introCtx.state !== 'running') { introStarting = false; return; }
-    if (!introBuffers) {
-      const raws = await Promise.all(INTRO_FILES.map(u => fetch(u).then(r => {
-        if (!r.ok) throw new Error('http');
-        return r.arrayBuffer();
-      })));
-      introBuffers = [];
-      for (const b of raws) introBuffers.push(await introCtx.decodeAudioData(b));
-    }
-    if (introGone || !introCtx) { introStarting = false; return; }
-    let t = introCtx.currentTime + 0.08;
-    introSources = introBuffers.map(buf => {
-      const s = introCtx.createBufferSource();
-      s.buffer = buf;
-      s.connect(introGain);
-      s.start(t);
-      t += buf.duration;
-      return s;
-    });
-    introAudioOn = true;
-    introStarting = false;
-    markIntroPlaying();
-    clearTimeout(introAutoTimer);
-    introSources[introSources.length - 1].onended = () => {
-      if (!introGone) setTimeout(dismissIntro, 500);
-    };
-  } catch {
-    introStarting = false;
-    startIntroAudioElem();
-  }
-}
-function startIntroAudioElem() {
-  if (introGone || introAudioOn || introElem) return;
-  const el = new Audio();
-  el.preload = 'auto';
-  el.muted = introMuted;
-  let i = 0;
-  el.src = INTRO_FILES[0];
-  el.addEventListener('ended', () => {
-    i += 1;
-    if (i < INTRO_FILES.length) { el.src = INTRO_FILES[i]; el.play().catch(() => {}); }
-    else if (!introGone) setTimeout(dismissIntro, 500);
-  });
-  introElem = el;
-  el.play()
-    .then(() => { introAudioOn = true; markIntroPlaying(); clearTimeout(introAutoTimer); })
-    .catch(() => { introElem = null; });
-}
 (function initIntro() {
   const el = document.getElementById('intro');
   if (!el) return;
   const muteBtn = document.getElementById('intro-mute');
-  muteBtn.addEventListener('pointerdown', e => e.stopPropagation());
   muteBtn.addEventListener('click', e => {
     e.stopPropagation();
     introMuted = !introMuted;
-    if (introGain) introGain.gain.value = introMuted ? 0 : 1;
-    if (introElem) introElem.muted = introMuted;
+    if (introEl) introEl.muted = introMuted;
     document.getElementById('im-on').classList.toggle('hidden', introMuted);
     document.getElementById('im-off').classList.toggle('hidden', !introMuted);
   });
-  const playBtn = document.getElementById('intro-play');
-  if (playBtn) {
-    playBtn.addEventListener('pointerdown', e => e.stopPropagation());
-    playBtn.addEventListener('click', e => {
-      e.stopPropagation();
-      if (introGone || introAudioOn) return;
-      introTapStarted = true;
-      clearTimeout(introAutoTimer);
-      introAutoTimer = setTimeout(() => { if (!introAudioOn) dismissIntro(); }, 15000);
-      ensureIntroAudio();
-    });
-  }
-  el.addEventListener('pointerdown', () => {
+  const onTap = () => {
     if (introGone) return;
-    if (!introAudioOn && !introTapStarted) {
-      // The first tap starts the recitation — it does not dismiss.
-      introTapStarted = true;
-      clearTimeout(introAutoTimer);
-      introAutoTimer = setTimeout(() => { if (!introAudioOn) dismissIntro(); }, 15000);
-      ensureIntroAudio();
+    if (!introPlaying && !introPlayPending) {
+      // A tap with no sound running (re)starts the recitation — it
+      // does not dismiss. Once playback is under way, a tap dismisses.
+      introArmAutoDismiss(15000);
+      startIntroAudio();
       return;
     }
-    if (!introAudioOn && introTapStarted) { ensureIntroAudio(); return; }
-    dismissIntro();
-  });
-  // On load, try the plain element player only (no Web Audio context yet):
-  // browsers block audible autoplay before any interaction, so on phones
-  // this is rejected silently and the first tap takes the Web Audio path,
-  // whose context is created inside the gesture and can actually run.
-  startIntroAudioElem();
+    if (introPlaying) dismissIntro();
+    // If a start is merely pending, the tap changes nothing.
+  };
+  const playBtn = document.getElementById('intro-play');
+  if (playBtn) playBtn.addEventListener('click', e => { e.stopPropagation(); onTap(); });
+  el.addEventListener('click', onTap);
+  introArmAutoDismiss(12000);
+  // One autoplay attempt on load; phones reject it silently (the
+  // rejection is handled above) and the first tap takes over.
+  startIntroAudio();
 })();
 
 /* ================= Khatma page ================= */
