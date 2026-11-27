@@ -1,152 +1,440 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ar" dir="rtl">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>ختمة — ختمة قرآن جماعية</title>
-<meta name="description" content="نظّم ختمة قرآن جماعية: ٣٠ جزء، كل واحد يحجز جزء ويقرأه، والمتابعة لحظة بلحظة.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Amiri+Quran&display=swap" rel="stylesheet">
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<link rel="preconnect" href="https://script.google.com" />
+<link rel="preconnect" href="https://cdn.jsdelivr.net" />
+<link rel="preconnect" href="https://api.quran.com" />
+<link rel="preconnect" href="https://api.alquran.cloud" />
+<link rel="preconnect" href="https://audio.qurancdn.com" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<title>ختمة</title>
 <style>
-:root{
-  --ivory:#faf6ec; --ivory2:#f3ecd9; --card:#fffdf6;
-  --emerald:#0d6e4f; --emerald-dark:#084c36; --gold:#c9a227; --gold-soft:#e8d48a;
-  --ink:#2b2b26; --muted:#7a7462; --line:#e3d9bd;
-  --avail:#fbf8ef; --reserved:#fdf3d7; --done:#e2f0e6;
-  --danger:#b3352b;
+@import url('https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Amiri+Quran&family=Tajawal:wght@400;500;700;800&display=swap');
+
+:root {
+  color-scheme: light dark;
+  --bg: #faf7ef;
+  --surface: #fffdf6;
+  --surface-alt: #f1ebdb;
+  --text: #22301f;
+  --dim: #6d7261;
+  --border: #e2dbc6;
+  --accent: #14532d;
+  --accent-soft: #e7efe4;
+  --gold: #b08d3e;
+  --gold-soft: #f4ecd7;
+  --paper: #fdf8ea;
+  --hl: #f0dfae;
+  --danger: #b3261e;
+  --radius: 14px;
 }
-*{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
-html,body{margin:0;padding:0}
-body{background:var(--ivory); color:var(--ink); font-family:'Amiri',serif; font-size:19px; line-height:1.7}
-button{font-family:inherit; cursor:pointer}
-input,select{font-family:inherit; font-size:17px}
-.wrap{max-width:640px; margin:0 auto; padding:16px 14px 60px}
-header.top{text-align:center; padding:22px 0 6px}
-header.top .bismillah{font-size:15px; color:var(--muted)}
-header.top h1{margin:2px 0 0; font-size:40px; color:var(--emerald-dark)}
-header.top p.sub{margin:0; color:var(--muted); font-size:16px}
-.card{background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; margin:14px 0; box-shadow:0 1px 3px rgba(90,75,20,.06)}
-.card h2{margin:0 0 10px; font-size:22px; color:var(--emerald-dark)}
-.btn{display:inline-block; border:none; border-radius:10px; padding:10px 18px; font-size:18px; background:var(--emerald); color:#fff; text-decoration:none; text-align:center}
-.btn.gold{background:var(--gold); color:#3a2f05}
-.btn.ghost{background:transparent; color:var(--emerald-dark); border:1px solid var(--emerald)}
-.btn.danger{background:var(--danger); color:#fff}
-.btn.small{padding:6px 12px; font-size:16px}
-.btn.block{display:block; width:100%}
-.btn[disabled]{opacity:.5; pointer-events:none}
-input[type=text],input[type=number],input[type=password],select{
-  width:100%; padding:10px 12px; border:1px solid var(--line); border-radius:10px;
-  background:#fff; margin:4px 0 10px}
-label{font-size:16px; color:var(--emerald-dark); font-weight:700}
-.row{display:flex; gap:8px} .row>*{flex:1}
-.muted{color:var(--muted); font-size:15px}
-.err{background:#fbe9e7; color:var(--danger); border-radius:10px; padding:8px 12px; margin:8px 0; font-size:16px}
-.okmsg{background:var(--done); color:var(--emerald-dark); border-radius:10px; padding:8px 12px; margin:8px 0; font-size:16px}
-.khatma-item{display:flex; gap:12px; align-items:center; padding:10px 0; border-bottom:1px dashed var(--line)}
-.khatma-item:last-child{border-bottom:none}
-.khatma-item img{width:52px; height:52px; border-radius:50%; object-fit:cover; border:2px solid var(--gold-soft)}
-.khatma-item .t{flex:1}
-.khatma-item .t b{font-size:20px}
-.mini-progress{height:8px; background:var(--ivory2); border-radius:6px; overflow:hidden; margin-top:4px}
-.mini-progress i{display:block; height:100%; background:var(--emerald)}
-.ring-wrap{display:flex; align-items:center; gap:16px}
-.ring{position:relative; width:104px; height:104px; flex:none}
-.ring svg{transform:rotate(-90deg)}
-.ring .pct{position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:24px; font-weight:700; color:var(--emerald-dark)}
-.parts{display:grid; grid-template-columns:repeat(auto-fill,minmax(96px,1fr)); gap:8px}
-.part{border:1px solid var(--line); border-radius:12px; padding:8px 6px; text-align:center; font-size:15px; line-height:1.45}
-.part b{display:block; font-size:17px}
-.part.available{background:var(--avail)}
-.part.reserved{background:var(--reserved)}
-.part.done{background:var(--done)}
-.part .holder{display:block; font-size:13px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
-.memorial-head{text-align:center}
-.memorial-head img{width:120px; height:120px; border-radius:50%; object-fit:cover; border:3px solid var(--gold)}
-.memorial-head h2{font-size:28px; margin:8px 0 0}
-.fi-dhamma{color:var(--emerald-dark); font-size:18px}
-.share-btn{display:block; width:100%; background:var(--emerald); color:#fff; border:none; border-radius:12px; padding:14px; font-size:21px; margin:12px 0}
-.code-row{display:flex; gap:8px; align-items:center; justify-content:center; margin:8px 0}
-.code{font-size:26px; letter-spacing:2px; font-weight:700; color:var(--emerald-dark); background:var(--ivory2); padding:4px 16px; border-radius:10px}
-.dua-box{background:var(--ivory2); border:1px solid var(--gold-soft); border-radius:14px; padding:18px; text-align:center; font-size:21px; line-height:2}
-.hidden{display:none !important}
-.backlink{color:var(--emerald-dark); font-size:16px; background:none; border:none; padding:4px 0}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #131711;
+    --surface: #1d241b;
+    --surface-alt: #262e23;
+    --text: #eceadf;
+    --dim: #a3a894;
+    --border: #39412f;
+    --accent: #8fce9f;
+    --accent-soft: #24351f;
+    --gold: #d3ab55;
+    --gold-soft: #33291a;
+    --paper: #221d13;
+    --hl: #57451d;
+  }
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  font-family: "Tajawal", "Segoe UI", system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 16px;
+  line-height: 24px;
+}
+button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2rem; }
+button { font-family: inherit; cursor: pointer; background: none; border: none; color: inherit; padding: 0; }
+input, select, textarea { font-family: inherit; }
+img { max-width: 100%; }
+h1, h2, h3, p, dl, dd, ul { margin: 0; }
+ul { padding: 0; list-style: none; }
+
+.font-quran { font-family: "Amiri", "Traditional Arabic", serif; }
+.font-mushaf { font-family: "Amiri Quran", "Amiri", "Traditional Arabic", serif; }
+
+/* Subtle eight-point star lattice, drawn with CSS gradients only. */
+.pattern-bg {
+  background-image:
+    radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--gold) 10%, transparent) 1.2px, transparent 1.3px);
+  background-size: 26px 26px;
+}
+
+/* A printed-mushaf page: ivory paper inside a double gold frame. */
+.mushaf-page {
+  background-color: var(--paper);
+  border: 2px solid var(--gold);
+  outline: 1px solid color-mix(in srgb, var(--gold) 65%, transparent);
+  outline-offset: 5px;
+  border-radius: 4px;
+  box-shadow: 0 1px 10px color-mix(in srgb, var(--gold) 18%, transparent);
+}
+
+/* A real printed mushaf page keeps its ivory paper in both color schemes. */
+.real-page { background-color: #fdf8ea; }
+
+@keyframes pageInNext {
+  from { transform: translateX(-26px); opacity: 0.3; }
+  to { transform: translateX(0); opacity: 1; }
+}
+@keyframes pageInPrev {
+  from { transform: translateX(26px); opacity: 0.3; }
+  to { transform: translateX(0); opacity: 1; }
+}
+.page-turn-next { animation: pageInNext 0.28s ease-out; }
+.page-turn-prev { animation: pageInPrev 0.28s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .page-turn-next, .page-turn-prev { animation: none; }
+}
+
+/* Recitation marker on the printed page: a gold LINE UNDER the ayah —
+   never a rectangle around it. */
+.page-ul { background-color: rgba(233, 178, 62, 0.55); border-radius: 999px; }
+.page-ul-done { background-color: rgba(201, 148, 26, 0.95); border-radius: 999px; }
+.page-ul-word { background-color: rgba(233, 178, 62, 0.30); border-radius: 999px; overflow: hidden; }
+.page-ul-fill { position: absolute; top: 0; bottom: 0; right: 0; width: 0; background-color: rgba(190, 138, 20, 0.95); border-radius: 999px; }
+.page-ul-bookmark {
+  background-image: repeating-linear-gradient(
+    to left,
+    rgba(176, 141, 62, 0.9) 0,
+    rgba(176, 141, 62, 0.9) 7px,
+    transparent 7px,
+    transparent 12px
+  );
+  border-radius: 999px;
+}
+
+/* Invisible ayah tap targets / page-edge strips: no tap-highlight or
+   focus rectangle may flash around an ayah. */
+.ayah-tap { -webkit-tap-highlight-color: transparent; outline: none; }
+.ayah-tap:focus, .ayah-tap:focus-visible { outline: none; }
+
+/* ---------- Layout & shared components ---------- */
+.main { width: 100%; max-width: 42rem; margin: 0 auto; padding: 1.5rem 1rem 2.5rem; }
+.card { border: 1px solid var(--border); background: var(--surface); border-radius: 1.5rem; padding: 1.25rem; }
+.card-dashed { border: 1px dashed var(--border); background: var(--surface); border-radius: 1.5rem; padding: 2rem 1.25rem; text-align: center; }
+.h-lg { font-size: 18px; line-height: 28px; font-weight: 800; }
+.h-base { font-size: 16px; line-height: 24px; font-weight: 700; }
+.sm { font-size: 14px; line-height: 20px; }
+.xs { font-size: 12px; line-height: 16px; }
+.dim { color: var(--dim); }
+.gold-t { color: var(--gold); }
+.acc-t { color: var(--accent); }
+.err-text { color: var(--danger); font-size: 14px; line-height: 20px; }
+.ok-text { color: var(--accent); font-size: 14px; line-height: 20px; font-weight: 500; }
+.lbl { display: block; font-size: 14px; line-height: 20px; font-weight: 500; margin-bottom: 0.25rem; }
+.inp {
+  width: 100%; border: 1px solid var(--border); background: var(--bg);
+  border-radius: 0.75rem; padding: 0.5rem 0.75rem; font-size: 16px; line-height: 24px;
+  color: var(--text); outline: none;
+}
+.inp:focus { border-color: var(--accent); }
+.inp.gold:focus { border-color: var(--gold); }
+.pin-inp { width: 9rem; text-align: center; font-weight: 700; letter-spacing: 0.4em; direction: ltr; }
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+  border-radius: 0.75rem; font-weight: 700; font-size: 16px; line-height: 24px;
+  border: 1px solid transparent; text-align: center;
+}
+.btn-acc { background: var(--accent); color: #fff; }
+.btn-block { width: 100%; padding: 0.75rem; }
+.btn-pad { padding: 0.625rem 1.25rem; }
+.btn-sm-pad { padding: 0.5rem 1.25rem; }
+.btn:disabled { opacity: 0.6; }
+.btn-outline { border-color: var(--border); color: var(--dim); background: transparent; }
+.btn-outline-acc { border-color: var(--accent); color: var(--accent); background: transparent; }
+.btn-danger-o { border-color: var(--danger); color: var(--danger); background: transparent; }
+.btn-danger { background: var(--danger); color: #fff; }
+.btn-link { color: var(--accent); font-size: 14px; font-weight: 500; text-decoration: underline; padding: 0.25rem; }
+.radio-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+.radio-card { border: 1px solid var(--border); background: var(--bg); border-radius: 1rem; padding: 0.75rem; text-align: start; width: 100%; }
+.radio-card.sel-gold { border-color: var(--gold); background: var(--gold-soft); }
+.radio-card.sel-acc { border-color: var(--accent); background: var(--accent-soft); }
+.radio-card .rc-t { display: block; font-size: 16px; font-weight: 700; }
+.radio-card .rc-s { display: block; margin-top: 0.125rem; font-size: 12px; color: var(--dim); }
+.radio-mini { border: 1px solid var(--border); background: var(--bg); color: var(--dim); border-radius: 0.75rem; padding: 0.625rem 0.75rem; font-size: 16px; font-weight: 700; text-align: center; width: 100%; }
+.radio-mini.sel-gold { border-color: var(--gold); background: var(--gold-soft); color: var(--text); }
+.radio-mini.sel-acc { border-color: var(--accent); background: var(--accent-soft); color: var(--text); }
+.badge { display: inline-block; border-radius: 999px; padding: 0.25rem 0.625rem; font-size: 12px; line-height: 16px; font-weight: 700; }
+.badge-gold { background: var(--gold-soft); color: var(--gold); }
+.badge-acc { background: var(--accent-soft); color: var(--accent); }
+.progress { height: 0.625rem; border-radius: 999px; background: var(--surface-alt); overflow: hidden; }
+.progress > i { display: block; height: 100%; border-radius: 999px; background: var(--accent); transition: width 0.5s; }
+.note-gold { border-radius: 0.75rem; background: var(--gold-soft); padding: 0.5rem 0.75rem; font-size: 14px; line-height: 20px; }
+.truncate { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- Home ---------- */
+.home-head { text-align: center; padding: 1.75rem 1.25rem; }
+.home-head .bismillah { font-size: 24px; line-height: 32px; color: var(--accent); }
+.home-head h1 { font-size: 36px; line-height: 40px; font-weight: 700; margin-top: 0.75rem; }
+.home-head .sub { margin: 0.5rem auto 0; max-width: 28rem; font-size: 14px; line-height: 20px; color: var(--dim); }
+.photo-pick { display: flex; align-items: center; gap: 0.75rem; }
+.photo-pick img, .photo-ph {
+  height: 4rem; width: 4rem; border-radius: 999px; object-fit: cover; flex: none;
+}
+.photo-pick img { border: 2px solid var(--gold); }
+.photo-ph {
+  display: flex; align-items: center; justify-content: center;
+  border: 2px dashed var(--border); background: var(--bg); color: var(--dim);
+}
+.btn-upload { border: 1px solid var(--border); border-radius: 0.75rem; padding: 0.5rem 1rem; font-size: 14px; font-weight: 500; color: var(--accent); background: transparent; }
+.join-row { display: flex; gap: 0.5rem; margin-top: 0.75rem; }
+.join-inp { flex: 1; min-width: 0; text-align: center; font-family: monospace; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; direction: ltr; }
+.kcard { display: block; width: 100%; text-align: start; padding: 1rem; transition: transform 0.1s; }
+.kcard:active { transform: scale(0.99); }
+.kcard .row-badges { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
+.kcard h3 { margin-top: 0.5rem; font-size: 18px; line-height: 28px; font-weight: 800; }
+
+/* ---------- Khatma page ---------- */
+.back-btn { display: flex; align-items: center; gap: 0.25rem; padding: 0.25rem 0; font-size: 14px; font-weight: 500; color: var(--dim); margin-bottom: 1rem; }
+.memorial-head { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.memorial-head img, .memorial-ph {
+  height: 7rem; width: 7rem; border-radius: 999px; object-fit: cover;
+  border: 4px solid var(--gold); box-shadow: 0 1px 6px rgba(0,0,0,0.18);
+}
+.memorial-ph { display: flex; align-items: center; justify-content: center; background: var(--gold-soft); color: var(--gold); }
+.memorial-head .k-name { margin-top: 0.25rem; font-size: 30px; line-height: 36px; font-weight: 700; }
+.ring-stats { display: flex; align-items: center; justify-content: center; gap: 1.25rem; margin-top: 1.25rem; flex-wrap: wrap; }
+.ring-box { position: relative; height: 8rem; width: 8rem; flex: none; }
+.ring-box svg { transform: rotate(-90deg); }
+.ring-box .ring-c { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.legend { font-size: 14px; line-height: 20px; }
+.legend .li { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.5rem; }
+.legend .li:first-child { margin-top: 0; }
+.dot { height: 0.625rem; width: 0.625rem; border-radius: 999px; flex: none; }
+.share-btn {
+  margin-top: 1.25rem; display: flex; width: 100%; align-items: center; justify-content: center; gap: 0.5rem;
+  border-radius: 0.75rem; background: var(--accent); padding: 0.75rem; font-size: 16px; font-weight: 700; color: #fff;
+  transition: transform 0.1s;
+}
+.share-btn:active { transform: scale(0.99); }
+.code-row { margin-top: 0.75rem; display: flex; align-items: center; justify-content: center; gap: 0.5rem; }
+.code-chip { border-radius: 0.5rem; background: var(--surface-alt); padding: 0.25rem 0.625rem; font-family: monospace; font-size: 16px; font-weight: 700; letter-spacing: 0.1em; direction: ltr; }
+.copy-btn { border: 1px solid var(--border); border-radius: 0.5rem; padding: 0.25rem 0.75rem; font-size: 14px; font-weight: 500; color: var(--accent); background: transparent; }
+.fee-banner { margin-top: 1rem; border: 1px solid var(--gold); background: var(--gold-soft); border-radius: 1rem; padding: 0.75rem 1rem; text-align: center; font-size: 14px; font-weight: 700; line-height: 20px; }
+.parts-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; }
+@media (min-width: 640px) { .parts-grid { grid-template-columns: repeat(5, 1fr); gap: 0.75rem; } }
+.part-card {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.25rem;
+  min-height: 92px; border-radius: 1rem; border: 1px solid var(--border); padding: 0.5rem;
+  text-align: center; transition: transform 0.1s; background: var(--surface); width: 100%;
+}
+.part-card:active { transform: scale(0.98); }
+.part-card.done { border-color: var(--accent); background: var(--accent-soft); }
+.part-card.reserved { border-color: var(--gold); background: var(--gold-soft); }
+.part-card.avail { border-style: dashed; }
+.part-card .p-num { font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 0.25rem; }
+.part-card .p-name { font-size: 14px; line-height: 20px; }
+.part-card .p-holder { width: 100%; font-size: 12px; }
+.chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.chip { border-radius: 999px; background: var(--accent-soft); padding: 0.375rem 0.75rem; font-size: 14px; font-weight: 500; }
+.dua-text-box { border: 1px solid var(--border); background: var(--bg); border-radius: 1rem; padding: 1rem; }
+.dua-text-box p { font-size: 18px; line-height: 2; }
+
+/* ---------- Overlays (part sheet, du'a) ---------- */
+.overlay { position: fixed; inset: 0; z-index: 40; display: flex; align-items: flex-end; justify-content: center; background: rgba(0,0,0,0.45); }
+@media (min-width: 640px) { .overlay { align-items: center; } }
+.sheet {
+  position: relative; width: 100%; max-width: 28rem; background: var(--surface);
+  border-radius: 1.5rem 1.5rem 0 0; padding: 1.25rem 1.25rem 2rem;
+  box-shadow: 0 20px 40px rgba(0,0,0,0.25); max-height: 92vh; overflow: auto;
+}
+@media (min-width: 640px) { .sheet { border-radius: 1.5rem; } }
+.sheet-x {
+  display: flex; height: 2.25rem; width: 2.25rem; align-items: center; justify-content: center;
+  border-radius: 999px; background: var(--surface-alt); color: var(--dim); flex: none;
+}
+.dua-overlay { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.5); padding: 1rem; }
+.dua-box {
+  width: 100%; max-width: 28rem; border: 1px solid var(--gold); background: var(--surface);
+  border-radius: 1.5rem; padding: 1.5rem 1.25rem; text-align: center; box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+}
+.dua-box .dua-body { margin-top: 1rem; font-size: 20px; line-height: 2; }
+
 /* ---------- Reader ---------- */
-#reader{position:fixed; inset:0; background:#111; z-index:50; display:flex; flex-direction:column}
-#reader .r-head{background:#1d1d1a; color:#f3ecd9; display:flex; align-items:center; gap:8px; padding:8px 10px; font-size:15px}
-#reader .r-head button{background:#33322c; color:#f3ecd9; border:1px solid #55534a; border-radius:8px; padding:5px 10px; font-size:15px}
-#reader .r-stage{flex:1; position:relative; overflow:hidden; display:flex; align-items:center; justify-content:center}
-#reader .page-frame{position:relative; background:#fdfaf0; box-shadow:0 0 24px rgba(0,0,0,.6); line-height:0}
-#reader .page-frame img{display:block; width:100%; height:auto; user-select:none; -webkit-user-drag:none}
-#reader .page-frame:fullscreen{width:100vw; height:100vh; display:flex; align-items:center; justify-content:center; background:#fdfaf0}
-#reader .page-frame:fullscreen img{width:100vw; height:100vh; object-fit:contain}
-#reader svg.overlay{position:absolute; inset:0; width:100%; height:100%}
-#reader .r-nav{display:flex; justify-content:space-between; align-items:center; background:#1d1d1a; padding:8px 10px}
-#reader .r-nav button{background:var(--emerald); color:#fff; border:none; border-radius:10px; padding:9px 16px; font-size:17px}
-#reader .r-nav .pg{color:#f3ecd9; font-size:15px}
-#reader .tapzone{position:absolute; top:0; bottom:0; width:18%; z-index:3}
-#reader .tapzone.next{left:0} #reader .tapzone.prev{right:0}
-.slide-in-left{animation:sl .28s ease} .slide-in-right{animation:sr .28s ease}
-@keyframes sl{from{transform:translateX(-26px); opacity:.4} to{transform:none; opacity:1}}
-@keyframes sr{from{transform:translateX(26px); opacity:.4} to{transform:none; opacity:1}}
-.fs-bar{position:absolute; top:8px; inset-inline:8px; z-index:5; display:flex; gap:8px; justify-content:space-between; pointer-events:none}
-.fs-bar button{pointer-events:auto; background:rgba(20,20,18,.78); color:#fff; border:1px solid rgba(255,255,255,.35); border-radius:999px; padding:6px 14px; font-size:15px}
-.modal{position:fixed; inset:0; background:rgba(20,18,10,.55); z-index:80; display:flex; align-items:center; justify-content:center; padding:18px}
-.modal .box{background:var(--card); border-radius:16px; padding:20px; max-width:440px; width:100%; max-height:88vh; overflow:auto}
-footer.foot{text-align:center; color:var(--muted); font-size:14px; padding:10px}
+.reader { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; background: var(--bg); }
+.r-head { border-bottom: 1px solid var(--border); background: var(--surface); padding: 1rem 1rem 0.75rem; }
+.r-inner { width: 100%; max-width: 42rem; margin: 0 auto; }
+.r-title-row { display: flex; align-items: center; gap: 0.5rem; }
+.icon-btn {
+  display: flex; height: 2.25rem; width: 2.25rem; flex: none; align-items: center; justify-content: center;
+  border-radius: 999px; background: var(--surface-alt); color: var(--text);
+}
+.player { margin-top: 0.75rem; border: 1px solid var(--border); background: var(--bg); border-radius: 1rem; padding: 0.625rem 0.75rem; }
+.player-row { display: flex; align-items: center; gap: 0.75rem; }
+.play-btn {
+  display: flex; height: 2.75rem; width: 2.75rem; flex: none; align-items: center; justify-content: center;
+  border-radius: 999px; background: var(--accent); color: #fff;
+}
+.play-btn:disabled { opacity: 0.5; }
+.mini-progress { height: 0.375rem; border-radius: 999px; background: var(--surface-alt); overflow: hidden; }
+.mini-progress > i { display: block; height: 100%; border-radius: 999px; background: var(--accent); transition: width 0.3s; }
+.mini-progress.gold > i { background: var(--gold); }
+.bookmark-bar {
+  margin-top: 0.5rem; display: flex; align-items: center; gap: 0.5rem; border-radius: 0.75rem;
+  background: var(--gold-soft); padding: 0.5rem 0.75rem; font-size: 12px; line-height: 16px; color: var(--text);
+}
+.broken-bar { margin-top: 0.5rem; display: flex; align-items: center; gap: 0.5rem; border-radius: 0.75rem; background: var(--gold-soft); padding: 0.5rem 0.75rem; }
+.r-scroll { flex: 1; overflow: auto; }
+.r-scroll.big { overflow: hidden; }
+.r-page-wrap { width: 100%; max-width: 42rem; margin: 0 auto; padding: 1.25rem 0.75rem; }
+@media (min-width: 640px) { .r-page-wrap { padding-left: 1rem; padding-right: 1rem; } }
+.r-big-wrap { display: flex; height: 100%; align-items: center; justify-content: center; }
+.page-head-row { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; font-size: 12px; font-weight: 700; color: #5c532e; margin-bottom: 0.75rem; }
+.page-num { margin-top: 0.75rem; text-align: center; font-size: 14px; font-weight: 700; color: #5c532e; }
+.page-rel { position: relative; }
+.abs-inset { position: absolute; inset: 0; }
+.page-ph { display: flex; width: 100%; aspect-ratio: 1300 / 2103; flex-direction: column; align-items: center; justify-content: center; gap: 0.75rem; text-align: center; }
+.pending-chip { position: absolute; top: 0.5rem; inset-inline: 0; display: flex; justify-content: center; pointer-events: none; z-index: 5; }
+.pending-chip > span { background: rgba(0,0,0,0.55); color: #fff; border-radius: 999px; padding: 0.375rem 0.75rem; font-size: 12px; font-weight: 700; }
+.pending-chip > span.err { background: rgba(0,0,0,0.7); pointer-events: auto; display: flex; align-items: center; gap: 0.5rem; }
+.pending-chip button { color: #fff; text-decoration: underline; font-size: 12px; font-weight: 700; }
+.edge-strip { position: absolute; top: 0; bottom: 0; width: 2.5rem; cursor: pointer; z-index: 4; }
+.edge-prev { right: 0; }
+.edge-next { left: 0; }
+.tap-target { position: absolute; min-height: 0; cursor: pointer; }
+.nav-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-top: 1rem; }
+.nav-btn { border: 1px solid var(--border); background: var(--surface); border-radius: 0.75rem; padding: 0.625rem 1rem; font-size: 14px; font-weight: 700; color: var(--accent); }
+.nav-btn:disabled { opacity: 0.4; }
+.bm-page-btn { border: 1px solid var(--gold); background: var(--gold-soft); border-radius: 999px; padding: 0.5rem 1rem; font-size: 14px; font-weight: 700; color: var(--text); }
+.bm-page-btn:disabled { opacity: 0.6; }
+.r-foot { border-top: 1px solid var(--border); background: var(--surface); padding: 0.75rem 1rem; }
+.bigbar {
+  position: absolute; top: 0.75rem; inset-inline: 0.75rem; z-index: 30; display: flex; align-items: center; gap: 0.5rem;
+  border-radius: 1rem; background: rgba(0,0,0,0.55); padding: 0.5rem 0.625rem; color: #fff; backdrop-filter: blur(4px);
+}
+.bigbar .icon-btn { background: rgba(255,255,255,0.15); color: #fff; }
+.bigbar .play-btn { height: 2.5rem; width: 2.5rem; }
+.big-notice {
+  position: absolute; top: 4.5rem; inset-inline: 0.75rem; z-index: 30; display: flex; align-items: center; gap: 0.5rem;
+  border-radius: 1rem; background: rgba(0,0,0,0.7); padding: 0.5rem 0.75rem; color: #fff;
+}
+.big-done { position: absolute; bottom: 1rem; inset-inline: 0; z-index: 30; display: flex; flex-direction: column; align-items: center; padding: 0 1rem; }
+.big-done > button {
+  border-radius: 999px; background: var(--accent); color: #fff; padding: 0.75rem 1.5rem;
+  font-size: 16px; font-weight: 700; box-shadow: 0 8px 20px rgba(0,0,0,0.3);
+}
+.big-done > button:disabled { opacity: 0.6; }
+.hidden { display: none !important; }
+
+/* ---------- Intro (splash) ---------- */
+.intro {
+  position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center;
+  background: var(--bg); padding: 1.5rem; cursor: pointer;
+  opacity: 1; transition: opacity 0.7s ease;
+}
+.intro.hide { opacity: 0; pointer-events: none; }
+.intro-inner { max-width: 34rem; text-align: center; animation: introIn 1.1s ease-out; }
+@keyframes introIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .intro-inner { animation: none; } }
+.intro .verses { font-size: 27px; line-height: 2.1; color: var(--text); }
+.intro .verses .orn { color: var(--gold); }
+.intro .src { margin-top: 0.75rem; font-size: 13px; color: var(--gold); font-weight: 700; }
+.intro .dua { margin-top: 1.5rem; font-size: 18px; line-height: 2; color: var(--accent); }
+.intro .brand { margin-top: 2rem; font-size: 15px; letter-spacing: 0.02em; color: var(--dim); }
+.intro .brand b { display: block; font-size: 26px; color: var(--text); margin-bottom: 0.125rem; }
+.intro .tap-hint { margin-top: 1.25rem; font-size: 12px; color: var(--dim); opacity: 0.75; }
+.intro-mute {
+  position: absolute; top: max(0.75rem, env(safe-area-inset-top)); inset-inline-end: 0.75rem; z-index: 2;
+  height: 2.5rem; width: 2.5rem; border-radius: 999px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--accent);
+  display: flex; align-items: center; justify-content: center;
+}
 </style>
 </head>
 <body>
-<div class="wrap" id="app">
-  <header class="top">
-    <div class="bismillah">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>
-    <h1>ختمة</h1>
-    <p class="sub">ختمة قرآن جماعية — كل واحد جزء، والثواب للجميع</p>
-  </header>
-  <div id="view"></div>
-  <footer class="foot">صدقة جارية — تقبّل الله منّا ومنكم</footer>
+<div id="intro" class="intro pattern-bg" role="button" aria-label="مقدمة الموقع — المس في أي مكان للمتابعة">
+  <button id="intro-mute" class="intro-mute" type="button" aria-label="كتم صوت التلاوة أو تشغيله">
+    <svg id="im-on" viewBox="0 0 24 24" style="height:1.25rem;width:1.25rem" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z" fill="currentColor" stroke="none" /><path d="M15.5 8.5a5 5 0 0 1 0 7" /><path d="M18.4 5.6a9 9 0 0 1 0 12.8" /></svg>
+    <svg id="im-off" class="hidden" viewBox="0 0 24 24" style="height:1.25rem;width:1.25rem" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z" fill="currentColor" stroke="none" /><path d="m16 9 6 6" /><path d="m22 9-6 6" /></svg>
+  </button>
+  <div class="intro-inner">
+    <p class="font-quran verses"><span class="orn">﴿</span>يَا أَيَّتُهَا النَّفْسُ الْمُطْمَئِنَّةُ ۝ ارْجِعِي إِلَىٰ رَبِّكِ رَاضِيَةً مَّرْضِيَّةً ۝ فَادْخُلِي فِي عِبَادِي ۝ وَادْخُلِي جَنَّتِي<span class="orn">﴾</span></p>
+    <p class="src">سورة الفجر — الآيات ٢٧ – ٣٠</p>
+    <p class="font-quran dua">اللَّهُمَّ اغْفِرْ لِمَوْتَانَا وَمَوْتَى الْمُسْلِمِينَ، وَارْحَمْهُمْ رَحْمَةً وَاسِعَةً، وَاجْعَلِ الْقُرْآنَ الْعَظِيمَ نُورًا لَهُمْ فِي قُبُورِهِمْ وَأَنِيسًا لَهُمْ فِي وَحْشَتِهِمْ، وَشَفِيعًا لَهُمْ يَوْمَ الْقِيَامَةِ</p>
+    <p class="brand"><b class="font-quran">خَتْمَة</b>صدقة جارية — تقبّل الله منّا ومنكم</p>
+    <p class="tap-hint">المس في أي مكان للمتابعة</p>
+  </div>
 </div>
-<div id="modal-root"></div>
+<div id="app"></div>
+<div id="layer"></div>
+<div id="reader-layer"></div>
+<div id="dua-layer"></div>
 <script>
 'use strict';
 /* ================================================================
    CONFIG — set these before deploying.
    API_URL: the Google Apps Script Web App URL (see README.md).
    MUSHAF_IMG_BASE: base URL of the scanned Madinah Mushaf page
-   images; the page file name is the zero-padded page number,
-   e.g. {base}/001.png … {base}/604.png
+   images (GovarJabbar/Quran-PNG mirror of the KFGQPC pages, served
+   via jsDelivr — the same mirror the preview used); the page file
+   name is the zero-padded page number, e.g. {base}/001.png … /604.png
    ================================================================ */
 const API_URL = 'https://script.google.com/macros/s/AKfycbwZVLvvTJwtZeqvyiuQXjdwT9WZajSdgAZhaNO2WVWRGPx55gRSCXbReYcCcWkiC58gUQ/exec';
-const MUSHAF_IMG_BASE = 'https://cdn.jsdelivr.net/gh/khatma-mushaf/pages@main';
-const QURAN_API = 'https://api.alquran.cloud/v1';
-const AYAH_AUDIO_BASE = 'https://cdn.islamic.network/quran/audio/128/ar.alafasy';
+const MUSHAF_IMG_BASE = 'https://cdn.jsdelivr.net/gh/GovarJabbar/Quran-PNG@master';
 </script>
 <script>
 'use strict';
-/* ================= Data ================= */
-const SURAHS = ['الفاتحة','البقرة','آل عمران','النساء','المائدة','الأنعام','الأعراف','الأنفال','التوبة','يونس','هود','يوسف','الرعد','إبراهيم','الحجر','النحل','الإسراء','الكهف','مريم','طه','الأنبياء','الحج','المؤمنون','النور','الفرقان','الشعراء','النمل','القصص','العنكبوت','الروم','لقمان','السجدة','الأحزاب','سبأ','فاطر','يس','الصافات','ص','الزمر','غافر','فصلت','الشورى','الزخرف','الدخان','الجاثية','الأحقاف','محمد','الفتح','الحجرات','ق','الذاريات','الطور','النجم','القمر','الرحمن','الواقعة','الحديد','المجادلة','الحشر','الممتحنة','الصف','الجمعة','المنافقون','التغابن','الطلاق','التحريم','الملك','القلم','الحاقة','المعارج','نوح','الجن','المزمل','المدثر','القيامة','الإنسان','المرسلات','النبأ','النازعات','عبس','التكوير','الانفطار','المطففين','الانشقاق','البروج','الطارق','الأعلى','الغاشية','الفجر','البلد','الشمس','الليل','الضحى','الشرح','التين','العلق','القدر','البينة','الزلزلة','العاديات','القارعة','التكاثر','العصر','الهمزة','الفيل','قريش','الماعون','الكوثر','الكافرون','النصر','المسد','الإخلاص','الفلق','الناس'];
-/* First printed page of each juz' in the Madinah Mushaf (604 pages). */
-const JUZ_START = [1,22,42,62,82,102,122,142,162,182,202,222,242,262,282,302,322,342,362,382,402,422,442,462,482,502,522,542,562,582,605];
-const AR_NUM = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
+/* ================= Shared constants & helpers (from the preview) ================= */
+const JUZ_NAMES = [
+  'آلم','سيقول السفهاء','تلك الرسل','لن تنالوا','والمحصنات','لا يحب الله',
+  'وإذا سمعوا','ولو أننا','قال الملأ','واعلموا','يعتذرون','وما من دابة',
+  'وما أبرئ','ربما','سبحان الذي','قال ألم','اقترب للناس','قد أفلح',
+  'وقال الذين','أمّن خلق','اتل ما أوحي','ومن يقنت','وما لي','فمن أظلم',
+  'إليه يُردّ','حم','قال فما خطبكم','قد سمع الله','تبارك الذي','عمّ يتساءلون'
+];
+const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';
+function arNum(value) { return String(value).replace(/[0-9]/g, d => AR_DIGITS[Number(d)] ?? d); }
 
-const KHATM_DUA = 'اللهم ارحمني بالقرآن، واجعله لي إماماً ونوراً وهدىً ورحمة. اللهم ذكّرني منه ما نُسّيت، وعلّمني منه ما جهلت، وارزقني تلاوته آناء الليل وأطراف النهار، واجعله لي حُجّة يا رب العالمين. اللهم تقبّل منّا هذه الختمة، واجعل ثوابها في موازين حسنات كل من قرأ وشارك، وارحم بها موتانا وموتى المسلمين، واجعل القرآن ربيع قلوبنا ونور صدورنا وجلاء أحزاننا. آمين.';
+const KHATM_DUA = `اللَّهُمَّ ارْحَمْنِي بِالْقُرْآنِ، وَاجْعَلْهُ لِي إِمَامًا وَنُورًا وَهُدًى وَرَحْمَةً.
+اللَّهُمَّ ذَكِّرْنِي مِنْهُ مَا نَسِيتُ، وَعَلِّمْنِي مِنْهُ مَا جَهِلْتُ، وَارْزُقْنِي تِلَاوَتَهُ آنَاءَ اللَّيْلِ وَأَطْرَافَ النَّهَارِ، وَاجْعَلْهُ لِي حُجَّةً يَا رَبَّ الْعَالَمِينَ.
+اللَّهُمَّ أَصْلِحْ لِي دِينِيَ الَّذِي هُوَ عِصْمَةُ أَمْرِي، وَأَصْلِحْ لِي دُنْيَايَ الَّتِي فِيهَا مَعَاشِي، وَأَصْلِحْ لِي آخِرَتِي الَّتِي فِيهَا مَعَادِي، وَاجْعَلِ الْحَيَاةَ زِيَادَةً لِي فِي كُلِّ خَيْرٍ، وَاجْعَلِ الْمَوْتَ رَاحَةً لِي مِنْ كُلِّ شَرٍّ.
+اللَّهُمَّ اجْعَلْ خَيْرَ عُمْرِي آخِرَهُ، وَخَيْرَ عَمَلِي خَوَاتِمَهُ، وَخَيْرَ أَيَّامِي يَوْمَ أَلْقَاكَ فِيهِ.`;
 
-function memorialDuas(name, gender) {
-  const f = gender === 'female';
-  const lahu = f ? 'لها' : 'له', rouh = f ? 'روحها' : 'روحه',
-        ghfir = f ? 'اغفر لها' : 'اغفر له', rham = f ? 'وارحمها' : 'وارحمه';
-  return [
-    `اللهم ${ghfir} ${name} ${rham}، واجعل ما قُرئ من كتابك نوراً ${lahu} في قبره${f ? 'ا' : ''} ورفعةً في درجاته${f ? 'ا' : ''}.`,
-    `اللهم اجعل ثواب هذه القراءة في ميزان حسنات ${name}، واجعل القرآن شفيعاً ${lahu} يوم القيامة.`,
-    `اللهم أنزل على ${name} من بركات هذا الجزء رحمةً ومغفرة، واجعل ${rouh} في عليّين مع النبيين والصدّيقين.`,
-    `يا رب، تقبّل هذه القراءة واهدِ ثوابها إلى ${name}، ونوّر ${lahu} قبره${f ? 'ا' : ''} ووسّع مدخله${f ? 'ا' : ''}.`,
-    `اللهم اجعل كل حرف قُرئ من كتابك صدقةً جارية عن ${name}، ترفع درجته${f ? 'ا' : ''} وتُبدّد وحشته${f ? 'ا' : ''}.`,
-    `اللهم ${rham} ${name} رحمةً واسعة، واجعل القرآن أنيساً ${lahu} في وحدته${f ? 'ا' : ''} ونوراً ${lahu} إلى يوم يبعثون.`,
-    `اللهم بلّغ ${name} ثواب ما تُلِي، واغفر ${lahu} ذنوبه${f ? 'ا' : ''}، واجمعنا به${f ? 'ا' : ''} في جنّات النعيم.`,
-    `اللهم اجعل هذه الختمة نوراً يصل إلى ${name}، وارفع بها درجته${f ? 'ا' : ''}، واجعل مثواه${f ? 'ا' : ''} الجنة.`
-  ];
+function myNameStorage() { try { return localStorage.getItem('khtm-my-name') ?? ''; } catch { return ''; } }
+function saveMyName(name) { try { localStorage.setItem('khtm-my-name', name); } catch {} }
+function managePinStorage() { try { return localStorage.getItem('khtm-manage-pin') ?? ''; } catch { return ''; } }
+function saveManagePin(pin) { try { localStorage.setItem('khtm-manage-pin', pin); } catch {} }
+
+/* Scrolls the page back to its very top on every plausible scroll
+   container (the preview's scrollViewToTop). */
+function scrollViewToTop(anchor) {
+  const reset = el => { if (!el) return; try { el.scrollTop = 0; } catch {} };
+  try { window.scrollTo(0, 0); } catch {}
+  reset(document.scrollingElement);
+  reset(document.documentElement);
+  reset(document.body);
+  reset(document.querySelector('[data-hatch-space-root]'));
+  let el = anchor ? anchor.parentElement : null;
+  while (el) { reset(el); el = el.parentElement; }
+}
+function scrollTopSoon(anchor) {
+  scrollViewToTop(anchor);
+  requestAnimationFrame(() => scrollViewToTop(anchor));
+  window.setTimeout(() => scrollViewToTop(anchor), 150);
 }
 
-/* ================= API ================= */
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $ = sel => document.querySelector(sel);
+
+/* ================= Production API (Apps Script JSON protocol) ================= */
 async function api(action, params = {}) {
   const res = await fetch(API_URL, {
     method: 'POST',
@@ -158,729 +446,2227 @@ async function api(action, params = {}) {
   return data;
 }
 
-/* ================= State / helpers ================= */
-const view = document.getElementById('view');
-let currentKhatma = null;
-let settings = { adminPinSet: false, feeEnabled: false, feeEgp: 50 };
-const myName = () => localStorage.getItem('khatma_myname') || '';
-const setMyName = n => localStorage.setItem('khatma_myname', n);
-const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function modal(html) {
-  const root = document.getElementById('modal-root');
-  root.innerHTML = `<div class="modal" onclick="if(event.target===this)closeModal()"><div class="box">${html}</div></div>`;
+/* Adapts a production khatma (type/gender/flat bookmark fields) to the
+   preview's shape (kind/deceasedGender/bookmark object) so the UI code
+   below mirrors the preview's components one-to-one. */
+function adaptPart(p) {
+  return {
+    juz: Number(p.juz),
+    status: p.status,
+    holderName: p.holderName || null,
+    bookmark: (p.bookmarkSurah != null && p.bookmarkAyah != null)
+      ? { surah: Number(p.bookmarkSurah), ayah: Number(p.bookmarkAyah) }
+      : null,
+    doneAt: null
+  };
 }
-function closeModal() { document.getElementById('modal-root').innerHTML = ''; }
-function showErr(el, msg) { el.innerHTML = `<div class="err">${esc(msg)}</div>`; }
+function adaptKhatma(k) {
+  if (!k) return null;
+  return {
+    id: k.id,
+    code: k.code,
+    kind: k.type,
+    title: k.title || null,
+    deceasedName: k.deceasedName || null,
+    deceasedGender: k.gender || 'male',
+    photoUrl: k.photo || null,
+    feeEgp: k.feeEgp,
+    feePaid: k.feePaid === true,
+    createdAt: k.createdAt || '',
+    parts: (k.parts || []).map(adaptPart),
+    doneCount: Number(k.doneCount || 0),
+    progress: Number(k.progress || 0)
+  };
+}
+function summarize(k) {
+  const done = k.parts.filter(p => p.status === 'done').length;
+  const reserved = k.parts.filter(p => p.status === 'reserved').length;
+  return Object.assign({}, k, {
+    doneCount: done,
+    totalParts: k.parts.length || 30,
+    reservedCount: reserved,
+    completed: done === 30
+  });
+}
+function memorialOf(k) {
+  return k && k.kind === 'memorial' && k.deceasedName
+    ? { name: k.deceasedName, female: k.deceasedGender === 'female' }
+    : null;
+}
+
+/* ================= Juz text / audio / page data =================
+   The preview's server merged three public sources into one payload
+   per juz; production has no server, so the same merge runs here in
+   the browser against the same sources:
+   - Uthmani text + Alafasy audio URLs: AlQuran Cloud API.
+   - Word segmentation, per-word Alafasy timings, printed-page numbers
+     and printed-line extents: Quran.com API v4 (recitation 7).
+   The result is cached in memory for the session. */
+const juzCache = new Map();
+
+async function fetchWordTimings(juz) {
+  const map = new Map();
+  const pendingLines = new Map();
+  const lineCursor = new Map();
+  const lineTotals = new Map();
+  let page = 1;
+  while (page <= 6) {
+    const res = await fetch(
+      `https://api.quran.com/api/v4/verses/by_juz/${juz}?audio=7&words=true&word_fields=text_uthmani,line_number,page_number&per_page=300&page=${page}`,
+      { signal: AbortSignal.timeout(30000) }
+    );
+    if (!res.ok) break;
+    const body = await res.json();
+    for (const v of body.verses ?? []) {
+      const rawWords = [...(v.words ?? [])].sort((a, b) => a.position - b.position);
+      let linesOk = rawWords.length > 0;
+      const lineSegs = [];
+      for (const w of rawWords) {
+        const wp = typeof w.page_number === 'number' ? w.page_number : v.page_number;
+        const wl = typeof w.line_number === 'number' ? w.line_number : null;
+        if (wp == null || wl == null || wp < 1 || wp > 604 || wl < 1 || wl > 15) { linesOk = false; break; }
+        const key = `${wp}:${wl}`;
+        const before = lineCursor.get(key) ?? 0;
+        lineCursor.set(key, before + 1);
+        lineTotals.set(key, (lineTotals.get(key) ?? 0) + 1);
+        const last = lineSegs[lineSegs.length - 1];
+        if (last && last[0] === wp && last[1] === wl) last[3] += 1;
+        else lineSegs.push([wp, wl, before, 1]);
+      }
+      if (linesOk) pendingLines.set(v.verse_key, lineSegs);
+
+      if (!v.audio?.url) continue;
+      const words = (v.words ?? [])
+        .filter(w => w.char_type_name !== 'end' && w.text_uthmani)
+        .sort((a, b) => a.position - b.position)
+        .map(w => w.text_uthmani);
+      let segs = v.audio.segments;
+      if (typeof segs === 'string') { try { segs = JSON.parse(segs); } catch { segs = null; } }
+      const timings = [];
+      let complete = Array.isArray(segs) && words.length > 0;
+      if (Array.isArray(segs)) {
+        for (const s of segs) {
+          if (!Array.isArray(s) || s.length < 4) { complete = false; break; }
+          const pos = Number(s[1]), start = Number(s[2]), end = Number(s[3]);
+          if (!Number.isInteger(pos) || pos < 1 || !Number.isFinite(start) || !Number.isFinite(end)) { complete = false; break; }
+          timings[pos - 1] = [start, end];
+        }
+      } else complete = false;
+      let usable = complete && timings.length === words.length;
+      if (usable) {
+        for (let i = 0; i < timings.length; i++) {
+          if (timings[i] == null) { usable = false; break; }
+        }
+      }
+      map.set(v.verse_key, {
+        words: usable ? words : null,
+        timings: usable ? timings : null,
+        audio: `https://audio.qurancdn.com/${v.audio.url}`,
+        page: (typeof v.page_number === 'number' && v.page_number >= 1 && v.page_number <= 604) ? v.page_number : null
+      });
+    }
+    if (!body.pagination?.next_page) break;
+    page += 1;
+  }
+  const lines = new Map();
+  for (const [key, segs] of pendingLines) {
+    lines.set(key, segs.map(([p, l, b, c]) => [p, l, b, c, lineTotals.get(`${p}:${l}`) ?? c]));
+  }
+  return { timings: map, lines };
+}
+
+function fetchJuzText(juz) {
+  const hit = juzCache.get(juz);
+  if (hit) return hit;
+  const p = (async () => {
+    const [textRes, audioRes, wordData] = await Promise.all([
+      fetch(`https://api.alquran.cloud/v1/juz/${juz}/quran-uthmani`, { signal: AbortSignal.timeout(30000) }),
+      fetch(`https://api.alquran.cloud/v1/juz/${juz}/ar.alafasy`, { signal: AbortSignal.timeout(30000) }).catch(() => null),
+      fetchWordTimings(juz).catch(() => ({ timings: new Map(), lines: new Map() }))
+    ]);
+    if (!textRes.ok) throw new Error(`HTTP ${textRes.status}`);
+    const textBody = await textRes.json();
+    const raw = textBody.data?.ayahs;
+    if (!raw || raw.length === 0) throw new Error('empty response');
+    const audioByGlobal = new Map();
+    if (audioRes && audioRes.ok) {
+      const audioBody = await audioRes.json();
+      for (const a of audioBody.data?.ayahs ?? []) {
+        if (a.audio) audioByGlobal.set(a.number, a.audio);
+      }
+    }
+    return raw.map(a => {
+      const key = `${a.surah.number}:${a.numberInSurah}`;
+      const wt = wordData.timings.get(key);
+      const primary = wt?.audio ?? audioByGlobal.get(a.number) ?? null;
+      const alt = audioByGlobal.get(a.number) ?? null;
+      return {
+        surah: a.surah.number,
+        surahName: a.surah.name,
+        ayah: a.numberInSurah,
+        text: a.text,
+        audio: primary,
+        audioAlt: alt != null && alt !== primary ? alt : null,
+        page: wt?.page ?? null,
+        words: wt?.words ?? null,
+        timings: wt?.timings ?? null,
+        lines: wordData.lines.get(key) ?? null
+      };
+    });
+  })();
+  juzCache.set(juz, p);
+  p.catch(() => { if (juzCache.get(juz) === p) juzCache.delete(juz); });
+  return p;
+}
+
+function mushafPageUrl(page) {
+  return `${MUSHAF_IMG_BASE}/${String(page).padStart(3, '0')}.png`;
+}
+</script>
+<script>
+'use strict';
+/* ================= App state & navigation =================
+   Speed notes: settings are fetched once and cached; the home list is
+   one listKhatmas call; a khatma is fetched once per code and kept in
+   khatmaCache — reopening a khatma renders from cache instantly and
+   refreshes in the background. Polling runs every 15s and pauses
+   while the tab is hidden. */
+const S = {
+  route: { view: 'home' },
+  settings: null,
+  khatmas: null,
+  listError: false,
+  khatma: null,
+  timer: null
+};
+const khatmaCache = new Map();
+
+function stopPolls() { if (S.timer) { clearInterval(S.timer); S.timer = null; } }
+function startPoll(kind) {
+  stopPolls();
+  S.timer = setInterval(() => {
+    if (document.hidden) return;
+    if (kind === 'home') pollHome();
+    else pollKhatma();
+  }, 15000);
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  if (S.route.view === 'home') pollHome();
+  else if (S.route.view === 'khatma') pollKhatma();
+});
+
+/* Deep link: the shareable address of a khatma is the site URL with
+   ?k=CODE — opening it lands on the khatma directly, no code typing. */
+function siteBase() {
+  if (location.origin && location.origin !== 'null') return location.origin + location.pathname;
+  return location.href.split(/[?#]/)[0];
+}
+function khatmaLink(code) { return `${siteBase()}?k=${encodeURIComponent(code)}`; }
+function deepLinkCode() {
+  const q = new URLSearchParams(location.search).get('k');
+  if (q && q.trim()) return q.trim().toUpperCase();
+  const m = (location.hash || '').match(/k=([A-Za-z0-9]+)/);
+  return m ? m[1].toUpperCase() : null;
+}
+function setUrlKhatma(code) {
+  try {
+    const url = new URL(location.href);
+    if (code) url.searchParams.set('k', code);
+    else url.searchParams.delete('k');
+    history.replaceState(null, '', url);
+  } catch {}
+}
+
+async function loadSettings(force) {
+  if (S.settings && !force) return S.settings;
+  S.settings = await api('getSettings');
+  return S.settings;
+}
+
+async function pollHome() {
+  if (S.route.view !== 'home') return;
+  try {
+    const { khatmas } = await api('listKhatmas');
+    const list = khatmas.map(k => summarize(adaptKhatma(k)));
+    const changed = JSON.stringify(list) !== JSON.stringify(S.khatmas);
+    S.khatmas = list;
+    S.listError = false;
+    if (changed) renderHomeList();
+  } catch { /* keep showing what we have */ }
+}
+
+async function pollKhatma() {
+  if (S.route.view !== 'khatma' || !S.khatma) return;
+  if (typeof R !== 'undefined' && R.open) { /* reader polls separately below */ }
+  try {
+    const r = await api('getKhatma', { code: S.route.code });
+    if (!r.found || S.route.view !== 'khatma') return;
+    const k = adaptKhatma(r.khatma);
+    if (JSON.stringify(k) !== JSON.stringify(S.khatma)) {
+      S.khatma = k;
+      khatmaCache.set(k.code, k);
+      updateKhatmaRegions();
+      syncSheetPart();
+      if (typeof readerSyncPart === 'function') readerSyncPart();
+    }
+  } catch { /* keep showing what we have */ }
+}
+
+function goHome() {
+  stopPolls();
+  S.route = { view: 'home' };
+  S.khatma = null;
+  closeSheet();
+  setUrlKhatma(null);
+  renderHome();
+  scrollTopSoon();
+  startPoll('home');
+}
+
+async function openKhatma(code) {
+  code = String(code).trim().toUpperCase();
+  if (!code) return;
+  stopPolls();
+  closeSheet();
+  S.route = { view: 'khatma', code };
+  setUrlKhatma(code);
+  const cached = khatmaCache.get(code);
+  if (cached) {
+    S.khatma = cached;
+    renderKhatma();
+    scrollTopSoon();
+  } else {
+    S.khatma = null;
+    $('#app').innerHTML = '<div class="main"><p style="padding:4rem 0;text-align:center" class="dim">جارٍ فتح الختمة…</p></div>';
+    scrollTopSoon();
+  }
+  try {
+    const r = await api('getKhatma', { code });
+    if (S.route.view !== 'khatma' || S.route.code !== code) return;
+    if (!r.found) {
+      $('#app').innerHTML = `<div class="main"><div style="padding:4rem 0;text-align:center">
+        <p style="font-size:18px;font-weight:700">لم نجد ختمة بهذا الرمز</p>
+        <p class="sm dim" style="margin-top:0.25rem">تأكد من الرمز وحاول مرة أخرى</p>
+        <button type="button" class="btn btn-acc btn-pad" style="margin-top:1.25rem" onclick="goHome()">عودة للرئيسية</button>
+      </div></div>`;
+      return;
+    }
+    const k = adaptKhatma(r.khatma);
+    khatmaCache.set(code, k);
+    S.khatma = k;
+    renderKhatma();
+    scrollTopSoon($('#app'));
+  } catch (e) {
+    if (!cached && S.route.view === 'khatma') {
+      $('#app').innerHTML = `<div class="main"><div style="padding:4rem 0;text-align:center">
+        <p style="font-size:18px;font-weight:700">تعذّر فتح الختمة</p>
+        <p class="sm dim" style="margin-top:0.25rem">${esc(e.message || '')}</p>
+        <button type="button" class="btn btn-acc btn-pad" style="margin-top:1.25rem" onclick="goHome()">عودة للرئيسية</button>
+      </div></div>`;
+    }
+    return;
+  }
+  startPoll('khatma');
+}
 
 /* ================= Home ================= */
+const CF = { kind: 'memorial', gender: 'male', photoData: '', photoName: '', busy: false, error: '' };
+const CP = {
+  unlockedPin: null, gateError: '', firstError: '',
+  pinMsg: '', pinError: '', feeMsg: '', feeError: '',
+  feeEnabled: null, feeEgp: ''
+};
+
 async function renderHome() {
-  currentKhatma = null;
-  window.scrollTo(0, 0);
-  view.innerHTML = `<div class="card"><p class="muted">بنحمّل الختمات…</p></div>`;
-  try {
-    settings = await api('getSettings');
-    const { khatmas } = await api('listKhatmas');
-    const items = khatmas.length ? khatmas.map(k => `
-      <div class="khatma-item">
-        ${k.photo ? `<img src="${k.photo}" alt="">` : ''}
-        <div class="t">
-          <b>${esc(k.type === 'memorial' ? 'ختمة على روح ' + k.deceasedName : (k.title || 'ختمة قرآن'))}</b>
-          <div class="mini-progress"><i style="width:${k.progress}%"></i></div>
-          <span class="muted">${AR_NUM(k.doneCount)} من ٣٠ جزء اتقرأ</span>
-        </div>
-        <button class="btn small" onclick="openKhatma('${k.id}')">افتح</button>
-      </div>`).join('') : '<p class="muted">مفيش ختمات لسه — اعمل أول ختمة.</p>';
-    view.innerHTML = `
-      <div class="card"><h2>الختمات</h2>${items}</div>
-      <div class="card">
-        <h2>انضم لختمة برمز الدعوة</h2>
-        <div class="row">
-          <input type="text" id="join-code" placeholder="رمز الدعوة" style="text-transform:uppercase">
-          <button class="btn" onclick="joinByCode()">انضم</button>
-        </div>
-        <div id="join-err"></div>
+  const app = $('#app');
+  app.innerHTML = `
+  <div class="main">
+    <header class="card pattern-bg home-head">
+      <p class="font-quran bismillah">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</p>
+      <h1 class="font-quran">خَتْمَة</h1>
+      <p class="sub">ختمة قرآن جماعية تُنظَّم في دقائق: أنشئ الختمة، شاركها بزرار واحد، وكل مشارك يحجز جزءه باسمه فقط — والمتابعة لحظة بلحظة حتى تكتمل.</p>
+    </header>
+    <div style="margin-top:1.25rem" id="create-root"></div>
+    <section aria-label="الانضمام لختمة برمز" class="card" style="margin-top:1.25rem">
+      <h2 class="h-lg">معك رمز دعوة؟</h2>
+      <p class="sm dim" style="margin-top:0.25rem">ادخل رمز الختمة الذي وصلك لتفتحها وتحجز جزأك.</p>
+      <div class="join-row">
+        <input id="join-code" value="" placeholder="رمز الختمة" aria-label="رمز الختمة" dir="ltr" class="inp join-inp" />
+        <button type="button" class="btn btn-acc btn-pad" style="flex:none" onclick="joinByCode()">افتح الختمة</button>
       </div>
-      <div class="card">
-        <h2>اعمل ختمة جديدة</h2>
-        <label>نوع الختمة</label>
-        <select id="ck-type" onchange="toggleMemorial()">
-          <option value="regular">ختمة عادية</option>
-          <option value="memorial">ختمة على روح متوفّى</option>
-        </select>
-        <div id="ck-regular">
-          <label>اسم الختمة (اختياري)</label>
-          <input type="text" id="ck-title" placeholder="مثال: ختمة رمضان">
-        </div>
-        <div id="ck-memorial" class="hidden">
-          <label>اسم المتوفّى</label>
-          <input type="text" id="ck-name" placeholder="مثال: طارق لطفي عمر">
-          <label>النوع</label>
-          <select id="ck-gender">
-            <option value="male">ذكر</option>
-            <option value="female">أنثى</option>
-          </select>
-          <label>صورة المتوفّى (اختياري)</label>
-          <input type="file" id="ck-photo" accept="image/*">
-          ${settings.feeEnabled ? `<p class="muted">رسوم ختمة الذكرى: ${AR_NUM(settings.feeEgp)} جنيه — الختمة بتتسجل «بانتظار الدفع» لحد ما صاحب الموقع يأكد الاستلام.</p>` : ''}
-        </div>
-        <label>رقم سري لإدارة الختمة (٤ أرقام) — هتحتاجه عشان تحذف الختمة أو تأكد الدفع</label>
-        <input type="password" id="ck-pin" inputmode="numeric" maxlength="4" placeholder="••••">
-        <div id="ck-err"></div>
-        <button class="btn block gold" onclick="createKhatma()">اعمل الختمة</button>
-      </div>
-      <div class="card">
-        <h2>🔒 إعدادات صاحب الموقع</h2>
-        <p class="muted">لوحة التحكم مقفولة — دي خاصة بصاحب الموقع بس.</p>
-        <div class="row">
-          <input type="password" id="own-pin" inputmode="numeric" placeholder="الرقم السري للإدارة">
-          <button class="btn" onclick="openOwnerPanel()">افتح اللوحة</button>
-        </div>
-        <div id="own-err"></div>
-        <div id="owner-panel"></div>
-      </div>`;
-  } catch (e) {
-    view.innerHTML = `<div class="card"><div class="err">مش قادر أوصل للسيرفر. اتأكد إن API_URL متظبط في أول الملف.</div></div>`;
+      <p id="join-err" class="err-text" style="margin-top:0.5rem"></p>
+    </section>
+    <div id="cp-root"></div>
+    <section aria-label="الختمات" style="margin-top:1.75rem">
+      <h2 class="h-lg" style="margin-bottom:0.75rem">الختمات</h2>
+      <div id="home-list"></div>
+    </section>
+  </div>`;
+  renderCreateForm();
+  renderControlPanel();
+  if (S.khatmas == null && !S.listError) {
+    $('#home-list').innerHTML = '<p style="padding:1.5rem 0;text-align:center" class="sm dim">جارٍ التحميل…</p>';
+  } else {
+    renderHomeList();
+  }
+  try { await loadSettings(); } catch { /* settings-dependent bits just stay quiet */ }
+  renderCreateForm();
+  renderControlPanel();
+  if (S.khatmas == null) {
+    try {
+      const { khatmas } = await api('listKhatmas');
+      S.khatmas = khatmas.map(k => summarize(adaptKhatma(k)));
+      S.listError = false;
+    } catch { S.listError = true; }
+    renderHomeList();
   }
 }
 
-function toggleMemorial() {
-  const t = document.getElementById('ck-type').value;
-  document.getElementById('ck-memorial').classList.toggle('hidden', t !== 'memorial');
-  document.getElementById('ck-regular').classList.toggle('hidden', t === 'memorial');
+function renderHomeList() {
+  const el = $('#home-list');
+  if (!el) return;
+  if (S.listError && S.khatmas == null) {
+    el.innerHTML = '<p style="padding:1.5rem 0;text-align:center" class="sm" ><span class="err-text">تعذّر تحميل الختمات — حاول مرة أخرى</span></p>';
+    return;
+  }
+  if (S.khatmas == null) {
+    el.innerHTML = '<p style="padding:1.5rem 0;text-align:center" class="sm dim">جارٍ التحميل…</p>';
+    return;
+  }
+  if (S.khatmas.length === 0) {
+    el.innerHTML = '<p class="card-dashed sm dim">لا توجد ختمات بعد — أنشئ أول ختمة من الأعلى وشارك رمزها مع أهلك وأصحابك.</p>';
+    return;
+  }
+  el.innerHTML = '<div style="display:flex;flex-direction:column;gap:0.75rem">' +
+    S.khatmas.map(khatmaCardHtml).join('') + '</div>';
+}
+
+function khatmaCardHtml(item) {
+  const pct = Math.round((item.doneCount / item.totalParts) * 100);
+  const heading = item.kind === 'memorial' ? `على روح «${esc(item.deceasedName ?? '')}»` : esc(item.title ?? 'ختمة جماعية');
+  return `
+  <button type="button" class="card kcard" onclick="openKhatma('${item.code}')" aria-label="افتح الختمة: ${heading} — اكتمل منها ${arNum(pct)}٪">
+    <div class="row-badges">
+      <span class="badge ${item.kind === 'memorial' ? 'badge-gold' : 'badge-acc'}">${item.kind === 'memorial' ? 'ختمة ذكرى' : 'ختمة عادية'}</span>
+      ${item.completed ? '<span class="xs" style="font-weight:700;color:var(--accent)">اكتملت بحمد الله ✓</span>' : ''}
+      ${item.feeEgp != null && !item.feePaid ? `<span class="badge badge-gold">رسوم ${arNum(item.feeEgp)} جنيه — بانتظار الدفع</span>` : ''}
+      ${item.feeEgp != null && item.feePaid ? '<span class="xs" style="font-weight:700;color:var(--accent)">الرسوم مدفوعة ✓</span>' : ''}
+    </div>
+    <h3>${heading}</h3>
+    ${item.kind === 'memorial' ? `<p class="sm dim" style="margin-top:0.125rem">${item.deceasedGender === 'female' ? 'المغفور لها' : 'المغفور له'} بإذن الله</p>` : ''}
+    <div class="progress" style="margin-top:0.75rem" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="تقدّم الختمة">
+      <i style="width:${pct}%"></i>
+    </div>
+    <p class="sm dim" style="margin-top:0.5rem">قُرئ ${arNum(item.doneCount)} من ${arNum(item.totalParts)} جزءاً${item.reservedCount > 0 ? ` · ${arNum(item.reservedCount)} محجوز يُقرأ الآن` : ''} · ${arNum(pct)}٪</p>
+  </button>`;
 }
 
 async function joinByCode() {
-  const code = document.getElementById('join-code').value.trim().toUpperCase();
-  const errEl = document.getElementById('join-err');
-  if (!code) return showErr(errEl, 'اكتب رمز الدعوة');
+  const code = $('#join-code').value.trim().toUpperCase();
+  const errEl = $('#join-err');
+  if (!code) { errEl.textContent = 'اكتب رمز الختمة أولاً'; return; }
+  errEl.textContent = '';
   try {
-    const r = await api('getKhatma', { code });
-    if (!r.found) return showErr(errEl, 'الرمز ده مش موجود');
-    openKhatma(r.khatma.id);
-  } catch (e) { showErr(errEl, e.message); }
+    const res = await api('getKhatma', { code });
+    if (res.found) {
+      khatmaCache.set(code, adaptKhatma(res.khatma));
+      openKhatma(code);
+    } else {
+      errEl.textContent = 'لم نجد ختمة بهذا الرمز — تأكد منه وحاول مرة أخرى';
+    }
+  } catch {
+    errEl.textContent = 'حدث خطأ — حاول مرة أخرى';
+  }
 }
 
-function readPhoto(input) {
-  return new Promise(resolve => {
-    const file = input.files && input.files[0];
-    if (!file) return resolve('');
-    const img = new Image();
-    img.onload = () => {
+/* ---------- Create form ---------- */
+function renderCreateForm() {
+  const root = $('#create-root');
+  if (!root) return;
+  const st = S.settings;
+  const feeApplies = CF.kind === 'memorial' && st?.feeEnabled === true && (st?.feeEgp ?? 0) > 0;
+  root.innerHTML = `
+  <section aria-label="إنشاء ختمة جديدة" class="card">
+    <h2 class="h-lg">أنشئ ختمة جديدة</h2>
+    <div class="radio-grid" role="radiogroup" aria-label="نوع الختمة" style="margin-top:1rem">
+      <button type="button" role="radio" aria-checked="${CF.kind === 'memorial'}" onclick="cfSetKind('memorial')" class="radio-card ${CF.kind === 'memorial' ? 'sel-gold' : ''}">
+        <span class="rc-t">على روح متوفّي</span>
+        <span class="rc-s">صفحة ذكرى باسمه وصورته</span>
+      </button>
+      <button type="button" role="radio" aria-checked="${CF.kind === 'regular'}" onclick="cfSetKind('regular')" class="radio-card ${CF.kind === 'regular' ? 'sel-acc' : ''}">
+        <span class="rc-t">ختمة عادية</span>
+        <span class="rc-s">ختمة جماعية أو رمضانية</span>
+      </button>
+    </div>
+    ${CF.kind === 'memorial' ? `
+    <div style="margin-top:1rem;display:flex;flex-direction:column;gap:1rem">
+      <div>
+        <label for="cf-name" class="lbl">اسم المتوفّي</label>
+        <input id="cf-name" value="${esc(CF.name ?? '')}" oninput="CF.name=this.value" placeholder="مثال: طارق لطفي عمر" class="inp gold" />
+      </div>
+      <div>
+        <span class="lbl">المتوفّي</span>
+        <div class="radio-grid" role="radiogroup" aria-label="جنس المتوفّي">
+          <button type="button" role="radio" aria-checked="${CF.gender === 'male'}" onclick="cfSetGender('male')" class="radio-mini ${CF.gender === 'male' ? 'sel-gold' : ''}">ذكر</button>
+          <button type="button" role="radio" aria-checked="${CF.gender === 'female'}" onclick="cfSetGender('female')" class="radio-mini ${CF.gender === 'female' ? 'sel-gold' : ''}">أنثى</button>
+        </div>
+      </div>
+      <div>
+        <span class="lbl">صورته (اختياري)</span>
+        <div class="photo-pick">
+          ${CF.photoData
+            ? `<img src="${CF.photoData}" alt="صورة المتوفّي المختارة" />`
+            : `<div class="photo-ph" aria-hidden="true"><svg viewBox="0 0 24 24" style="height:1.75rem;width:1.75rem" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3" /><circle cx="9" cy="9" r="2" /><path d="m21 15-4.5-4.5L6 21" /></svg></div>`}
+          <button type="button" class="btn-upload" onclick="document.getElementById('cf-photo').click()">${CF.photoData ? 'تغيير الصورة' : 'ارفع صورة'}</button>
+          <input id="cf-photo" type="file" accept="image/*" aria-label="رفع صورة المتوفّي" class="hidden" onchange="cfPickPhoto(this)" />
+        </div>
+      </div>
+    </div>` : `
+    <div style="margin-top:1rem">
+      <label for="cf-title" class="lbl">عنوان الختمة (اختياري)</label>
+      <input id="cf-title" value="${esc(CF.title ?? '')}" oninput="CF.title=this.value" placeholder="مثال: ختمة رمضان — ختمة العائلة" class="inp" />
+    </div>`}
+    <div style="margin-top:1rem">
+      <label for="cf-pin" class="lbl">رقم سري لإدارة الختمة (٤ أرقام)</label>
+      <input id="cf-pin" value="" oninput="this.value=this.value.replace(/\\D/g,'').slice(0,4)" placeholder="٤ أرقام" inputmode="numeric" autocomplete="off" dir="ltr" class="inp pin-inp" />
+      <p class="xs dim" style="margin-top:0.25rem;line-height:1.6">احتفظ بيه لنفسك: هو مفتاح إدارة الختمة بعد كده — حذفها أو تأكيد دفع رسومها — ومش هيظهر تاني.</p>
+    </div>
+    ${feeApplies ? `<p class="note-gold" style="margin-top:1rem">رسوم ختمة الذكرى ${arNum(st.feeEgp)} جنيه — الختمة بتتنشئ عادي دلوقتي، والدفع بيتم باتفاقك مع صاحب الموقع وبيتأكد الاستلام من صفحة الختمة.</p>` : ''}
+    ${CF.error ? `<p class="err-text" style="margin-top:0.75rem">${esc(CF.error)}</p>` : ''}
+    <button type="button" class="btn btn-acc btn-block" style="margin-top:1.25rem" ${CF.busy ? 'disabled' : ''} onclick="cfSubmit()">
+      ${CF.busy ? 'جارٍ إنشاء الختمة…' : 'أنشئ الختمة — ٣٠ جزءاً جاهزة'}
+    </button>
+  </section>`;
+}
+function cfSetKind(kind) { CF.kind = kind; CF.error = ''; renderCreateForm(); }
+function cfSetGender(g) { CF.gender = g; renderCreateForm(); }
+
+function cfPickPhoto(input) {
+  const file = input.files && input.files[0];
+  if (!file) return;
+  const img = new Image();
+  img.onload = () => {
+    try {
       const scale = Math.min(1, 400 / Math.max(img.width, img.height));
       const c = document.createElement('canvas');
-      c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+      c.width = Math.round(img.width * scale);
+      c.height = Math.round(img.height * scale);
       c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-      URL.revokeObjectURL(img.src);
-      resolve(c.toDataURL('image/jpeg', 0.82));
-    };
-    img.onerror = () => resolve('');
-    img.src = URL.createObjectURL(file);
-  });
+      CF.photoData = c.toDataURL('image/jpeg', 0.82);
+    } catch { CF.error = 'تعذّر قراءة الصورة — جرّب صورة أخرى'; }
+    URL.revokeObjectURL(img.src);
+    renderCreateForm();
+  };
+  img.onerror = () => { CF.error = 'تعذّر قراءة الصورة — جرّب صورة أخرى'; renderCreateForm(); };
+  img.src = URL.createObjectURL(file);
 }
 
-async function createKhatma() {
-  const errEl = document.getElementById('ck-err');
-  const type = document.getElementById('ck-type').value;
-  const pin = document.getElementById('ck-pin').value.trim();
-  if (!/^\d{4}$/.test(pin)) return showErr(errEl, 'الرقم السري لازم يكون ٤ أرقام');
-  const payload = { type, adminPin: pin };
-  if (type === 'memorial') {
-    payload.deceasedName = document.getElementById('ck-name').value.trim();
-    payload.gender = document.getElementById('ck-gender').value;
-    if (!payload.deceasedName) return showErr(errEl, 'اكتب اسم المتوفّى');
-    payload.photo = await readPhoto(document.getElementById('ck-photo'));
+async function cfSubmit() {
+  CF.error = '';
+  const pin = ($('#cf-pin')?.value ?? '');
+  if (CF.kind === 'memorial' && !(CF.name ?? '').trim()) {
+    CF.error = 'اكتب اسم المتوفّي أولاً';
+    renderCreateForm();
+    return;
+  }
+  if (!/^\d{4}$/.test(pin)) {
+    CF.error = 'عيّن رقماً سرياً للإدارة من ٤ أرقام — هتحتاجه لو حبيت تحذف الختمة أو تديرها';
+    renderCreateForm();
+    return;
+  }
+  CF.busy = true;
+  renderCreateForm();
+  const payload = { type: CF.kind, adminPin: pin };
+  if (CF.kind === 'memorial') {
+    payload.deceasedName = CF.name.trim();
+    payload.gender = CF.gender;
+    if (CF.photoData) payload.photo = CF.photoData;
   } else {
-    payload.title = document.getElementById('ck-title').value.trim();
+    const t = (CF.title ?? '').trim();
+    if (t) payload.title = t;
   }
   try {
     const r = await api('createKhatma', payload);
-    openKhatma(r.khatma.id);
-  } catch (e) { showErr(errEl, e.message); }
+    const k = adaptKhatma(r.khatma);
+    khatmaCache.set(k.code, k);
+    CF.busy = false;
+    openKhatma(k.code);
+  } catch (e) {
+    CF.busy = false;
+    CF.error = e instanceof Error ? e.message : 'حدث خطأ — حاول مرة أخرى';
+    renderCreateForm();
+  }
 }
 
-/* ================= Owner panel ================= */
-let ownerPin = '';
-async function openOwnerPanel() {
-  const errEl = document.getElementById('own-err');
-  const panel = document.getElementById('owner-panel');
-  if (!settings.adminPinSet) {
-    const pin = document.getElementById('own-pin').value.trim();
-    if (pin.length < 4) return showErr(errEl, 'اختار رقم سري ٤ أرقام على الأقل');
-    try {
-      await api('setAdminPin', { newPin: pin });
-      settings.adminPinSet = true; ownerPin = pin;
-    } catch (e) { return showErr(errEl, e.message); }
-  } else {
-    ownerPin = document.getElementById('own-pin').value.trim();
-    try {
-      const r = await api('verifyAdminPin', { pin: ownerPin });
-      if (!r.authorized) return showErr(errEl, 'الرقم السري غير صحيح — لوحة التحكم دي خاصة بصاحب الموقع بس');
-    } catch (e) { return showErr(errEl, e.message); }
+/* ---------- Owner control panel (locked behind the admin PIN) ---------- */
+function renderControlPanel() {
+  const root = $('#cp-root');
+  if (!root) return;
+  const st = S.settings;
+  const pinCls = 'inp pin-inp';
+  if (CP.unlockedPin == null) {
+    if (!st) { root.innerHTML = ''; return; }
+    if (!st.adminPinSet) {
+      root.innerHTML = `
+      <section aria-label="إعداد صاحب الموقع" class="card" style="margin-top:1.25rem">
+        <h2 class="h-base">إعدادات صاحب الموقع</h2>
+        <p class="sm dim" style="margin-top:0.25rem;line-height:1.6">القسم ده خاص بصاحب الموقع بس، مش بزوّار الختمات. عيّن رقمك السري للإدارة (٤ أرقام) — بعد كده لوحة التحكم مش هتفتح غير بيه.</p>
+        <div style="margin-top:0.75rem">
+          <label for="cp-first-pin" class="lbl">الرقم السري للإدارة (٤ أرقام)</label>
+          <input id="cp-first-pin" oninput="this.value=this.value.replace(/\\D/g,'').slice(0,4)" placeholder="٤ أرقام" inputmode="numeric" autocomplete="off" dir="ltr" class="${pinCls}" />
+        </div>
+        ${CP.firstError ? `<p class="err-text" style="margin-top:0.5rem">${esc(CP.firstError)}</p>` : ''}
+        <button type="button" class="btn btn-acc btn-pad" style="margin-top:0.75rem" onclick="cpSetFirstPin(this)">عيّن الرقم السري وافتح اللوحة</button>
+      </section>`;
+      return;
+    }
+    root.innerHTML = `
+    <section aria-label="دخول صاحب الموقع" class="card" style="margin-top:1.25rem">
+      <h2 class="h-base">إعدادات صاحب الموقع</h2>
+      <p class="sm dim" style="margin-top:0.25rem;line-height:1.6">لوحة التحكم مقفولة — اكتب الرقم السري للإدارة عشان تفتحها.</p>
+      <div style="margin-top:0.75rem;display:flex;flex-wrap:wrap;align-items:flex-end;gap:0.5rem">
+        <div>
+          <label for="cp-gate-pin" class="lbl">الرقم السري للإدارة</label>
+          <input id="cp-gate-pin" oninput="this.value=this.value.replace(/\\D/g,'').slice(0,4)" placeholder="٤ أرقام" inputmode="numeric" autocomplete="off" dir="ltr" class="${pinCls}" />
+        </div>
+        <button type="button" class="btn btn-acc btn-sm-pad" onclick="cpUnlock(this)">افتح اللوحة</button>
+      </div>
+      ${CP.gateError ? `<p class="err-text" style="margin-top:0.5rem">${esc(CP.gateError)}</p>` : ''}
+    </section>`;
+    return;
   }
-  errEl.innerHTML = '';
-  panel.innerHTML = `
-    <hr>
-    <label>رسوم ختمة الذكرى</label>
-    <div class="row">
-      <select id="fee-enabled">
-        <option value="false" ${!settings.feeEnabled ? 'selected' : ''}>مقفولة (مجاني)</option>
-        <option value="true" ${settings.feeEnabled ? 'selected' : ''}>مفعّلة</option>
-      </select>
-      <input type="number" id="fee-egp" value="${settings.feeEgp}" min="0">
+  const enabledShown = CP.feeEnabled ?? st?.feeEnabled ?? false;
+  const feeShown = CP.feeEgp !== '' ? CP.feeEgp : (st ? String(st.feeEgp) : '');
+  root.innerHTML = `
+  <section aria-label="لوحة تحكم صاحب الموقع" class="card" style="margin-top:1.25rem">
+    <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:0.75rem">
+      <div>
+        <h2 class="h-lg">لوحة التحكم</h2>
+        <p class="sm dim" style="margin-top:0.25rem;line-height:1.6">من هنا بتدير الموقع كله: الرقم السري للإدارة بيفتح إدارة أي ختمة (حذفها أو تأكيد رسومها)، حتى الختمات اللي اتعملت قبل نظام الأرقام السرية.</p>
+      </div>
+      <button type="button" class="btn btn-outline" style="flex:none;padding:0.375rem 0.75rem;font-size:14px" onclick="cpLock()">اقفل اللوحة</button>
     </div>
-    <button class="btn small" onclick="saveFee()">احفظ الرسوم</button>
-    <label style="margin-top:12px">تغيير الرقم السري للإدارة</label>
-    <div class="row">
-      <input type="password" id="new-admin-pin" inputmode="numeric" placeholder="رقم سري جديد">
-      <button class="btn small ghost" onclick="changeAdminPin()">غيّر</button>
+    <div style="margin-top:1rem;border-top:1px solid var(--border);padding-top:1rem">
+      <h3 class="h-base">تغيير الرقم السري للإدارة</h3>
+      <div style="margin-top:0.75rem">
+        <label for="cp-cur-pin" class="lbl">الرقم الحالي</label>
+        <input id="cp-cur-pin" oninput="this.value=this.value.replace(/\\D/g,'').slice(0,4)" placeholder="٤ أرقام" inputmode="numeric" autocomplete="off" dir="ltr" class="${pinCls}" />
+      </div>
+      <div style="margin-top:0.75rem">
+        <label for="cp-new-pin" class="lbl">الرقم الجديد</label>
+        <input id="cp-new-pin" oninput="this.value=this.value.replace(/\\D/g,'').slice(0,4)" placeholder="٤ أرقام" inputmode="numeric" autocomplete="off" dir="ltr" class="${pinCls}" />
+      </div>
+      ${CP.pinError ? `<p class="err-text" style="margin-top:0.5rem">${esc(CP.pinError)}</p>` : ''}
+      ${CP.pinMsg ? `<p class="ok-text" style="margin-top:0.5rem">${esc(CP.pinMsg)}</p>` : ''}
+      <button type="button" class="btn btn-acc btn-pad" style="margin-top:0.75rem" onclick="cpChangePin(this)">غيّر الرقم السري</button>
     </div>
-    <div id="own-msg"></div>
-    <button class="btn small ghost" onclick="lockOwnerPanel()">اقفل اللوحة</button>`;
+    <div style="margin-top:1.25rem;border-top:1px solid var(--border);padding-top:1rem">
+      <h3 class="h-base">رسوم ختمة الذكرى</h3>
+      <p class="sm dim" style="margin-top:0.25rem;line-height:1.6">الختمة العادية دايماً مجاناً. لو فعّلت الرسوم، أي ختمة ذكرى جديدة هتتسجل عليها الرسوم دي وبانتظار الدفع، وبتأكد استلامها بنفسك من صفحة الختمة لما توصلك.</p>
+      <div class="radio-grid" role="radiogroup" aria-label="تفعيل رسوم ختمة الذكرى" style="margin-top:0.75rem">
+        <button type="button" role="radio" aria-checked="${!enabledShown}" onclick="cpSetFeeEnabled(false)" class="radio-mini ${!enabledShown ? 'sel-acc' : ''}">مجاناً</button>
+        <button type="button" role="radio" aria-checked="${enabledShown}" onclick="cpSetFeeEnabled(true)" class="radio-mini ${enabledShown ? 'sel-gold' : ''}">برسوم</button>
+      </div>
+      ${enabledShown ? `
+      <div style="margin-top:0.75rem">
+        <label for="cp-fee-egp" class="lbl">الرسوم (بالجنيه)</label>
+        <input id="cp-fee-egp" value="${esc(feeShown)}" oninput="CP.feeEgp=this.value.replace(/\\D/g,'').slice(0,6);this.value=CP.feeEgp" inputmode="numeric" dir="ltr" class="inp pin-inp" style="letter-spacing:normal" />
+      </div>` : ''}
+      ${CP.feeError ? `<p class="err-text" style="margin-top:0.5rem">${esc(CP.feeError)}</p>` : ''}
+      ${CP.feeMsg ? `<p class="ok-text" style="margin-top:0.5rem">${esc(CP.feeMsg)}</p>` : ''}
+      <button type="button" class="btn btn-acc btn-pad" style="margin-top:0.75rem" onclick="cpSaveFee(this)">احفظ إعدادات الرسوم</button>
+    </div>
+  </section>`;
 }
-function lockOwnerPanel() {
-  ownerPin = '';
-  document.getElementById('owner-panel').innerHTML = '';
-  document.getElementById('own-pin').value = '';
+function cpLock() {
+  CP.unlockedPin = null; CP.gateError = ''; CP.pinMsg = ''; CP.pinError = ''; CP.feeMsg = ''; CP.feeError = '';
+  renderControlPanel();
 }
-async function saveFee() {
-  const msg = document.getElementById('own-msg');
+async function cpUnlock(btn) {
+  const pin = $('#cp-gate-pin')?.value ?? '';
+  CP.gateError = '';
+  if (!/^\d{4}$/.test(pin)) { CP.gateError = 'اكتب الرقم السري للإدارة (٤ أرقام)'; renderControlPanel(); return; }
+  btn.disabled = true; btn.textContent = 'جارٍ التحقق…';
   try {
-    await api('setMemorialFee', {
-      pin: ownerPin,
-      enabled: document.getElementById('fee-enabled').value === 'true',
-      feeEgp: Number(document.getElementById('fee-egp').value) || 0
-    });
-    settings = await api('getSettings');
-    msg.innerHTML = '<div class="okmsg">اتحفظت الرسوم.</div>';
-  } catch (e) { showErr(msg, e.message); }
+    const res = await api('verifyAdminPin', { pin });
+    if (res.authorized) { CP.unlockedPin = pin; }
+    else CP.gateError = 'الرقم السري غير صحيح — لوحة التحكم دي خاصة بصاحب الموقع بس';
+  } catch { CP.gateError = 'حدث خطأ — حاول مرة أخرى'; }
+  renderControlPanel();
 }
-async function changeAdminPin() {
-  const msg = document.getElementById('own-msg');
-  const np = document.getElementById('new-admin-pin').value.trim();
-  if (np.length < 4) return showErr(msg, 'الرقم الجديد لازم ٤ أرقام على الأقل');
+async function cpSetFirstPin(btn) {
+  const pin = $('#cp-first-pin')?.value ?? '';
+  CP.firstError = '';
+  if (!/^\d{4}$/.test(pin)) { CP.firstError = 'الرقم السري لازم يكون ٤ أرقام'; renderControlPanel(); return; }
+  btn.disabled = true; btn.textContent = 'جارٍ الحفظ…';
   try {
-    await api('setAdminPin', { currentPin: ownerPin, newPin: np });
-    ownerPin = np;
-    msg.innerHTML = '<div class="okmsg">اتغيّر الرقم السري.</div>';
-  } catch (e) { showErr(msg, e.message); }
+    await api('setAdminPin', { newPin: pin });
+    CP.unlockedPin = pin;
+    await loadSettings(true);
+  } catch (e) { CP.firstError = e instanceof Error ? e.message : 'حدث خطأ — حاول مرة أخرى'; }
+  renderControlPanel();
 }
+async function cpChangePin(btn) {
+  const currentPin = $('#cp-cur-pin')?.value ?? '';
+  const newPin = $('#cp-new-pin')?.value ?? '';
+  CP.pinError = ''; CP.pinMsg = '';
+  if (!/^\d{4}$/.test(currentPin)) { CP.pinError = 'اكتب الرقم السري الحالي (٤ أرقام)'; renderControlPanel(); return; }
+  if (!/^\d{4}$/.test(newPin)) { CP.pinError = 'الرقم السري الجديد لازم يكون ٤ أرقام'; renderControlPanel(); return; }
+  btn.disabled = true; btn.textContent = 'جارٍ الحفظ…';
+  try {
+    await api('setAdminPin', { currentPin, newPin });
+    CP.pinMsg = 'اتحفظ الرقم السري للإدارة ✓';
+    CP.unlockedPin = newPin;
+  } catch (e) { CP.pinError = e instanceof Error ? e.message : 'حدث خطأ — حاول مرة أخرى'; }
+  renderControlPanel();
+}
+function cpSetFeeEnabled(v) { CP.feeEnabled = v; renderControlPanel(); }
+async function cpSaveFee(btn) {
+  CP.feeError = ''; CP.feeMsg = '';
+  const st = S.settings;
+  const enabledShown = CP.feeEnabled ?? st?.feeEnabled ?? false;
+  const feeShown = CP.feeEgp !== '' ? CP.feeEgp : (st ? String(st.feeEgp) : '');
+  const amount = Number(feeShown);
+  if (!Number.isInteger(amount) || amount < 1) { CP.feeError = 'اكتب مبلغ الرسوم بالجنيه (رقم صحيح أكبر من صفر)'; renderControlPanel(); return; }
+  btn.disabled = true; btn.textContent = 'جارٍ الحفظ…';
+  try {
+    await api('setMemorialFee', { pin: CP.unlockedPin ?? '', enabled: enabledShown, feeEgp: amount });
+    CP.feeMsg = 'اتحفظت إعدادات الرسوم ✓';
+    CP.feeEnabled = null; CP.feeEgp = '';
+    await loadSettings(true);
+  } catch (e) { CP.feeError = e instanceof Error ? e.message : 'حدث خطأ — حاول مرة أخرى'; }
+  renderControlPanel();
+  renderCreateForm();
+}
+
 </script>
 <script>
 'use strict';
-/* ================= Khatma page ================= */
-async function openKhatma(id) {
-  window.scrollTo(0, 0);
-  view.innerHTML = `<div class="card"><p class="muted">بنفتح الختمة…</p></div>`;
+/* ================= Intro splash + its Alafasy recitation =================
+   The intro shows Al-Fajr 27–30 and plays the same passage in Alafasy's
+   recitation (four small per-ayah files from audio.qurancdn.com,
+   scheduled back-to-back on one Web Audio timeline). Autoplay is
+   attempted on load; where the browser blocks sound before any
+   interaction, the FIRST tap starts the recitation instead of
+   dismissing — a later tap, the end of the recitation, or a few
+   seconds without sound dismisses it. Playback stops when it closes. */
+const INTRO_FILES = [27, 28, 29, 30].map(n => `https://audio.qurancdn.com/Alafasy/mp3/089${String(n).padStart(3, '0')}.mp3`);
+let introGone = false, introAudioOn = false, introStarting = false, introTapStarted = false, introMuted = false;
+let introCtx = null, introGain = null, introBuffers = null, introSources = [], introElem = null;
+let introAutoTimer = setTimeout(() => { if (!introAudioOn) dismissIntro(); }, 4200);
+
+function dismissIntro() {
+  if (introGone) return;
+  introGone = true;
+  clearTimeout(introAutoTimer);
+  stopIntroAudio();
+  const el = document.getElementById('intro');
+  if (el) { el.classList.add('hide'); setTimeout(() => el.remove(), 800); }
+}
+function stopIntroAudio() {
+  for (const s of introSources) { try { s.onended = null; s.stop(); } catch {} }
+  introSources = [];
+  if (introCtx) { const c = introCtx; introCtx = null; c.close().catch(() => {}); }
+  if (introElem) { try { introElem.pause(); } catch {} introElem = null; }
+}
+async function startIntroAudio() {
+  if (introGone || introAudioOn || introStarting) return;
+  introStarting = true;
   try {
-    const r = await api('getKhatma', { id });
-    if (!r.found) { renderHome(); return; }
-    currentKhatma = r.khatma;
-    renderKhatma();
-  } catch (e) {
-    view.innerHTML = `<div class="card"><div class="err">${esc(e.message)}</div>
-      <button class="btn ghost" onclick="renderHome()">رجوع</button></div>`;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) throw new Error('no-webaudio');
+    if (!introCtx) {
+      introCtx = new AC();
+      introGain = introCtx.createGain();
+      introGain.gain.value = introMuted ? 0 : 1;
+      introGain.connect(introCtx.destination);
+    }
+    await introCtx.resume().catch(() => {});
+    if (introCtx.state !== 'running') { introStarting = false; return; }
+    if (!introBuffers) {
+      const raws = await Promise.all(INTRO_FILES.map(u => fetch(u).then(r => {
+        if (!r.ok) throw new Error('http');
+        return r.arrayBuffer();
+      })));
+      introBuffers = [];
+      for (const b of raws) introBuffers.push(await introCtx.decodeAudioData(b));
+    }
+    if (introGone || !introCtx) { introStarting = false; return; }
+    let t = introCtx.currentTime + 0.08;
+    introSources = introBuffers.map(buf => {
+      const s = introCtx.createBufferSource();
+      s.buffer = buf;
+      s.connect(introGain);
+      s.start(t);
+      t += buf.duration;
+      return s;
+    });
+    introAudioOn = true;
+    introStarting = false;
+    clearTimeout(introAutoTimer);
+    introSources[introSources.length - 1].onended = () => {
+      if (!introGone) setTimeout(dismissIntro, 500);
+    };
+  } catch {
+    introStarting = false;
+    startIntroAudioElem();
   }
 }
+function startIntroAudioElem() {
+  if (introGone || introAudioOn || introElem) return;
+  const el = new Audio();
+  el.preload = 'auto';
+  el.muted = introMuted;
+  let i = 0;
+  el.src = INTRO_FILES[0];
+  el.addEventListener('ended', () => {
+    i += 1;
+    if (i < INTRO_FILES.length) { el.src = INTRO_FILES[i]; el.play().catch(() => {}); }
+    else if (!introGone) setTimeout(dismissIntro, 500);
+  });
+  introElem = el;
+  el.play()
+    .then(() => { introAudioOn = true; clearTimeout(introAutoTimer); })
+    .catch(() => { introElem = null; });
+}
+(function initIntro() {
+  const el = document.getElementById('intro');
+  if (!el) return;
+  const muteBtn = document.getElementById('intro-mute');
+  muteBtn.addEventListener('pointerdown', e => e.stopPropagation());
+  muteBtn.addEventListener('click', e => {
+    e.stopPropagation();
+    introMuted = !introMuted;
+    if (introGain) introGain.gain.value = introMuted ? 0 : 1;
+    if (introElem) introElem.muted = introMuted;
+    document.getElementById('im-on').classList.toggle('hidden', introMuted);
+    document.getElementById('im-off').classList.toggle('hidden', !introMuted);
+  });
+  el.addEventListener('pointerdown', () => {
+    if (introGone) return;
+    if (!introAudioOn && !introTapStarted) {
+      // The first tap starts the recitation — it does not dismiss.
+      introTapStarted = true;
+      clearTimeout(introAutoTimer);
+      introAutoTimer = setTimeout(() => { if (!introAudioOn) dismissIntro(); }, 9000);
+      startIntroAudio();
+      return;
+    }
+    dismissIntro();
+  });
+  startIntroAudio();
+})();
 
-function renderKhatma() {
-  const k = currentKhatma;
+/* ================= Khatma page ================= */
+const MS = { pin: managePinStorage(), authorized: false, pinError: '', actionError: '', confirming: false, busy: false };
+
+function setKhatmaFromServer(raw) {
+  const k = adaptKhatma(raw);
+  S.khatma = k;
+  khatmaCache.set(k.code, k);
+  updateKhatmaRegions();
+  syncSheetPart();
+  if (typeof readerSyncPart === 'function') readerSyncPart();
+}
+function applyLocalPart(juz, patch) {
+  const k = S.khatma;
   if (!k) return;
-  window.scrollTo(0, 0);
-  const f = k.gender === 'female';
-  const partsHtml = k.parts.map(p => {
-    const st = p.status === 'done' ? 'done' : p.status === 'reserved' ? 'reserved' : 'available';
-    const label = p.status === 'done' ? 'تمّت قراءته' : p.status === 'reserved' ? 'محجوز' : 'متاح';
-    return `<div class="part ${st}">
-      <b>الجزء ${AR_NUM(p.juz)}</b>${label}
-      ${p.holderName ? `<span class="holder">${esc(p.holderName)}</span>` : ''}
-      ${p.status !== 'done' ? `<button class="btn small ${p.status === 'reserved' ? 'ghost' : ''}" onclick="partAction(${p.juz})">${p.status === 'reserved' ? 'افتح / حرّر' : 'احجز واقرأ'}</button>` : ''}
-    </div>`;
-  }).join('');
-  const circumference = 2 * Math.PI * 44;
-  const ring = `
-    <div class="ring">
-      <svg width="104" height="104">
-        <circle cx="52" cy="52" r="44" fill="none" stroke="#e3d9bd" stroke-width="9"/>
-        <circle cx="52" cy="52" r="44" fill="none" stroke="#0d6e4f" stroke-width="9"
-          stroke-linecap="round" stroke-dasharray="${circumference}"
-          stroke-dashoffset="${circumference * (1 - k.progress / 100)}"/>
-      </svg>
-      <div class="pct">${AR_NUM(k.progress)}٪</div>
-    </div>`;
-  const feeNote = (k.type === 'memorial' && k.feeEgp != null)
-    ? `<p class="muted">رسوم ختمة الذكرى: ${AR_NUM(k.feeEgp)} جنيه — ${k.feePaid ? 'تم الدفع ✓' : 'بانتظار الدفع'}</p>` : '';
-
-  view.innerHTML = `
-    <button class="backlink" onclick="renderHome()">→ كل الختمات</button>
-    ${k.type === 'memorial' ? `
-      <div class="card memorial-head">
-        ${k.photo ? `<img src="${k.photo}" alt="">` : ''}
-        <h2>ختمة على روح ${esc(k.deceasedName)}</h2>
-        <div class="fi-dhamma">في ذمّة الله — نسأل الله أن يتغمّد${f ? 'ها' : 'ه'} بواسع رحمته وأن يجعل القرآن نوراً ${f ? 'لها' : 'له'}</div>
-        ${feeNote}
-      </div>` : `
-      <div class="card"><h2>${esc(k.title || 'ختمة قرآن')}</h2>${feeNote}</div>`}
-    <div class="card">
-      <div class="ring-wrap">${ring}
-        <div><b>${AR_NUM(k.doneCount)}</b> من ٣٠ جزء اتقرأ<br>
-        <span class="muted">احجز جزء باسمك واقرأه من المصحف هنا.</span></div>
-      </div>
-      <button class="share-btn" id="share-btn" onclick="shareKhatma()">📤 شارك الختمة</button>
-      <div class="code-row"><span class="muted">رمز الدعوة</span>
-        <span class="code">${esc(k.code)}</span>
-        <button class="btn small ghost" onclick="copyCode()">نسخ الرمز</button>
-      </div>
-    </div>
-    <div class="card"><h2>الأجزاء</h2><div class="parts">${partsHtml}</div></div>
-    ${k.progress === 100 ? completionHtml(k) : ''}
-    <div class="card">
-      <h2>إدارة الختمة</h2>
-      <p class="muted">القسم ده لصاحب الختمة بس، بالرقم السري اللي اختاره وقت ما عملها.</p>
-      <div class="row">
-        <input type="password" id="k-pin" inputmode="numeric" maxlength="4" placeholder="الرقم السري للختمة">
-        <button class="btn" onclick="openKhatmaAdmin()">افتح الإدارة</button>
-      </div>
-      <div id="k-admin-err"></div>
-      <div id="k-admin"></div>
-    </div>`;
+  const p = k.parts.find(x => x.juz === juz);
+  if (p) Object.assign(p, patch);
+  khatmaCache.set(k.code, k);
+  updateKhatmaRegions();
 }
 
-function completionHtml(k) {
-  const names = [...new Set(k.parts.filter(p => p.status === 'done' && p.holderName).map(p => p.holderName))];
-  return `<div class="card">
-    <h2 style="text-align:center">🎉 اكتملت الختمة بحمد الله</h2>
-    <p style="text-align:center">شارك في القراءة: ${names.map(esc).join('، ') || '—'}</p>
-    <div class="dua-box">${KHATM_DUA}</div>
+function progressRingHtml(pct) {
+  const r = 52, c = 2 * Math.PI * r;
+  return `
+  <div class="ring-box" role="img" aria-label="اكتمل ${arNum(pct)}٪ من الختمة">
+    <svg viewBox="0 0 120 120" style="height:100%;width:100%">
+      <circle cx="60" cy="60" r="${r}" fill="none" stroke-width="9" stroke="var(--border)" />
+      <circle cx="60" cy="60" r="${r}" fill="none" stroke-width="9" stroke-linecap="round" stroke="var(--accent)"
+        stroke-dasharray="${c}" stroke-dashoffset="${c - (c * pct) / 100}" style="transition:stroke-dashoffset .7s" />
+    </svg>
+    <div class="ring-c">
+      <span style="font-size:30px;line-height:36px;font-weight:800">${arNum(pct)}٪</span>
+      <span class="xs dim">من الختمة</span>
+    </div>
   </div>`;
 }
 
-function inviteText(k) {
-  if (k.type === 'memorial') {
-    const f = k.gender === 'female';
-    return `السلام عليكم 🌿\nبنعمل ختمة قرآن على روح ${f ? 'المغفور لها' : 'المغفور له'} ${k.deceasedName}، نسأل الله أن يتغمّد${f ? 'ها' : 'ه'} بواسع رحمته.\nشارك بقراءة جزء: افتح موقع «ختمة»، وحط رمز الدعوة ده: ${k.code}\nاختار جزء متاح، احجزه باسمك، واقرأه من المصحف في الموقع.\nجزاك الله خيراً.`;
-  }
-  return `السلام عليكم 🌿\nبنعمل ختمة قرآن جماعية، شارك بقراءة جزء: افتح موقع «ختمة»، وحط رمز الدعوة ده: ${k.code}\nاختار جزء متاح، احجزه باسمك، واقرأه من المصحف في الموقع.\nجزاك الله خيراً.`;
+function renderKhatma() {
+  const k = S.khatma;
+  if (!k) return;
+  const f = k.deceasedGender === 'female';
+  $('#app').innerHTML = `
+  <div class="main">
+    <div id="k-top-anchor">
+      <button type="button" class="back-btn" onclick="goHome()">
+        <svg viewBox="0 0 24 24" style="height:1rem;width:1rem" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+        كل الختمات
+      </button>
+      <header class="card pattern-bg" style="padding:1.5rem 1.25rem">
+        ${k.kind === 'memorial' ? `
+        <div class="memorial-head">
+          ${k.photoUrl
+            ? `<img src="${k.photoUrl}" alt="صورة ${esc(k.deceasedName ?? 'المتوفّي')}" />`
+            : `<div class="memorial-ph" aria-hidden="true"><svg viewBox="0 0 24 24" style="height:3rem;width:3rem" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" /><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" /></svg></div>`}
+          <p class="sm" style="margin-top:0.75rem;font-weight:500;color:var(--gold)">ختمة قرآن على روح</p>
+          <h1 class="font-quran k-name">${esc(k.deceasedName ?? '')}</h1>
+          <p style="margin-top:0.25rem;font-size:16px;font-weight:700;color:var(--gold)">${f ? 'المغفور لها' : 'المغفور له'} بإذن الله</p>
+          <p class="sm dim" style="margin-top:0.25rem">${f
+            ? 'في ذمّة الله — نسأل الله أن يتغمّدها بواسع رحمته وأن يجعل القرآن نوراً لها'
+            : 'في ذمّة الله — نسأل الله أن يتغمّده بواسع رحمته وأن يجعل القرآن نوراً له'}</p>
+        </div>` : `
+        <div style="text-align:center">
+          <p class="font-quran" style="font-size:20px;line-height:28px;color:var(--gold)">خَتْمَةُ قُرْآنٍ كَرِيم</p>
+          <h1 style="margin-top:0.25rem;font-size:24px;line-height:32px;font-weight:800">${esc(k.title ?? 'ختمة جماعية')}</h1>
+          <p class="sm dim" style="margin-top:0.25rem">ثلاثون جزءاً تُقرأ جماعة — اختر جزءاً وشارك في الأجر</p>
+        </div>`}
+        <div id="k-stats"></div>
+        <button type="button" class="share-btn" onclick="shareKhatma()" aria-label="شارك الختمة — ابعت الدعوة بالرابط جاهزة من تطبيقات المشاركة">
+          <svg viewBox="0 0 24 24" style="height:1.25rem;width:1.25rem" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4" /></svg>
+          <span id="share-label">شارك الختمة</span>
+        </button>
+        <p id="share-note" class="err-text" style="margin-top:0.5rem;text-align:center"></p>
+        <p class="xs dim" style="margin-top:0.5rem;text-align:center;line-height:1.6">زرار واحد بيبعت دعوة جاهزة فيها رابط الختمة وطريقة الانضمام — اللي يفتح الرابط يلاقي الختمة قدامه على طول.</p>
+        <div class="code-row">
+          <span class="sm dim">رمز الدعوة:</span>
+          <code class="code-chip">${esc(k.code)}</code>
+          <button type="button" id="copy-code-btn" class="copy-btn" onclick="copyKhatmaCode()">نسخ الرمز</button>
+        </div>
+      </header>
+      <div id="k-fee"></div>
+      <div id="k-completion"></div>
+      <h2 class="h-lg" style="margin:1.75rem 0 0.75rem">أجزاء الختمة الثلاثون</h2>
+      <div class="parts-grid" id="k-parts"></div>
+      <div id="k-manage"></div>
+    </div>
+  </div>`;
+  updateKhatmaRegions();
+  renderManage();
 }
 
+function updateKhatmaRegions() {
+  const k = S.khatma;
+  if (!k) return;
+  const done = k.parts.filter(p => p.status === 'done').length;
+  const reserved = k.parts.filter(p => p.status === 'reserved').length;
+  const avail = 30 - done - reserved;
+  const pct = Math.round((done / 30) * 100);
+  const stats = $('#k-stats');
+  if (stats) {
+    stats.innerHTML = `
+    <div class="ring-stats">
+      ${progressRingHtml(pct)}
+      <dl class="legend">
+        <div class="li"><span class="dot" style="background:var(--accent)"></span><dt class="dim">تمّت قراءته</dt><dd style="font-weight:700">${arNum(done)} جزءاً</dd></div>
+        <div class="li"><span class="dot" style="background:var(--gold)"></span><dt class="dim">محجوز يُقرأ الآن</dt><dd style="font-weight:700">${arNum(reserved)} جزءاً</dd></div>
+        <div class="li"><span class="dot" style="border:1px solid var(--dim)"></span><dt class="dim">متاح للحجز</dt><dd style="font-weight:700">${arNum(avail)} جزءاً</dd></div>
+      </dl>
+    </div>`;
+  }
+  const fee = $('#k-fee');
+  if (fee) {
+    fee.innerHTML = (k.feeEgp != null && !k.feePaid)
+      ? `<p class="fee-banner">على هذه الختمة رسوم ختمة ذكرى ${arNum(k.feeEgp)} جنيه بانتظار الدفع — الدفع بيتم باتفاقك مع صاحب الموقع، وهو بيأكد الاستلام من إدارة الختمة تحت.</p>`
+      : '';
+  }
+  const comp = $('#k-completion');
+  if (comp) comp.innerHTML = done === 30 ? completionHtml(k) : '';
+  const parts = $('#k-parts');
+  if (parts) parts.innerHTML = k.parts.map(partCardHtml).join('');
+}
+
+function partCardHtml(part) {
+  const name = JUZ_NAMES[part.juz - 1];
+  if (part.status === 'done') {
+    return `
+    <button type="button" class="part-card done" onclick="openPart(${part.juz})" aria-label="الجزء ${arNum(part.juz)} — تمت قراءته بواسطة ${esc(part.holderName ?? '')}">
+      <span class="p-num" style="color:var(--accent)"><svg viewBox="0 0 24 24" style="height:1rem;width:1rem" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>الجزء ${arNum(part.juz)}</span>
+      <span class="font-quran p-name">${name}</span>
+      <span class="p-holder truncate dim">${esc(part.holderName ?? '')}</span>
+    </button>`;
+  }
+  if (part.status === 'reserved') {
+    return `
+    <button type="button" class="part-card reserved" onclick="openPart(${part.juz})" aria-label="الجزء ${arNum(part.juz)} — محجوز باسم ${esc(part.holderName ?? '')}">
+      <span class="p-num">الجزء ${arNum(part.juz)}</span>
+      <span class="font-quran p-name">${name}</span>
+      <span class="p-holder truncate" style="font-weight:500;color:var(--gold)">${esc(part.holderName ?? '')}</span>
+      <span style="font-size:11px;color:var(--gold)">يقرأ الآن</span>
+    </button>`;
+  }
+  return `
+  <button type="button" class="part-card avail" onclick="openPart(${part.juz})" aria-label="الجزء ${arNum(part.juz)} — متاح، احجزه">
+    <span class="p-num">الجزء ${arNum(part.juz)}</span>
+    <span class="font-quran p-name dim">${name}</span>
+    <span class="xs" style="font-weight:500;color:var(--accent)">متاح — احجزه</span>
+  </button>`;
+}
+
+function completionHtml(k) {
+  const seen = new Map();
+  for (const p of k.parts) {
+    if (p.status === 'done' && p.holderName) seen.set(p.holderName, (seen.get(p.holderName) ?? 0) + 1);
+  }
+  const participants = [...seen.entries()];
+  const f = k.deceasedGender === 'female';
+  return `
+  <section aria-label="صفحة إتمام الختمة" class="pattern-bg" style="margin-top:1.25rem;overflow:hidden;border-radius:1.5rem;border:1px solid var(--gold);background:var(--surface)">
+    <div style="border-bottom:1px solid var(--gold);background:var(--gold-soft);padding:1.5rem 1.25rem;text-align:center">
+      <p class="font-quran" style="font-size:24px;line-height:32px;color:var(--accent)">صَدَقَ اللهُ الْعَظِيم</p>
+      <h2 style="margin-top:0.5rem;font-size:24px;line-height:32px;font-weight:800">تمّت الختمة بحمد الله</h2>
+      ${k.kind === 'memorial' && k.deceasedName ? `<p class="sm dim" style="margin-top:0.25rem">أُهدي ثواب هذه الختمة إلى روح ${f ? 'المغفور لها' : 'المغفور له'} «${esc(k.deceasedName)}» — تقبّلها الله قبولاً حسناً</p>` : ''}
+    </div>
+    <div style="padding:1.25rem">
+      <h3 class="h-base" style="margin-bottom:0.75rem">المشاركون في الختمة (${arNum(participants.length)})</h3>
+      <ul class="chips">${participants.map(([name, count]) => `<li class="chip">${esc(name)}${count > 1 ? `<span class="dim"> · ${arNum(count)} أجزاء</span>` : ''}</li>`).join('')}</ul>
+      <h3 class="h-base" style="margin:1.5rem 0 0.5rem">دعاء ختم القرآن</h3>
+      <div class="dua-text-box font-quran">
+        ${KHATM_DUA.split('\n').map(line => `<p>${line}</p>`).join('')}
+        ${k.kind === 'memorial' && k.deceasedName ? `<p style="margin-top:0.5rem">${f
+          ? `اللَّهُمَّ اجْعَلْ ثَوَابَ مَا قَرَأْنَاهُ نُورًا وَرَحْمَةً يَصِلُ إِلَى «${esc(k.deceasedName)}»، وَاجْعَلِ الْقُرْآنَ لَهَا أَنِيسًا فِي قَبْرِهَا وَشَفِيعًا يَوْمَ الْقِيَامَةِ.`
+          : `اللَّهُمَّ اجْعَلْ ثَوَابَ مَا قَرَأْنَاهُ نُورًا وَرَحْمَةً يَصِلُ إِلَى «${esc(k.deceasedName)}»، وَاجْعَلِ الْقُرْآنَ لَهُ أَنِيسًا فِي قَبْرِهِ وَشَفِيعًا يَوْمَ الْقِيَامَةِ.`}</p>` : ''}
+      </div>
+    </div>
+  </section>`;
+}
+
+/* ---------- Share (deep link first, code as backup) ---------- */
+function inviteText(k) {
+  const link = khatmaLink(k.code);
+  if (k.kind === 'memorial' && k.deceasedName) {
+    const f = k.deceasedGender === 'female';
+    return `أدعوكم للمشاركة في ختمة قرآن كريم على روح «${k.deceasedName}» — ${f ? 'المغفور لها' : 'المغفور له'} بإذن الله.
+اللهم اغفر ${f ? 'لها' : 'له'} وارحم${f ? 'ها' : 'ه'}، واجعل القرآن نوراً ${f ? 'لها' : 'له'} في قبر${f ? 'ها' : 'ه'} وشفيعاً ${f ? 'لها' : 'له'} يوم القيامة.
+افتحوا الرابط واحجزوا جزءكم من الثلاثين جزءاً — قراءة جزء واحد صدقة جارية على روح${f ? 'ها' : 'ه'}:
+${link}
+أو ادخلوا رمز الدعوة في تطبيق «ختمة»: ${k.code}
+تقبّل الله منّا ومنكم وجعلها في ميزان حسنات${f ? 'ها' : 'ه'}.`;
+  }
+  return `أدعوكم للمشاركة في ختمة قرآن كريم جماعية${k.title ? ` «${k.title}»` : ''}.
+افتحوا الرابط واحجزوا جزءكم من الثلاثين جزءاً:
+${link}
+أو ادخلوا رمز الدعوة في تطبيق «ختمة»: ${k.code}
+تقبّل الله منّا ومنكم.`;
+}
 async function shareKhatma() {
-  const k = currentKhatma, btn = document.getElementById('share-btn');
+  const k = S.khatma;
+  if (!k) return;
+  const noteEl = $('#share-note');
+  if (noteEl) noteEl.textContent = '';
   const text = inviteText(k);
-  if (navigator.share) {
-    try { await navigator.share({ title: 'ختمة', text }); return; } catch (e) { /* cancelled */ return; }
+  if (typeof navigator !== 'undefined' && 'share' in navigator) {
+    try {
+      await navigator.share({ title: 'ختمة قرآن كريم', text, url: khatmaLink(k.code) });
+      return;
+    } catch (e) {
+      if (e instanceof DOMException && e.name === 'AbortError') return;
+    }
   }
   try {
     await navigator.clipboard.writeText(text);
-    btn.textContent = 'تم نسخ الدعوة ✓ — الصقها في أي محادثة';
-    setTimeout(() => { btn.textContent = '📤 شارك الختمة'; }, 3000);
-  } catch (e) {
-    modal(`<h3>انسخ الدعوة</h3><p style="white-space:pre-wrap">${esc(text)}</p>
-      <button class="btn block" onclick="closeModal()">تمام</button>`);
+    const lbl = $('#share-label');
+    if (lbl) lbl.textContent = 'تم نسخ الدعوة ✓ — الصقها في أي محادثة';
+    setTimeout(() => { const l2 = $('#share-label'); if (l2) l2.textContent = 'شارك الختمة'; }, 2500);
+  } catch {
+    if (noteEl) noteEl.textContent = 'تعذّرت المشاركة والنسخ — انسخ رمز الدعوة من تحت وابعته بنفسك';
   }
 }
-
-async function copyCode() {
-  try { await navigator.clipboard.writeText(currentKhatma.code); } catch (e) {}
+async function copyKhatmaCode(btn) {
+  const k = S.khatma;
+  if (!k) return;
+  try {
+    await navigator.clipboard.writeText(k.code);
+    btn.textContent = 'تم النسخ ✓';
+    setTimeout(() => { btn.textContent = 'نسخ الرمز'; }, 2000);
+  } catch { /* clipboard unavailable — the code stays visible to copy by hand */ }
 }
 
-/* ---------- Part actions ---------- */
-function partAction(juz) {
-  const k = currentKhatma;
-  const p = k.parts.find(x => x.juz === juz);
-  if (p.status === 'available') {
-    modal(`<h3>حجز الجزء ${AR_NUM(juz)}</h3>
-      <label>اسمك</label>
-      <input type="text" id="rsv-name" value="${esc(myName())}" placeholder="اكتب اسمك">
-      <div id="rsv-err"></div>
-      <div class="row">
-        <button class="btn" onclick="doReserve(${juz})">احجز وافتح المصحف</button>
-        <button class="btn ghost" onclick="closeModal()">إلغاء</button>
-      </div>`);
-  } else if (p.status === 'reserved') {
-    modal(`<h3>الجزء ${AR_NUM(juz)}</h3>
-      <p>محجوز باسم: <b>${esc(p.holderName)}</b></p>
-      <div class="row">
-        <button class="btn" onclick="closeModal();openReader(${juz})">افتح المصحف</button>
-        <button class="btn gold" onclick="doComplete(${juz})">خلصت قراءة الجزء</button>
+/* ---------- Manage section (per-khatma PIN) ---------- */
+function renderManage() {
+  const root = $('#k-manage');
+  const k = S.khatma;
+  if (!root || !k) return;
+  if (!MS.authorized) {
+    root.innerHTML = `
+    <section aria-label="إدارة الختمة" class="card" style="margin-top:1.75rem">
+      <h2 class="h-lg">إدارة الختمة</h2>
+      <p class="sm dim" style="margin-top:0.25rem;line-height:1.6">الإدارة مقفولة بالرقم السري: اكتب رقم إدارة هذه الختمة (اللي اتعيّن وقت إنشائها) أو الرقم السري العام للإدارة.</p>
+      <div style="margin-top:0.75rem;display:flex;gap:0.5rem">
+        <input id="ms-pin" value="${esc(MS.pin)}" oninput="MS.pin=this.value.replace(/\\D/g,'').slice(0,4);this.value=MS.pin" placeholder="٤ أرقام" inputmode="numeric" autocomplete="off" dir="ltr" aria-label="الرقم السري للإدارة" class="inp pin-inp" />
+        <button type="button" class="btn btn-acc btn-sm-pad" style="flex:none" ${MS.busy ? 'disabled' : ''} onclick="msVerify()">${MS.busy ? 'جارٍ التحقق…' : 'افتح الإدارة'}</button>
       </div>
-      <div style="margin-top:10px">
-        <button class="btn ghost small" onclick="doRelease(${juz})">تحرير الجزء (رجّعه متاح)</button>
-        <button class="btn ghost small" onclick="closeModal()">إغلاق</button>
-      </div>
-      <div id="rsv-err"></div>`);
+      ${MS.pinError ? `<p class="err-text" style="margin-top:0.5rem">${esc(MS.pinError)}</p>` : ''}
+    </section>`;
+    return;
   }
-}
-
-async function refreshKhatma() {
-  const r = await api('getKhatma', { id: currentKhatma.id });
-  if (r.found) { currentKhatma = r.khatma; }
-}
-
-async function doReserve(juz) {
-  const errEl = document.getElementById('rsv-err');
-  const name = document.getElementById('rsv-name').value.trim();
-  if (!name) return showErr(errEl, 'اكتب اسمك');
-  setMyName(name);
-  try {
-    const r = await api('reservePart', { khatmaId: currentKhatma.id, juz, name });
-    currentKhatma = r.khatma;
-    closeModal(); renderKhatma(); openReader(juz);
-  } catch (e) { showErr(errEl, e.message); }
-}
-
-async function doRelease(juz) {
-  const errEl = document.getElementById('rsv-err');
-  try {
-    const r = await api('releasePart', { khatmaId: currentKhatma.id, juz });
-    currentKhatma = r.khatma;
-    closeModal(); renderKhatma();
-  } catch (e) { showErr(errEl, e.message); }
-}
-
-async function doComplete(juz) {
-  const errEl = document.getElementById('rsv-err');
-  try {
-    const r = await api('completePart', { khatmaId: currentKhatma.id, juz, name: myName() });
-    currentKhatma = r.khatma;
-    closeReader(); closeModal(); renderKhatma();
-    if (currentKhatma.type === 'memorial') {
-      const duas = memorialDuas(currentKhatma.deceasedName, currentKhatma.gender);
-      const dua = duas[Math.floor(Math.random() * duas.length)];
-      modal(`<h3 style="text-align:center">تقبّل الله منك 🤲</h3>
-        <div class="dua-box">${esc(dua)}</div>
-        <button class="btn block" style="margin-top:12px" onclick="closeModal()">آمين</button>`);
-    }
-  } catch (e) { if (errEl) showErr(errEl, e.message); }
-}
-
-/* ---------- Per-khatma admin ---------- */
-let khatmaPin = '';
-async function openKhatmaAdmin() {
-  const errEl = document.getElementById('k-admin-err');
-  khatmaPin = document.getElementById('k-pin').value.trim();
-  try {
-    const r = await api('verifyKhatmaPin', { khatmaId: currentKhatma.id, pin: khatmaPin });
-    if (!r.authorized) return showErr(errEl, 'الرقم السري غير صحيح');
-  } catch (e) { return showErr(errEl, e.message); }
-  errEl.innerHTML = '';
-  const k = currentKhatma;
-  document.getElementById('k-admin').innerHTML = `
-    <hr>
+  root.innerHTML = `
+  <section aria-label="إدارة الختمة" class="card" style="margin-top:1.75rem">
+    <h2 class="h-lg">إدارة الختمة</h2>
     ${k.feeEgp != null ? `
-      <p>رسوم الذكرى: ${AR_NUM(k.feeEgp)} جنيه — الحالة: <b>${k.feePaid ? 'تم الدفع' : 'بانتظار الدفع'}</b></p>
-      <button class="btn small" onclick="toggleFeePaid()">${k.feePaid ? 'رجّعها «بانتظار الدفع»' : 'علّمها «تم الدفع»'}</button>
-      <hr>` : ''}
-    <p class="muted">حذف الختمة نهائياً بيمسح معاها الأجزاء والحجوزات وصورة المتوفّى، ومش بيترجع.</p>
-    <button class="btn danger small" onclick="confirmDelete()">حذف الختمة نهائياً</button>
-    <div id="k-admin-msg"></div>`;
+    <div style="margin-top:0.75rem;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.5rem;border-radius:1rem;background:var(--gold-soft);padding:0.75rem 1rem">
+      <p class="sm" style="font-weight:700">رسوم ختمة الذكرى: ${arNum(k.feeEgp)} جنيه — ${k.feePaid ? 'مدفوعة ✓' : 'بانتظار الدفع'}</p>
+      <button type="button" class="btn btn-acc" style="padding:0.5rem 1rem;font-size:14px" ${MS.busy ? 'disabled' : ''} onclick="msToggleFee()">${MS.busy ? 'جارٍ الحفظ…' : (k.feePaid ? 'إرجاعها لبانتظار الدفع' : 'تأكيد استلام الرسوم')}</button>
+    </div>` : ''}
+    ${!MS.confirming ? `
+    <button type="button" class="btn btn-danger-o btn-block" style="margin-top:1rem" ${MS.busy ? 'disabled' : ''} onclick="MS.confirming=true;MS.actionError='';renderManage()">حذف الختمة نهائياً</button>` : `
+    <div style="margin-top:1rem;border:1px solid var(--danger);background:var(--bg);border-radius:1rem;padding:1rem">
+      <p class="sm" style="font-weight:700;line-height:1.6">متأكد؟ الحذف نهائي ومفيش تراجع: هتتمسح الختمة وكل أجزائها وحجوزاتها${k.kind === 'memorial' ? ' وصورة المتوفّي وصفحة الذكرى' : ''}.</p>
+      <div style="margin-top:0.75rem;display:flex;gap:0.5rem">
+        <button type="button" class="btn btn-danger" style="flex:1;padding:0.625rem" ${MS.busy ? 'disabled' : ''} onclick="msDelete()">${MS.busy ? 'جارٍ الحذف…' : 'أيوه، احذف الختمة'}</button>
+        <button type="button" class="btn btn-outline" style="flex:1;padding:0.625rem;color:var(--text)" ${MS.busy ? 'disabled' : ''} onclick="MS.confirming=false;renderManage()">لأ، خليها</button>
+      </div>
+    </div>`}
+    ${MS.actionError ? `<p class="err-text" style="margin-top:0.75rem;text-align:center">${esc(MS.actionError)}</p>` : ''}
+  </section>`;
 }
-async function toggleFeePaid() {
-  const msg = document.getElementById('k-admin-msg');
+async function msVerify() {
+  MS.pinError = '';
+  if (!/^\d{4}$/.test(MS.pin)) { MS.pinError = 'اكتب الرقم السري (٤ أرقام)'; renderManage(); return; }
+  MS.busy = true;
+  renderManage();
   try {
-    const r = await api('setFeePaid', { khatmaId: currentKhatma.id, pin: khatmaPin, paid: !currentKhatma.feePaid });
-    currentKhatma = r.khatma; renderKhatma();
-  } catch (e) { showErr(msg, e.message); }
+    const res = await api('verifyKhatmaPin', { khatmaId: S.khatma.code, pin: MS.pin });
+    if (res.authorized) { saveManagePin(MS.pin); MS.authorized = true; }
+    else MS.pinError = 'الرقم السري غير صحيح لهذه الختمة';
+  } catch { MS.pinError = 'حدث خطأ — حاول مرة أخرى'; }
+  MS.busy = false;
+  renderManage();
 }
-function confirmDelete() {
-  modal(`<h3>متأكد؟</h3>
-    <p>هتمسح ختمة «${esc(currentKhatma.type === 'memorial' ? currentKhatma.deceasedName : (currentKhatma.title || 'ختمة قرآن'))}» نهائياً بكل حجوزاتها.</p>
-    <div class="row">
-      <button class="btn danger" onclick="doDelete()">أيوه، امسحها</button>
-      <button class="btn ghost" onclick="closeModal()">لأ، رجوع</button>
-    </div>`);
-}
-async function doDelete() {
+async function msToggleFee() {
+  const k = S.khatma;
+  MS.busy = true;
+  MS.actionError = '';
+  renderManage();
   try {
-    await api('deleteKhatma', { khatmaId: currentKhatma.id, pin: khatmaPin });
-    closeModal(); renderHome();
+    const r = await api('setFeePaid', { khatmaId: k.code, pin: MS.pin, paid: !k.feePaid });
+    setKhatmaFromServer(r.khatma);
+  } catch (e) { MS.actionError = e instanceof Error ? e.message : 'حدث خطأ — حاول مرة أخرى'; }
+  MS.busy = false;
+  renderManage();
+}
+async function msDelete() {
+  const k = S.khatma;
+  MS.busy = true;
+  MS.actionError = '';
+  renderManage();
+  try {
+    await api('deleteKhatma', { khatmaId: k.code, pin: MS.pin });
+    khatmaCache.delete(k.code);
+    S.khatmas = null;
+    MS.busy = false;
+    MS.authorized = false;
+    MS.confirming = false;
+    goHome();
   } catch (e) {
-    closeModal();
-    showErr(document.getElementById('k-admin-err'), e.message);
+    MS.actionError = e instanceof Error ? e.message : 'حدث خطأ — حاول مرة أخرى';
+    MS.busy = false;
+    renderManage();
   }
+}
+
+/* ---------- Part sheet ---------- */
+const SH = { juz: null, name: '', nameError: '', actionError: '', busy: false };
+function currentPart() {
+  if (SH.juz == null || !S.khatma) return null;
+  return S.khatma.parts.find(p => p.juz === SH.juz) ?? null;
+}
+function openPart(juz) {
+  SH.juz = juz;
+  SH.name = myNameStorage();
+  SH.nameError = '';
+  SH.actionError = '';
+  SH.busy = false;
+  renderSheet();
+}
+function closeSheet() {
+  SH.juz = null;
+  const l = $('#layer');
+  if (l) l.innerHTML = '';
+}
+function syncSheetPart() {
+  if (SH.juz != null && S.khatma) renderSheet();
+}
+function renderSheet() {
+  const layer = $('#layer');
+  const part = currentPart();
+  const k = S.khatma;
+  if (!part || !k) { layer.innerHTML = ''; return; }
+  const juzName = JUZ_NAMES[part.juz - 1];
+  let body = '';
+  if (part.status === 'available') {
+    body = `
+      <label for="sheet-name" class="lbl">اسمك — لحجز الجزء باسمك</label>
+      <input id="sheet-name" value="${esc(SH.name)}" oninput="SH.name=this.value;SH.nameError=''" placeholder="اكتب اسمك" class="inp" />
+      ${SH.nameError ? `<p class="err-text" style="margin-top:0.25rem">${esc(SH.nameError)}</p>` : ''}
+      <button type="button" class="btn btn-acc btn-block" style="margin-top:1rem" ${SH.busy ? 'disabled' : ''} onclick="sheetReserve()">${SH.busy ? 'جارٍ الحجز…' : 'احجز هذا الجزء باسمي'}</button>
+      <p class="xs dim" style="margin-top:0.5rem;text-align:center">من غير حساب — اسمك فقط يكفي، وبعد الحجز تقدر تقرأ الجزء من المصحف هنا</p>
+      <button type="button" class="btn-link" style="display:block;margin:0.25rem auto 0" onclick="sheetRead()">أو اقرأ نص الجزء أولاً قبل الحجز</button>`;
+  } else if (part.status === 'reserved') {
+    body = `
+      <p class="note-gold" style="margin-bottom:1rem">هذا الجزء محجوز باسم <strong>${esc(part.holderName ?? '')}</strong> وتتم قراءته الآن.</p>
+      <button type="button" class="btn btn-acc btn-block" ${SH.busy ? 'disabled' : ''} onclick="sheetRead()">
+        <svg viewBox="0 0 24 24" style="height:1.25rem;width:1.25rem" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" /><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" /></svg>
+        اقرأ الجزء الآن من المصحف
+      </button>
+      <button type="button" class="btn btn-outline-acc btn-block" style="margin-top:0.5rem" ${SH.busy ? 'disabled' : ''} onclick="sheetDone()">${SH.busy ? 'جارٍ الحفظ…' : 'خلصت قراءة هذا الجزء ✓'}</button>
+      <button type="button" class="btn btn-block" style="margin-top:0.5rem;border:1px solid var(--border);color:var(--dim)" ${SH.busy ? 'disabled' : ''} onclick="sheetRelease()">تحرير الجزء — عرضه على قارئ آخر</button>`;
+  } else {
+    body = `
+      <p class="sm" style="border-radius:0.75rem;background:var(--accent-soft);padding:0.75rem;text-align:center">تقبّل الله من <strong>${esc(part.holderName ?? '')}</strong> — تمت قراءة هذا الجزء.</p>
+      <button type="button" class="btn btn-block" style="margin-top:0.75rem;border:1px solid var(--border);color:var(--accent)" onclick="sheetRead()">اقرأ نص الجزء من المصحف</button>`;
+  }
+  layer.innerHTML = `
+  <div class="overlay" role="dialog" aria-modal="true" aria-label="الجزء ${arNum(part.juz)}">
+    <button type="button" aria-label="إغلاق" style="position:absolute;inset:0;cursor:default" onclick="closeSheet()"></button>
+    <div class="sheet">
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:0.25rem">
+        <h3 style="font-size:20px;line-height:28px;font-weight:800">الجزء ${arNum(part.juz)}</h3>
+        <button type="button" class="sheet-x" onclick="closeSheet()" aria-label="إغلاق النافذة">
+          <svg viewBox="0 0 24 24" style="height:1.25rem;width:1.25rem" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
+        </button>
+      </div>
+      <p class="font-quran" style="font-size:18px;color:var(--dim);margin-bottom:1rem">جزء «${juzName}»</p>
+      ${body}
+      ${SH.actionError ? `<p class="err-text" style="margin-top:0.75rem;text-align:center">${esc(SH.actionError)}</p>` : ''}
+    </div>
+  </div>`;
+}
+async function sheetReserve() {
+  const part = currentPart();
+  if (!part) return;
+  const name = SH.name.trim();
+  if (!name) { SH.nameError = 'اكتب اسمك أولاً لحجز الجزء'; renderSheet(); return; }
+  SH.actionError = '';
+  SH.busy = true;
+  // Optimistic: the sheet flips to the reserved state at once; the
+  // server response (or a refetch on failure) settles it.
+  applyLocalPart(part.juz, { status: 'reserved', holderName: name });
+  renderSheet();
+  try {
+    const r = await api('reservePart', { khatmaId: S.khatma.code, juz: part.juz, name });
+    saveMyName(name);
+    setKhatmaFromServer(r.khatma);
+  } catch (e) {
+    SH.actionError = e instanceof Error ? e.message : 'حدث خطأ — حاول مرة أخرى';
+    try {
+      const r = await api('getKhatma', { code: S.khatma.code });
+      if (r.found) setKhatmaFromServer(r.khatma);
+    } catch {}
+  }
+  SH.busy = false;
+  renderSheet();
+}
+async function sheetDone() {
+  const part = currentPart();
+  if (!part) return;
+  SH.actionError = '';
+  SH.busy = true;
+  renderSheet();
+  applyLocalPart(part.juz, { status: 'done' });
+  try {
+    const r = await api('completePart', { khatmaId: S.khatma.code, juz: part.juz, name: myNameStorage() });
+    setKhatmaFromServer(r.khatma);
+    SH.busy = false;
+    const memorial = memorialOf(S.khatma);
+    if (memorial) showDua(memorial, () => closeSheet());
+    else closeSheet();
+  } catch (e) {
+    SH.actionError = e instanceof Error ? e.message : 'حدث خطأ — حاول مرة أخرى';
+    try {
+      const r = await api('getKhatma', { code: S.khatma.code });
+      if (r.found) setKhatmaFromServer(r.khatma);
+    } catch {}
+    SH.busy = false;
+    renderSheet();
+  }
+}
+async function sheetRelease() {
+  const part = currentPart();
+  if (!part) return;
+  SH.actionError = '';
+  SH.busy = true;
+  renderSheet();
+  try {
+    const r = await api('releasePart', { khatmaId: S.khatma.code, juz: part.juz });
+    setKhatmaFromServer(r.khatma);
+    SH.busy = false;
+    closeSheet();
+  } catch (e) {
+    SH.actionError = e instanceof Error ? e.message : 'حدث خطأ — حاول مرة أخرى';
+    SH.busy = false;
+    renderSheet();
+  }
+}
+function sheetRead() {
+  const part = currentPart();
+  if (!part) return;
+  const juz = part.juz;
+  closeSheet();
+  openReader(juz);
+}
+
+/* ---------- Du'a overlay (memorial, after finishing a part) ---------- */
+const MEMORIAL_DUAS = [
+  (n, f) => `اللَّهُمَّ اغْفِرْ لِ«${n}» وَارْحَمْ${f ? 'هَا' : 'هُ'}، وَعَافِ${f ? 'هَا' : 'هِ'} وَاعْفُ عَنْ${f ? 'هَا' : 'هُ'}، وَأَكْرِمْ نُزُلَ${f ? 'هَا' : 'هُ'}، وَوَسِّعْ مُدْخَلَ${f ? 'هَا' : 'هُ'}، وَاجْعَلِ الْقُرْآنَ الْعَظِيمَ نُورًا لَ${f ? 'هَا' : 'هُ'} فِي قَبْرِ${f ? 'هَا' : 'هِ'}.`,
+  (n, f) => `اللَّهُمَّ تَقَبَّلْ مَا قَرَأْتُهُ وَاجْعَلْ ثَوَابَهُ فِي مِيزَانِ «${n}»، وَارْفَعْ دَرَجَتَ${f ? 'هَا' : 'هُ'} فِي الْجَنَّةِ، وَاجْمَعْنَا بِ${f ? 'هَا' : 'هِ'} فِي مُسْتَقَرِّ رَحْمَتِكَ.`,
+  (n, f) => `اللَّهُمَّ ارْحَمْ «${n}» رَحْمَةً وَاسِعَةً، وَاغْفِرْ لَ${f ? 'هَا' : 'هُ'} مَا تَقَدَّمَ مِنْ ذَنْبِ${f ? 'هَا' : 'هِ'} وَمَا تَأَخَّرَ، وَاجْعَلْ قَبْرَ${f ? 'هَا' : 'هُ'} رَوْضَةً مِنْ رِيَاضِ الْجَنَّةِ.`,
+  (n, f) => `اللَّهُمَّ أَنِرْ قَبْرَ «${n}» بِنُورِ الْقُرْآنِ، وَآنِسْ وَحْشَتَ${f ? 'هَا' : 'هُ'}، وَثَبِّتْ${f ? 'هَا' : 'هُ'} عِنْدَ السُّؤَالِ، وَاجْعَلْ مَثْوَا${f ? 'هَا' : 'هُ'} الْفِرْدَوْسَ الْأَعْلَى.`,
+  (n, f) => `اللَّهُمَّ اجْعَلْ كُلَّ حَرْفٍ قَرَأْتُهُ صَدَقَةً جَارِيَةً لِرُوحِ «${n}»، وَبَلِّغْ${f ? 'هَا' : 'هُ'} ثَوَابَهُ، وَارْحَمْ${f ? 'هَا' : 'هُ'} بِرَحْمَتِكَ الْوَاسِعَةِ يَا أَرْحَمَ الرَّاحِمِينَ.`,
+  (n, f) => `اللَّهُمَّ اجْزِ «${n}» عَنَّا خَيْرَ الْجَزَاءِ، وَاغْفِرْ لَ${f ? 'هَا' : 'هُ'} وَتَجَاوَزْ عَنْ سَيِّئَاتِ${f ? 'هَا' : 'هِ'}، وَاجْعَلِ الْقُرْآنَ شَفِيعًا لَ${f ? 'هَا' : 'هُ'} يَوْمَ الْقِيَامَةِ.`,
+  (n, f) => `اللَّهُمَّ اسْقِ «${n}» مِنْ حَوْضِ نَبِيِّكَ مُحَمَّدٍ ﷺ شَرْبَةً لَا يَظْمَأُ بَعْدَهَا أَبَدًا، وَأَظِلَّ${f ? 'هَا' : 'هُ'} فِي ظِلِّكَ يَوْمَ لَا ظِلَّ إِلَّا ظِلُّكَ.`,
+  (n, f) => `اللَّهُمَّ اجْعَلْ «${n}» مِنَ الَّذِينَ تُبَدَّلُ سَيِّئَاتُهُمْ حَسَنَاتٍ، وَافْتَحْ لَ${f ? 'هَا' : 'هُ'} بَابًا إِلَى الْجَنَّةِ يَأْتِي${f ? 'هَا' : 'هِ'} مِنْهُ نَسِيمُهَا وَطِيبُهَا.`
+];
+let lastDuaIdx = -1;
+function pickDuaIndex() {
+  let i = Math.floor(Math.random() * MEMORIAL_DUAS.length);
+  if (MEMORIAL_DUAS.length > 1 && i === lastDuaIdx) i = (i + 1) % MEMORIAL_DUAS.length;
+  lastDuaIdx = i;
+  return i;
+}
+const DU = { memorial: null, idx: 0, onClose: null };
+function showDua(memorial, onClose) {
+  DU.memorial = memorial;
+  DU.idx = pickDuaIndex();
+  DU.onClose = onClose;
+  renderDua();
+}
+function renderDua() {
+  const layer = $('#dua-layer');
+  if (!DU.memorial) { layer.innerHTML = ''; return; }
+  const m = DU.memorial;
+  layer.innerHTML = `
+  <div class="dua-overlay" role="dialog" aria-modal="true" aria-label="دعاء للمتوفّي">
+    <div class="dua-box pattern-bg">
+      <p class="sm" style="font-weight:700;color:var(--gold)">تقبّل الله قراءتك</p>
+      <h3 style="margin-top:0.25rem;font-size:20px;line-height:28px;font-weight:800">دعاء ${m.female ? 'للمغفور لها' : 'للمغفور له'} «${esc(m.name)}»</h3>
+      <p class="font-quran dua-body">${MEMORIAL_DUAS[DU.idx](esc(m.name), m.female)}</p>
+      <button type="button" class="btn btn-acc btn-block" style="margin-top:1.25rem" onclick="closeDua()">آمين — تقبّل الله</button>
+      <button type="button" class="btn-link" style="display:block;margin:0.5rem auto 0" onclick="DU.idx=pickDuaIndex();renderDua()">دعاء آخر</button>
+    </div>
+  </div>`;
+}
+function closeDua() {
+  const cb = DU.onClose;
+  DU.memorial = null;
+  DU.onClose = null;
+  renderDua();
+  if (cb) cb();
 }
 </script>
 <script>
 'use strict';
-/* ================= Reader =================
-   Printed Madinah Mushaf pages + Alafasy audio.
-   The recited ayah is marked ONLY by a gold underline drawn under
-   its printed line(s) — no box, no wash, no rectangle anywhere.
-   The bookmarked ayah gets a dashed gold underline.
-   Ayah line positions are estimated from the standard 15-line
-   Madinah page layout weighted by ayah text length (the printed
-   page image itself is the source of truth for reading).        */
-let R = null; // reader state
-
-async function openReader(juz) {
-  closeReader();
-  const part = currentKhatma.parts.find(p => p.juz === juz);
-  const el = document.createElement('div');
-  el.id = 'reader';
-  el.innerHTML = `
-    <style>.page-frame .fs-exit{display:none}
-    .page-frame:fullscreen .fs-exit{display:block; position:absolute; top:10px; inset-inline-start:10px; z-index:6;
-      background:rgba(20,20,18,.8); color:#fff; border:1px solid rgba(255,255,255,.4); border-radius:999px; padding:6px 14px; font-size:15px}</style>
-    <div class="r-head">
-      <button onclick="togglePlay()" id="r-play">▶ تشغيل</button>
-      <button onclick="toggleFullscreen()">⛶ تكبير</button>
-      <span id="r-now" style="flex:1">الجزء ${AR_NUM(juz)} — بنجهّز المصحف…</span>
-      <button onclick="readerComplete()">✓ خلصت</button>
-      <button onclick="closeReader()">✕</button>
-    </div>
-    <div class="r-stage" id="r-stage">
-      <div class="page-frame" id="r-frame">
-        <img id="r-img" alt="صفحة المصحف">
-        <svg class="overlay" id="r-overlay" viewBox="0 0 100 100" preserveAspectRatio="none"></svg>
-        <button class="fs-exit" onclick="toggleFullscreen()">✕ إغلاق ملء الشاشة</button>
-        <div class="tapzone next" onclick="turnPage(1)"></div>
-        <div class="tapzone prev" onclick="turnPage(-1)"></div>
-      </div>
-    </div>
-    <div class="r-nav" style="direction:ltr">
-      <button onclick="turnPage(1)">الصفحة التالية ←</button>
-      <span class="pg" id="r-pg"></span>
-      <button onclick="turnPage(-1)">→ الصفحة السابقة</button>
-    </div>
-    <audio id="r-audio" preload="auto"></audio>`;
-  document.body.appendChild(el);
-  R = { juz, part, ayahs: [], idx: 0, page: 0, playing: false,
-        segments: {}, timings: {}, audio: el.querySelector('#r-audio') };
-  R.audio.addEventListener('ended', onAyahEnded);
-  R.audio.addEventListener('timeupdate', onTimeUpdate);
-  // swipe: left = next page, right = previous page
-  let tx = null;
-  const stage = el.querySelector('#r-stage');
-  stage.addEventListener('touchstart', e => { tx = e.touches[0].clientX; }, { passive: true });
-  stage.addEventListener('touchend', e => {
-    if (tx === null) return;
-    const dx = e.changedTouches[0].clientX - tx; tx = null;
-    if (Math.abs(dx) > 45) turnPage(dx < 0 ? 1 : -1);
-  }, { passive: true });
-
-  try {
-    const res = await fetch(`${QURAN_API}/juz/${juz}/quran-uthmani`);
-    const data = await res.json();
-    R.ayahs = data.data.ayahs.map(a => ({
-      global: a.number, surah: a.surah.number, ayah: a.numberInSurah,
-      page: a.page, text: a.text, words: a.text.trim().split(/\s+/).length
-    }));
-    buildSegments();
-    let start = 0;
-    if (part && part.bookmarkSurah) {
-      const bi = R.ayahs.findIndex(a => a.surah === part.bookmarkSurah && a.ayah === part.bookmarkAyah);
-      if (bi >= 0) start = bi;
-    }
-    R.idx = start;
-    showPage(R.ayahs[start].page, 0);
-    updateNow();
-  } catch (e) {
-    document.getElementById('r-now').textContent = 'مش قادر أحمّل بيانات الجزء — اتأكد من النت وحاول تاني';
-  }
-}
-
-function closeReader() {
-  if (R) { try { R.audio.pause(); } catch (e) {} R = null; }
-  const el = document.getElementById('reader');
-  if (el) el.remove();
-  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-}
-
-/* Estimate each ayah's line segments on its printed page:
-   15 lines per page, text distributed by character length. */
-function buildSegments() {
-  const byPage = {};
-  R.ayahs.forEach((a, i) => { (byPage[a.page] = byPage[a.page] || []).push(i); });
-  Object.values(byPage).forEach(idxs => {
-    const total = idxs.reduce((s, i) => s + R.ayahs[i].text.length, 0) || 1;
-    const perLine = total / 15;
-    let pos = 0;
-    idxs.forEach(i => {
-      const a = R.ayahs[i], segs = [];
-      let remaining = a.text.length;
-      while (remaining > 0) {
-        const line = Math.min(14, Math.floor(pos / perLine));
-        const inLine = pos - line * perLine;
-        const take = Math.min(remaining, perLine - inLine);
-        segs.push({ line, from: inLine / perLine, to: (inLine + take) / perLine });
-        pos += take; remaining -= take;
-      }
-      R.segments[i] = segs;
-    });
+/* ================= Juz reader =================
+   The printed Madinah Mushaf page itself (public KFGQPC page PNGs),
+   Alafasy per-ayah audio as one gapless Web Audio stream, a gold
+   UNDERLINE under the ayah being recited (never a box), the current
+   word's underline filling from the audio clock, tap any ayah to hear
+   it from its start (and plant the bookmark there on a part you
+   hold), automatic page turning, next page on the LEFT / previous on
+   the RIGHT, and an in-page full-screen mode at natural print size.
+   Only the NEXT page is prefetched. */
+const R = {
+  open: false, juz: 0, part: null,
+  status: 'loading', data: null,
+  curPage: 0, displayPage: null, turnDir: 'next', imgError: false, pendingError: false,
+  engine: null, engineOn: false, playing: false,
+  playIdx: -1, playWord: 0, audioFrac: 0, lastProgressKey: '',
+  audioError: '', broken: false, big: false,
+  busyDone: false, doneError: '', bmError: '', bmBusy: false,
+  touchX: null
+};
+const pageImgCache = new Set();
+function ensurePageImg(page) {
+  return new Promise(res => {
+    if (pageImgCache.has(page)) return res(true);
+    const im = new Image();
+    im.onload = () => { pageImgCache.add(page); res(true); };
+    im.onerror = () => res(false);
+    im.src = mushafPageUrl(page);
   });
 }
-
-function pageAyahIdxs(page) {
-  const out = [];
-  R.ayahs.forEach((a, i) => { if (a.page === page) out.push(i); });
-  return out;
+function prefetchNextPage() {
+  if (!R.data) return;
+  const i = R.data.pages.indexOf(R.curPage);
+  const next = R.data.pages[i + 1];
+  if (next) void ensurePageImg(next);
+}
+function currentReaderPart() {
+  return S.khatma?.parts.find(p => p.juz === R.juz) ?? null;
+}
+function readerSyncPart() {
+  if (!R.open || !S.khatma) return;
+  R.part = currentReaderPart();
+  renderReaderChrome();
+  renderReaderOverlay();
+}
+function canBookmark() {
+  return !!R.part && R.part.status !== 'available';
 }
 
-function drawOverlay() {
-  const svg = document.getElementById('r-overlay');
-  if (!svg || !R) return;
-  const part = R.part;
-  let html = '';
-  pageAyahIdxs(R.page).forEach(i => {
-    const a = R.ayahs[i], segs = R.segments[i] || [];
-    const isCurrent = i === R.idx && (R.playing || R.started);
-    const isBookmark = part && part.bookmarkSurah === a.surah && part.bookmarkAyah === a.ayah;
-    segs.forEach(sg => {
-      const x = (1 - sg.to) * 100, w = (sg.to - sg.from) * 100;
-      const y = ((sg.line + 0.94) / 15) * 100;
-      if (isBookmark && !isCurrent) {
-        html += `<line x1="${x}" y1="${y}" x2="${x + w}" y2="${y}" stroke="#c9a227" stroke-width="0.55" stroke-dasharray="1.6 1.1"/>`;
-      }
-      if (isCurrent) {
-        html += `<line x1="${x}" y1="${y}" x2="${x + w}" y2="${y}" stroke="#c9a227" stroke-width="0.8"/>`;
-      }
-      html += `<rect x="${x}" y="${(sg.line / 15) * 100}" width="${w}" height="${100 / 15}" fill="rgba(0,0,0,0)" style="cursor:pointer" onclick="jumpToAyah(${i})"><title>آية ${a.ayah}</title></rect>`;
-    });
-    if (isCurrent) {
-      // word-progress fill: a darker gold line growing over the underline
-      const totalW = segs.reduce((s, sg) => s + (sg.to - sg.from), 0) || 1;
-      let budget = totalW * (R.wordFrac || 0);
-      segs.forEach(sg => {
-        if (budget <= 0) return;
-        const len = Math.min(sg.to - sg.from, budget); budget -= (sg.to - sg.from);
-        const x = (1 - (sg.from + len)) * 100, w = len * 100;
-        const y = ((sg.line + 0.94) / 15) * 100;
-        html += `<line x1="${x}" y1="${y}" x2="${x + w}" y2="${y}" stroke="#8a6d0d" stroke-width="1.15"/>`;
+function openReader(juz) {
+  if (R.engine) { R.engine.destroy(); R.engine = null; }
+  Object.assign(R, {
+    open: true, juz, part: S.khatma?.parts.find(p => p.juz === juz) ?? null,
+    status: 'loading', data: null, curPage: 0, displayPage: null, turnDir: 'next',
+    imgError: false, pendingError: false, engine: null, engineOn: false, playing: false,
+    playIdx: -1, playWord: 0, audioFrac: 0, lastProgressKey: '',
+    audioError: '', broken: false, big: false,
+    busyDone: false, doneError: '', bmError: '', bmBusy: false, touchX: null
+  });
+  renderReader();
+  scrollViewToTop();
+  fetchJuzText(juz).then(rawAyahs => {
+    if (!R.open || R.juz !== juz) return;
+    const ayahs = (rawAyahs ?? []).filter(a => a.page != null);
+    const pages = [...new Set(ayahs.map(a => a.page))].sort((x, y) => x - y);
+    const data = { ayahs, pages };
+    R.data = data;
+    R.status = 'ready';
+    const bm = R.part?.bookmark;
+    const bmAyah = bm ? data.ayahs.find(a => a.surah === bm.surah && a.ayah === bm.ayah) : undefined;
+    R.curPage = bmAyah ? bmAyah.page : data.pages[0];
+    R.displayPage = R.curPage;
+    renderReader();
+    if (data.pages.length) {
+      ensurePageImg(R.curPage).then(() => {
+        if (R.open && R.juz === juz) { renderReaderPage(); prefetchNextPage(); }
       });
     }
+  }).catch(() => {
+    if (!R.open || R.juz !== juz) return;
+    R.status = 'error';
+    renderReader();
   });
-  svg.innerHTML = html;
+}
+function closeReader() {
+  if (R.engine) { R.engine.destroy(); R.engine = null; }
+  R.open = false;
+  R.big = false;
+  const l = $('#reader-layer');
+  if (l) l.innerHTML = '';
+  scrollViewToTop();
+}
+function enterBig() {
+  if (!R.big) { R.big = true; renderReader(); }
+}
+function exitBig() {
+  R.big = false;
+  renderReader();
 }
 
-function showPage(page, dir) {
-  if (!R) return;
-  R.page = page;
-  const img = document.getElementById('r-img');
-  const frame = document.getElementById('r-frame');
-  const src = `${MUSHAF_IMG_BASE}/${String(page).padStart(3, '0')}.png`;
-  const pre = new Image();
-  pre.onload = () => {
-    img.src = src;
-    frame.classList.remove('slide-in-left', 'slide-in-right');
-    void frame.offsetWidth;
-    if (dir > 0) frame.classList.add('slide-in-left');
-    if (dir < 0) frame.classList.add('slide-in-right');
-    drawOverlay();
-  };
-  pre.onerror = () => { img.src = src; drawOverlay(); };
-  pre.src = src;
-  document.getElementById('r-pg').textContent = `صفحة ${AR_NUM(page)} من المصحف`;
-  const next = pageAyahIdxs(page + 1).length ? page + 1 : null;
-  if (next) { const p2 = new Image(); p2.src = `${MUSHAF_IMG_BASE}/${String(next).padStart(3, '0')}.png`; }
+/* ---------- Page geometry (fractions of the printed page image) ---------- */
+function pageGrid(page) {
+  return page > 2
+    ? { first: 0.0393, pitch: 0.0646, band: 0.058, x0: 0.038, xw: 0.929 }
+    : { first: 0.057, pitch: 0.0541, band: 0.0498, x0: 0.198, xw: 0.605 };
+}
+function pageSegs(page) {
+  const data = R.data;
+  if (!data) return [];
+  const out = [];
+  data.ayahs.forEach((a, idx) => {
+    if (!a.lines) return;
+    const rects = [];
+    for (const [p, l, b, c, t] of a.lines) {
+      if (p !== page || t <= 0) continue;
+      rects.push({ line: l, before: b, count: c, total: t, from: b / t, to: (b + c) / t });
+    }
+    if (rects.length > 0) out.push({ idx, rects });
+  });
+  return out;
+}
+function ulStyle(page, r, from, to) {
+  const g = pageGrid(page);
+  const f = from ?? r.from;
+  const t = to ?? r.to;
+  const center = g.first + (r.line - 1) * g.pitch;
+  const top = center + g.band / 2 - 0.0035;
+  return `position:absolute;top:${top * 100}%;height:0.5%;left:${(g.x0 + f * g.xw) * 100}%;width:${(t - f) * g.xw * 100}%`;
+}
+function rectStyle(page, r) {
+  const g = pageGrid(page);
+  const center = g.first + (r.line - 1) * g.pitch;
+  return `top:${(center - g.band / 2) * 100}%;height:${g.band * 100}%;left:${(g.x0 + r.from * g.xw) * 100}%;width:${(r.to - r.from) * g.xw * 100}%`;
+}
+function currentWordRect(playSeg) {
+  const ayah = R.data?.ayahs[R.playIdx];
+  if (!ayah?.lines) return null;
+  let cum = 0;
+  for (const [p, l, b, c, t] of ayah.lines) {
+    const local = R.playWord - cum;
+    if (local >= 0 && local < c) {
+      if (p === R.displayPage) {
+        const rectPos = playSeg.rects.findIndex(r => r.line === l && r.before === b);
+        if (rectPos >= 0) {
+          return { rect: playSeg.rects[rectPos], rectPos, start: (b + local) / t, end: (b + local + 1) / t };
+        }
+      }
+      return null;
+    }
+    cum += c;
+  }
+  return null;
+}
+function overlayHtml() {
+  const data = R.data;
+  if (!data || R.displayPage == null) return '';
+  const page = R.displayPage;
+  const segs = pageSegs(page);
+  const out = [];
+  const bmIdx = R.part?.bookmark
+    ? data.ayahs.findIndex(a => a.surah === R.part.bookmark.surah && a.ayah === R.part.bookmark.ayah)
+    : -1;
+  if (bmIdx >= 0 && bmIdx !== R.playIdx) {
+    const bs = segs.find(s => s.idx === bmIdx);
+    if (bs) for (const r of bs.rects) out.push(`<div class="page-ul-bookmark" style="${ulStyle(page, r)}"></div>`);
+  }
+  const playSeg = segs.find(s => s.idx === R.playIdx);
+  if (playSeg) {
+    for (const r of playSeg.rects) out.push(`<div class="page-ul" style="${ulStyle(page, r)}"></div>`);
+    const wr = currentWordRect(playSeg);
+    if (wr) {
+      playSeg.rects.forEach((r, i) => {
+        if (i < wr.rectPos) out.push(`<div class="page-ul-done" style="${ulStyle(page, r)}"></div>`);
+      });
+      if (wr.start > wr.rect.from) {
+        out.push(`<div class="page-ul-done" style="${ulStyle(page, wr.rect, wr.rect.from, wr.start)}"></div>`);
+      }
+      const fillPct = (R.playWord - Math.floor(R.playWord)) * 100;
+      out.push(`<div class="page-ul-word" style="${ulStyle(page, wr.rect, wr.start, wr.end)}"><div class="page-ul-fill" id="r-wordfill" style="width:${fillPct}%"></div></div>`);
+    }
+  }
+  for (const s of segs) {
+    for (const r of s.rects) {
+      out.push(`<button type="button" class="ayah-tap tap-target" data-ai="${s.idx}" aria-label="تشغيل التلاوة من ${esc(data.ayahs[s.idx].surahName)} — الآية ${arNum(data.ayahs[s.idx].ayah)}" style="${rectStyle(page, r)}"></button>`);
+    }
+  }
+  return out.join('');
+}
+function renderReaderOverlay() {
+  const ov = document.getElementById('r-overlay');
+  if (ov) ov.innerHTML = overlayHtml();
 }
 
-function turnPage(dir) {
-  if (!R || !R.ayahs.length) return;
-  const min = JUZ_START[R.juz - 1], max = JUZ_START[R.juz] - 1;
-  const np = R.page + dir;
-  if (np < min || np > max) return;
-  showPage(np, dir);
-}
-
-function updateNow() {
-  const a = R.ayahs[R.idx];
-  const el = document.getElementById('r-now');
-  if (el && a) el.textContent = `${R.playing ? 'يُتلى الآن' : 'الجزء ' + AR_NUM(R.juz)}: سورة ${SURAHS[a.surah - 1]} — الآية ${AR_NUM(a.ayah)}`;
-}
-
-async function fetchTimings(a) {
-  const key = a.surah + ':' + a.ayah;
-  if (R.timings[key]) return R.timings[key];
-  try {
-    const res = await fetch(`https://api.quran.com/api/v4/recitations/7/by_ayah/${key}`);
-    const data = await res.json();
-    const segs = data.audio_files && data.audio_files[0] && data.audio_files[0].segments;
-    R.timings[key] = Array.isArray(segs) && segs.length ? segs : null;
-  } catch (e) { R.timings[key] = null; }
-  return R.timings[key];
-}
-
-async function playAyah(idx) {
-  if (!R || idx < 0 || idx >= R.ayahs.length) return;
-  R.idx = idx; R.started = true; R.wordFrac = 0;
-  const a = R.ayahs[idx];
-  if (a.page !== R.page) showPage(a.page, 1); else drawOverlay();
-  updateNow();
-  fetchTimings(a);
-  R.audio.src = `${AYAH_AUDIO_BASE}/${a.global}.mp3`;
-  try { await R.audio.play(); R.playing = true; } catch (e) { R.playing = false; }
-  const btn = document.getElementById('r-play');
-  if (btn) btn.textContent = R.playing ? '⏸ إيقاف' : '▶ تشغيل';
-  drawOverlay();
-}
-
-async function togglePlay() {
-  if (!R) return;
-  if (R.playing) {
-    R.audio.pause(); R.playing = false;
-    document.getElementById('r-play').textContent = '▶ تشغيل';
+/* ---------- Page turning ---------- */
+function turnToPage(page) {
+  const data = R.data;
+  if (!data) return;
+  const list = data.pages;
+  const clamped = Math.min(list[list.length - 1], Math.max(list[0], page));
+  if (clamped === R.curPage && R.displayPage === clamped) return;
+  if (clamped !== R.curPage) R.turnDir = clamped > R.curPage ? 'next' : 'prev';
+  R.curPage = clamped;
+  R.pendingError = false;
+  if (pageImgCache.has(clamped)) {
+    R.displayPage = clamped;
+    R.imgError = false;
+    renderReaderPage();
+    prefetchNextPage();
     return;
   }
-  if (!R.started) {
-    const frame = document.getElementById('r-frame');
-    if (frame && frame.requestFullscreen) frame.requestFullscreen().catch(() => {});
-    await playAyah(R.idx);
+  renderReaderPage();
+  ensurePageImg(clamped).then(ok => {
+    if (!R.open || R.curPage !== clamped) return;
+    if (ok) {
+      R.displayPage = clamped;
+      R.imgError = false;
+      prefetchNextPage();
+    } else if (R.displayPage === clamped) R.imgError = true;
+    else R.pendingError = true;
+    renderReaderPage();
+  });
+}
+function goPage(delta) {
+  const data = R.data;
+  if (!data) return;
+  const i = data.pages.indexOf(R.curPage);
+  const n = data.pages[i + delta];
+  if (n != null) turnToPage(n);
+}
+function retryPageImg() {
+  const page = R.displayPage;
+  if (page == null) return;
+  pageImgCache.delete(page);
+  R.imgError = false;
+  renderReaderPage();
+  ensurePageImg(page).then(ok => {
+    if (!R.open) return;
+    if (ok) { renderReaderPage(); prefetchNextPage(); }
+    else { R.imgError = true; renderReaderPage(); }
+  });
+}
+function retryPending() {
+  const target = R.curPage;
+  R.pendingError = false;
+  renderReaderPage();
+  ensurePageImg(target).then(ok => {
+    if (!R.open || R.curPage !== target) return;
+    if (ok) {
+      R.displayPage = target;
+      R.imgError = false;
+      prefetchNextPage();
+    } else R.pendingError = true;
+    renderReaderPage();
+  });
+}
+function pageRelInner(shown, pending) {
+  const data = R.data;
+  const firstOfDisplay = R.displayPage != null ? data.ayahs.find(a => a.page === R.displayPage) : undefined;
+  const pageSurahName = firstOfDisplay?.surahName ?? '';
+  let h = '';
+  if (shown) {
+    h += `<img src="${mushafPageUrl(R.displayPage)}" alt="صفحة ${arNum(R.displayPage)} من مصحف المدينة — ${esc(pageSurahName)}" draggable="false" style="display:block;${R.big ? 'height:100%;width:100%;' : 'width:100%;margin:0 auto;'}user-select:none" />`;
+  } else if (R.imgError) {
+    h += `<div class="page-ph"><p class="sm" style="color:var(--danger)">تعذّرت تحميل صفحة المصحف</p><button type="button" class="btn btn-acc" style="padding:0.625rem 1.25rem;font-size:14px" onclick="retryPageImg()">حاول مرة أخرى</button></div>`;
   } else {
-    try { await R.audio.play(); R.playing = true; } catch (e) {}
-    document.getElementById('r-play').textContent = R.playing ? '⏸ إيقاف' : '▶ تشغيل';
+    h += `<div class="page-ph"><p class="sm" style="color:#6d7261">جارٍ تحميل صفحة المصحف…</p></div>`;
   }
+  if (shown) {
+    h += `<div class="abs-inset" id="r-overlay">${overlayHtml()}</div>`;
+    if (pending) {
+      h += `<div class="pending-chip">${R.pendingError
+        ? `<span class="err">تعذّرت تحميل الصفحة التالية <button type="button" onclick="retryPending()">حاول مرة أخرى</button></span>`
+        : `<span>جارٍ تحميل صفحة ${arNum(R.curPage)}…</span>`}</div>`;
+    }
+    const dIdx = data.pages.indexOf(R.displayPage);
+    if (dIdx > 0) h += `<button type="button" class="ayah-tap edge-strip edge-prev" onclick="goPage(-1)" aria-label="الصفحة السابقة"></button>`;
+    if (dIdx >= 0 && dIdx < data.pages.length - 1) h += `<button type="button" class="ayah-tap edge-strip edge-next" onclick="goPage(1)" aria-label="الصفحة التالية"></button>`;
+  }
+  return h;
+}
+function renderReaderPage() {
+  const wrap = document.getElementById('r-pagewrap');
+  if (!wrap || !R.open) return;
+  if (R.status === 'loading') {
+    wrap.innerHTML = `<p class="dim" style="padding:5rem 0;text-align:center">جارٍ تجهيز صفحات الجزء من المصحف…</p>`;
+    return;
+  }
+  if (R.status === 'error') {
+    wrap.innerHTML = `
+    <div style="padding:5rem 0;text-align:center">
+      <p style="color:var(--danger)">تعذّر تجهيز صفحات الجزء — تحقق من الاتصال وحاول مرة أخرى</p>
+      <button type="button" class="btn btn-acc" style="margin-top:1rem;padding:0.625rem 1.25rem" onclick="openReader(${R.juz})">حاول مرة أخرى</button>
+    </div>`;
+    return;
+  }
+  const data = R.data;
+  if (!data || data.pages.length === 0) {
+    wrap.innerHTML = `<p class="dim" style="padding:5rem 0;text-align:center">صفحات المصحف لهذا الجزء غير متاحة حالياً — حاول مرة أخرى بعد قليل</p>`;
+    return;
+  }
+  const pageIdx = data.pages.indexOf(R.curPage);
+  const shown = R.displayPage != null && pageImgCache.has(R.displayPage);
+  const pending = R.displayPage !== R.curPage;
+  const firstOfDisplay = R.displayPage != null ? data.ayahs.find(a => a.page === R.displayPage) : undefined;
+  const pageSurahName = firstOfDisplay?.surahName ?? '';
+  const turnCls = R.turnDir === 'prev' ? 'page-turn-prev' : 'page-turn-next';
+  if (R.big) {
+    wrap.innerHTML = `
+    <div class="real-page ${turnCls}" style="width:min(100%,61.8dvh);aspect-ratio:1300/2103;position:relative">
+      <div class="page-rel" id="r-pagerel" style="height:100%">${pageRelInner(shown, pending)}</div>
+    </div>`;
+  } else {
+    wrap.innerHTML = `
+    <div class="mushaf-page real-page ${turnCls}" style="padding:1rem 0.75rem">
+      <div class="page-head-row"><span>${esc(pageSurahName)}</span><span>الجزء ${arNum(R.juz)} — «${JUZ_NAMES[R.juz - 1]}»</span></div>
+      <div class="page-rel" id="r-pagerel">${pageRelInner(shown, pending)}</div>
+      <p class="page-num">${R.displayPage != null ? arNum(R.displayPage) : ''}</p>
+    </div>
+    <div class="nav-row">
+      <button type="button" class="nav-btn" onclick="goPage(-1)" ${pageIdx <= 0 ? 'disabled' : ''} aria-label="الصفحة السابقة من المصحف">الصفحة السابقة →</button>
+      <p class="xs dim" style="text-align:center">صفحة ${arNum(R.curPage)} من المصحف<br />الصفحة ${arNum(pageIdx + 1)} من ${arNum(data.pages.length)} في هذا الجزء</p>
+      <button type="button" class="nav-btn" onclick="goPage(1)" ${pageIdx >= data.pages.length - 1 ? 'disabled' : ''} aria-label="الصفحة التالية من المصحف">← الصفحة التالية</button>
+    </div>
+    <div id="r-bmpage" style="margin-top:0.75rem;text-align:center"></div>`;
+    renderBmpagePill();
+  }
+  attachPageHandlers();
+  renderReaderStatus();
+}
+function renderBmpagePill() {
+  const el = document.getElementById('r-bmpage');
+  if (!el) return;
+  const first = R.data && R.curPage ? R.data.ayahs.find(a => a.page === R.curPage) : undefined;
+  if (!canBookmark() || !first) { el.innerHTML = ''; return; }
+  const at = R.part.bookmark?.surah === first.surah && R.part.bookmark?.ayah === first.ayah;
+  el.innerHTML = `
+  <button type="button" class="bm-page-btn" ${at || R.bmBusy ? 'disabled' : ''} aria-pressed="${at}" onclick="plantPageBookmark()">
+    ${at ? 'علامة وقوفك عند هذه الصفحة ✓' : R.bmBusy ? 'جارٍ حفظ العلامة…' : 'علّم وقوفك عند هذه الصفحة'}
+  </button>`;
+}
+function attachPageHandlers() {
+  const rel = document.getElementById('r-pagerel');
+  if (!rel) return;
+  rel.addEventListener('touchstart', e => {
+    R.touchX = e.touches[0]?.clientX ?? null;
+  }, { passive: true });
+  rel.addEventListener('touchend', e => {
+    if (R.touchX == null) return;
+    const dx = (e.changedTouches[0]?.clientX ?? R.touchX) - R.touchX;
+    R.touchX = null;
+    if (dx < -48) goPage(1);
+    else if (dx > 48) goPage(-1);
+  }, { passive: true });
+  rel.addEventListener('click', e => {
+    const btn = e.target.closest('[data-ai]');
+    if (btn) onAyahTap(Number(btn.dataset.ai));
+  });
 }
 
-function onAyahEnded() {
-  if (!R) return;
-  if (R.idx + 1 < R.ayahs.length) playAyah(R.idx + 1);
+/* ---------- Bookmarks ---------- */
+async function saveBookmark(surah, ayah) {
+  const k = S.khatma;
+  if (!k) return;
+  R.bmError = '';
+  try {
+    await api('setBookmark', { khatmaId: k.code, juz: R.juz, surah, ayah });
+    applyLocalPart(R.juz, { bookmark: { surah, ayah } });
+    R.part = currentReaderPart();
+    renderReaderChrome();
+    renderReaderOverlay();
+    renderBmpagePill();
+  } catch {
+    R.bmError = 'تعذّر حفظ علامة الوقوف — حاول مرة أخرى';
+    renderReaderChrome();
+  }
+}
+async function plantPageBookmark() {
+  const first = R.data ? R.data.ayahs.find(a => a.page === R.curPage) : undefined;
+  if (!first || R.bmBusy) return;
+  R.bmBusy = true;
+  renderBmpagePill();
+  await saveBookmark(first.surah, first.ayah);
+  R.bmBusy = false;
+  renderBmpagePill();
+}
+function goToBookmark() {
+  const bm = R.part?.bookmark;
+  if (!bm || !R.data) return;
+  const a = R.data.ayahs.find(x => x.surah === bm.surah && x.ayah === bm.ayah);
+  if (a) turnToPage(a.page);
+}
+async function removeBookmark() {
+  const k = S.khatma;
+  if (!k) return;
+  try {
+    await api('setBookmark', { khatmaId: k.code, juz: R.juz, surah: 0, ayah: 0 });
+  } catch { /* the local clear below still reflects the reader's intent */ }
+  applyLocalPart(R.juz, { bookmark: null });
+  R.part = currentReaderPart();
+  renderReaderChrome();
+  renderReaderOverlay();
+  renderBmpagePill();
+}
+
+/* ---------- Audio engine (gapless Web Audio, preview-identical design) ---------- */
+function makeEngine(ayahs, startIdx, hooks) {
+  const DECODE_AHEAD = 4;
+  const LOOKAHEAD = 4;
+  const eng = {
+    startIdx, ayahs, hooks,
+    ctx: null, gain: null, items: [], nextIdx: startIdx, droppedDur: 0,
+    lastEnd: 0, playheadStartIdx: -1, playheadStartCtx: 0, playIdx: startIdx,
+    playing: false, destroyed: false, decodeStarted: false, failStreak: 0,
+    startWall: performance.now(), lastProgressAt: performance.now(),
+    raf: 0, watchdog: 0, pumping: false
+  };
+  async function fetchBuffer(idx) {
+    const a = ayahs[idx];
+    const urls = [];
+    if (a?.audio) urls.push(a.audio);
+    if (a?.audioAlt && a.audioAlt !== a.audio) urls.push(a.audioAlt);
+    for (const url of urls) {
+      try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error('http');
+        const raw = await res.arrayBuffer();
+        const buf = await eng.ctx.decodeAudioData(raw);
+        eng.decodeStarted = true;
+        eng.failStreak = 0;
+        return buf;
+      } catch { /* fall through to the mirror host */ }
+    }
+    eng.failStreak += 1;
+    if (eng.failStreak >= 3 && !eng.decodeStarted) hooks.onBroken();
+    return null;
+  }
+  function schedule() {
+    if (!eng.ctx) return;
+    const now = eng.ctx.currentTime;
+    let t = Math.max(eng.lastEnd, now + 0.05);
+    for (const it of eng.items) {
+      if (it.src) { t = it.startedAt + it.buf.duration; continue; }
+      const src = eng.ctx.createBufferSource();
+      src.buffer = it.buf;
+      src.connect(eng.gain);
+      src.start(t);
+      it.src = src;
+      it.startedAt = t;
+      t += it.buf.duration;
+      if (eng.playheadStartIdx < 0) {
+        eng.playheadStartIdx = it.idx;
+        eng.playheadStartCtx = it.startedAt;
+        eng.playIdx = it.idx;
+      }
+    }
+    eng.lastEnd = t;
+  }
+  async function pump() {
+    if (eng.pumping || eng.destroyed) return;
+    eng.pumping = true;
+    while (!eng.destroyed && eng.nextIdx < ayahs.length && eng.nextIdx - eng.playIdx < DECODE_AHEAD * 2) {
+      const idx = eng.nextIdx;
+      const buf = await fetchBuffer(idx);
+      if (eng.destroyed) break;
+      if (!buf) break;
+      eng.nextIdx = idx + 1;
+      eng.items.push({ idx, buf, src: null, startedAt: 0 });
+      schedule();
+    }
+    eng.pumping = false;
+  }
+  function position() {
+    if (!eng.ctx || eng.playheadStartIdx < 0) return null;
+    let elapsed = eng.ctx.currentTime - eng.playheadStartCtx - eng.droppedDur;
+    if (elapsed < 0) elapsed = 0;
+    for (const it of eng.items) {
+      if (elapsed < it.buf.duration) {
+        return { idx: it.idx, frac: elapsed / it.buf.duration, sec: elapsed };
+      }
+      elapsed -= it.buf.duration;
+    }
+    return null;
+  }
+  function tick() {
+    if (eng.destroyed) return;
+    const pos = position();
+    if (pos) {
+      eng.lastProgressAt = performance.now();
+      eng.playIdx = pos.idx;
+      // Drop buffers well behind the playhead to bound memory.
+      while (eng.items.length > 1 && eng.items[0].idx < pos.idx) {
+        eng.droppedDur += eng.items[0].buf.duration;
+        eng.items.shift();
+      }
+      hooks.onProgress(pos.idx, pos.frac, pos.sec);
+    } else if (eng.nextIdx >= ayahs.length && eng.playheadStartIdx >= 0 && eng.decodeStarted) {
+      eng.destroy();
+      hooks.onEnded();
+      return;
+    }
+    if (eng.playing && eng.ctx && eng.lastEnd - eng.ctx.currentTime < LOOKAHEAD) void pump();
+    eng.raf = requestAnimationFrame(tick);
+  }
+  eng.init = async () => {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) { hooks.onBroken(); return; }
+    eng.ctx = new AC();
+    eng.gain = eng.ctx.createGain();
+    eng.gain.connect(eng.ctx.destination);
+    eng.playing = true;
+    await eng.ctx.resume().catch(() => {});
+    await pump();
+    if (eng.destroyed) return;
+    eng.watchdog = setInterval(() => {
+      if (eng.destroyed || !eng.playing) return;
+      const now = performance.now();
+      if (!eng.decodeStarted && now - eng.startWall > 12000) hooks.onBroken();
+      else if (eng.decodeStarted && now - eng.lastProgressAt > 6000) hooks.onBroken();
+    }, 1000);
+    tick();
+  };
+  eng.setPlaying = v => {
+    if (!eng.ctx) return;
+    if (v) {
+      eng.ctx.resume()
+        .then(() => {
+          eng.playing = true;
+          eng.lastProgressAt = performance.now();
+          hooks.onPlayState(true);
+        })
+        .catch(() => hooks.onResumeError());
+    } else {
+      eng.ctx.suspend().catch(() => {});
+      eng.playing = false;
+      hooks.onPlayState(false);
+    }
+  };
+  eng.seekTo = idx => {
+    for (const it of eng.items) {
+      if (it.src) {
+        try { it.src.stop(); } catch {}
+        try { it.src.disconnect(); } catch {}
+      }
+    }
+    eng.items = [];
+    eng.droppedDur = 0;
+    eng.nextIdx = idx;
+    eng.lastEnd = 0;
+    eng.playheadStartIdx = -1;
+    eng.playIdx = idx;
+    eng.startWall = performance.now();
+    eng.lastProgressAt = performance.now();
+    void pump();
+  };
+  eng.destroy = () => {
+    eng.destroyed = true;
+    cancelAnimationFrame(eng.raf);
+    clearInterval(eng.watchdog);
+    for (const it of eng.items) {
+      if (it.src) { try { it.src.stop(); } catch {} }
+    }
+    if (eng.ctx) {
+      const c = eng.ctx;
+      eng.ctx = null;
+      c.close().catch(() => {});
+    }
+  };
+  return eng;
+}
+function computePlayWord(ayah, frac, sec) {
+  if (!ayah) return 0;
+  if (ayah.timings && ayah.words) {
+    const t = ayah.timings;
+    const ms = sec * 1000;
+    if (ms <= t[0][0]) return 0;
+    for (let w = 0; w < t.length; w++) {
+      const [s, e] = t[w];
+      if (ms < s) return w;
+      if (ms <= e) return w + (e > s ? (ms - s) / (e - s) : 1);
+    }
+    return t.length;
+  }
+  const totalLineWords = ayah.lines ? ayah.lines.reduce((sum, t) => sum + t[3], 0) : 0;
+  return frac * totalLineWords;
+}
+function onEngineProgress(idx, frac, sec) {
+  if (!R.data) return;
+  const ayah = R.data.ayahs[idx];
+  R.playIdx = idx;
+  R.playWord = computePlayWord(ayah, frac, sec);
+  R.audioFrac = R.data.ayahs.length ? (idx + frac) / R.data.ayahs.length : 0;
+  const bar = document.getElementById('r-audioprog');
+  if (bar) bar.style.width = `${R.audioFrac * 100}%`;
+  const fill = document.getElementById('r-wordfill');
+  if (fill) fill.style.width = `${(R.playWord - Math.floor(R.playWord)) * 100}%`;
+  const key = `${idx}:${Math.floor(R.playWord)}`;
+  if (key !== R.lastProgressKey) {
+    R.lastProgressKey = key;
+    if (ayah && ayah.page !== R.curPage) turnToPage(ayah.page);
+    renderReaderOverlay();
+    renderReaderStatus();
+  }
+}
+function startEngineFrom(idx) {
+  if (!R.data) return;
+  if (R.engine) { R.engine.destroy(); R.engine = null; }
+  R.broken = false;
+  R.audioError = '';
+  R.playIdx = idx;
+  R.playWord = 0;
+  R.audioFrac = R.data.ayahs.length ? idx / R.data.ayahs.length : 0;
+  R.lastProgressKey = '';
+  const eng = makeEngine(R.data.ayahs, idx, {
+    onProgress: (i, f, s) => { if (R.engine === eng) onEngineProgress(i, f, s); },
+    onEnded: () => {
+      if (R.engine !== eng) return;
+      R.engine = null;
+      R.engineOn = false;
+      R.playing = false;
+      renderReader();
+    },
+    onBroken: () => {
+      if (R.engine !== eng || R.broken) return;
+      R.broken = true;
+      R.playing = false;
+      renderReader();
+    },
+    onPlayState: v => {
+      if (R.engine !== eng) return;
+      R.playing = v;
+      renderReaderStatus();
+    },
+    onResumeError: () => {
+      if (R.engine !== eng) return;
+      R.audioError = 'تعذّر تشغيل الصوت — تحقق من الاتصال وحاول مرة أخرى';
+      renderReaderChrome();
+    }
+  });
+  R.engine = eng;
+  R.engineOn = true;
+  R.playing = true;
+  eng.init();
+  renderReader();
+}
+function readerTogglePlay() {
+  if (!R.data) return;
+  R.audioError = '';
+  if (!R.engine) {
+    let start = 0;
+    const bm = R.part?.bookmark;
+    if (bm) {
+      const i = R.data.ayahs.findIndex(a => a.surah === bm.surah && a.ayah === bm.ayah);
+      if (i >= 0) start = i;
+    }
+    startEngineFrom(start);
+    enterBig();
+    return;
+  }
+  if (R.playing) R.engine.setPlaying(false);
   else {
-    R.playing = false;
-    const btn = document.getElementById('r-play');
-    if (btn) btn.textContent = '▶ تشغيل';
+    enterBig();
+    R.engine.setPlaying(true);
+  }
+  renderReaderChrome();
+}
+function retryBroken() {
+  const idx = R.engine ? R.engine.startIdx : (R.playIdx >= 0 ? R.playIdx : 0);
+  startEngineFrom(idx);
+}
+function onAyahTap(ai) {
+  const a = R.data?.ayahs[ai];
+  if (!a) return;
+  // No view change on tap: only the recitation jumps (and, on a part
+  // the reader holds, the bookmark plants where they tapped).
+  if (canBookmark()) void saveBookmark(a.surah, a.ayah);
+  startEngineFrom(ai);
+}
+async function readerMarkDone() {
+  const k = S.khatma;
+  if (!k || R.busyDone) return;
+  R.doneError = '';
+  R.busyDone = true;
+  renderReaderChrome();
+  try {
+    const r = await api('completePart', { khatmaId: k.code, juz: R.juz, name: myNameStorage() });
+    setKhatmaFromServer(r.khatma);
+    R.busyDone = false;
+    const memorial = memorialOf(S.khatma);
+    if (memorial) showDua(memorial, () => closeReader());
+    else closeReader();
+  } catch (e) {
+    R.doneError = e instanceof Error ? e.message : 'حدث خطأ — حاول مرة أخرى';
+    R.busyDone = false;
+    renderReaderChrome();
   }
 }
 
-function onTimeUpdate() {
-  if (!R || !R.playing) return;
-  const a = R.ayahs[R.idx];
-  const t = R.audio.currentTime * 1000;
-  const segs = R.timings[a.surah + ':' + a.ayah];
-  let frac;
-  if (segs) {
-    let done = 0;
-    for (const s of segs) { if (t >= s[2]) done++; else break; }
-    frac = done / segs.length;
-  } else if (R.audio.duration) {
-    frac = Math.min(1, R.audio.currentTime / R.audio.duration);
-  } else return;
-  if (Math.abs(frac - (R.wordFrac || 0)) > 0.02) { R.wordFrac = frac; drawOverlay(); }
+/* ---------- Reader chrome (status, bars, bookmark bar, footer) ---------- */
+function playIcon(playing) {
+  return playing
+    ? `<svg viewBox="0 0 24 24" style="height:1.25rem;width:1.25rem" fill="currentColor" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1" /><rect x="14" y="4" width="4" height="16" rx="1" /></svg>`
+    : `<svg viewBox="0 0 24 24" style="height:1.25rem;width:1.25rem;transform:scaleX(-1)" fill="currentColor" aria-hidden="true"><path d="M8 5.14v13.72c0 .8.87 1.3 1.56.88l11-6.86a1.02 1.02 0 0 0 0-1.76l-11-6.86A1.02 1.02 0 0 0 8 5.14z" /></svg>`;
 }
-
-async function jumpToAyah(idx) {
-  if (!R) return;
-  const a = R.ayahs[idx];
-  // Set the reader's bookmark there when this part is reserved in their name.
-  if (R.part && R.part.status === 'reserved' && R.part.holderName &&
-      myName() && R.part.holderName === myName()) {
-    R.part.bookmarkSurah = a.surah; R.part.bookmarkAyah = a.ayah;
-    try { await api('setBookmark', { khatmaId: currentKhatma.id, juz: R.juz, surah: a.surah, ayah: a.ayah }); } catch (e) {}
+function restartSvg() {
+  return `<svg viewBox="0 0 24 24" style="height:1.125rem;width:1.125rem" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.6-6.3" /><path d="M3 4v5h5" /></svg>`;
+}
+function statusText() {
+  if (R.status !== 'ready' || !R.data) return 'جارٍ تجهيز التلاوة…';
+  const hasAudio = R.data.ayahs.some(a => a.audio);
+  if (!hasAudio) return 'الصوت غير متاح لهذا الجزء حالياً';
+  const a = R.playIdx >= 0 ? R.data.ayahs[R.playIdx] : undefined;
+  if (R.engineOn && a) {
+    return `يُتلى الآن: ${a.surahName} — الآية ${arNum(a.ayah)} · الآية ${arNum(R.playIdx + 1)} من ${arNum(R.data.ayahs.length)}`;
   }
-  playAyah(idx);
+  return R.part?.bookmark
+    ? 'سيبدأ التشغيل من علامة وقوفك'
+    : 'تلاوة متصلة بلا فواصل — والصفحة تقلب مع التلاوة';
+}
+function bigStatusText() {
+  const a = R.playIdx >= 0 && R.data ? R.data.ayahs[R.playIdx] : undefined;
+  if (R.engineOn && a) return `يُتلى الآن: ${a.surahName} — الآية ${arNum(a.ayah)}`;
+  if (R.displayPage != null) return `صفحة ${arNum(R.displayPage)} من المصحف — الجزء ${arNum(R.juz)}`;
+  return `الجزء ${arNum(R.juz)}`;
+}
+function renderReaderStatus() {
+  if (!R.open) return;
+  const hasAudio = R.data ? R.data.ayahs.some(a => a.audio) : false;
+  const icon = playIcon(R.playing);
+  const playBtn = document.getElementById('r-play');
+  if (playBtn) {
+    playBtn.innerHTML = icon;
+    playBtn.disabled = !hasAudio && R.status === 'ready';
+    playBtn.setAttribute('aria-label', R.playing
+      ? 'إيقاف التلاوة مؤقتاً'
+      : R.engineOn
+        ? 'استئناف التلاوة من نفس النقطة'
+        : R.part?.bookmark
+          ? 'تشغيل التلاوة من علامة الوقوف'
+          : 'تشغيل تلاوة الجزء بصوت العفاسي');
+  }
+  const bigPlay = document.getElementById('r-bigplay');
+  if (bigPlay) {
+    bigPlay.innerHTML = icon;
+    bigPlay.disabled = !hasAudio && R.status === 'ready';
+  }
+  const rst = document.getElementById('r-restart');
+  if (rst) {
+    rst.innerHTML = R.engineOn
+      ? `<button type="button" class="icon-btn" onclick="startEngineFrom(0)" aria-label="إعادة التلاوة من بداية الجزء">${restartSvg()}</button>`
+      : '';
+  }
+  const brst = document.getElementById('r-big-restart');
+  if (brst) {
+    brst.innerHTML = R.engineOn
+      ? `<button type="button" class="icon-btn" onclick="startEngineFrom(0)" aria-label="إعادة التلاوة من بداية الجزء">${restartSvg()}</button>`
+      : '';
+  }
+  const st = document.getElementById('r-status');
+  if (st) st.textContent = statusText();
+  const bs = document.getElementById('r-bigstatus');
+  if (bs) bs.textContent = bigStatusText();
+  const bar = document.getElementById('r-audioprog');
+  if (bar) bar.style.width = `${(R.audioFrac || 0) * 100}%`;
+  const rp = document.getElementById('r-readprog');
+  if (rp && R.data) {
+    const idx = R.data.pages.indexOf(R.curPage);
+    rp.style.width = `${R.data.pages.length && idx >= 0 ? Math.round(((idx + 1) / R.data.pages.length) * 100) : 0}%`;
+  }
+}
+function readerFooterHtml() {
+  const part = R.part;
+  if (!part) return '';
+  if (part.status === 'reserved') {
+    return `
+    <div>
+      <button type="button" class="btn btn-acc btn-block" style="padding:0.75rem" ${R.busyDone ? 'disabled' : ''} onclick="readerMarkDone()">${R.busyDone ? 'جارٍ الحفظ…' : `خلصت قراءة الجزء ${arNum(part.juz)} ✓`}</button>
+      <p class="xs dim" style="margin-top:0.375rem;text-align:center">محجوز باسم ${esc(part.holderName ?? '')} — بتعليمك «خلصت» بتتقدّم الختمة خطوة نحو الاكتمال</p>
+      ${R.doneError ? `<p class="err-text" style="margin-top:0.25rem;text-align:center;font-size:12px">${esc(R.doneError)}</p>` : ''}
+    </div>`;
+  }
+  if (part.status === 'done') {
+    return `<p class="sm" style="padding:0.25rem 0;text-align:center;font-weight:500;color:var(--accent)">تمت قراءة هذا الجزء${part.holderName ? ` بواسطة ${esc(part.holderName)}` : ''} — تقبّل الله</p>`;
+  }
+  return `<p class="sm dim" style="padding:0.25rem 0;text-align:center">هذا الجزء متاح — ارجع لصفحة الختمة واحجزه باسمك لتُحسب قراءتك في الختمة وتضع علامة وقوفك</p>`;
+}
+function renderReaderChrome() {
+  if (!R.open) return;
+  const part = R.part;
+  const bm = document.getElementById('r-bm');
+  if (bm) {
+    if (part?.bookmark) {
+      const info = R.data?.ayahs.find(a => a.surah === part.bookmark.surah && a.ayah === part.bookmark.ayah);
+      bm.innerHTML = `
+      <div class="bookmark-bar">
+        <svg viewBox="0 0 24 24" style="height:1rem;width:1rem;flex:none;color:var(--gold)" fill="currentColor" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z" /></svg>
+        <span class="truncate" style="min-width:0;flex:1">واقف عند: <strong>${esc(info?.surahName ?? `سورة ${arNum(part.bookmark.surah)}`)}</strong> — الآية ${arNum(part.bookmark.ayah)}</span>
+        <button type="button" style="flex:none;font-weight:700;color:var(--accent)" onclick="goToBookmark()">اذهب إليها</button>
+        <button type="button" style="flex:none;font-weight:500;color:var(--dim)" onclick="removeBookmark()">إزالة</button>
+      </div>`;
+    } else {
+      bm.innerHTML = `<p class="xs dim" style="margin-top:0.5rem;text-align:center;line-height:1.6">دي صفحات مصحف المدينة المطبوع نفسه — اسحب أو دوس على طرفي الصفحة للتقليب، ودوس على أي آية لسماعها من أولها، والتلاوة تقلب الصفحة مع الآية وتحط خطاً تحت الآية اللي بتتقرا</p>`;
+    }
+  }
+  const bmerr = document.getElementById('r-bmerr');
+  if (bmerr) {
+    bmerr.textContent = R.bmError;
+    bmerr.style.display = R.bmError ? '' : 'none';
+  }
+  const ae = document.getElementById('r-audioerror');
+  if (ae) {
+    ae.textContent = R.audioError;
+    ae.style.display = R.audioError ? '' : 'none';
+  }
+  const br = document.getElementById('r-broken');
+  if (br) br.style.display = R.broken ? '' : 'none';
+  const bn = document.getElementById('r-bignotice');
+  if (bn) bn.style.display = R.broken ? '' : 'none';
+  const foot = document.getElementById('r-footer-inner');
+  if (foot) foot.innerHTML = readerFooterHtml();
+  const bd = document.getElementById('r-bigdone');
+  if (bd) {
+    bd.innerHTML = part?.status === 'reserved' ? `
+      <button type="button" ${R.busyDone ? 'disabled' : ''} onclick="readerMarkDone()">${R.busyDone ? 'جارٍ الحفظ…' : `خلصت قراءة الجزء ${arNum(part.juz)} ✓`}</button>
+      ${R.doneError ? `<p style="margin-top:0.5rem;border-radius:999px;background:rgba(0,0,0,0.7);padding:0.25rem 0.75rem;text-align:center;font-size:12px;font-weight:700;color:#fff">${esc(R.doneError)}</p>` : ''}` : '';
+  }
+  renderReaderStatus();
+}
+function renderReader() {
+  const layer = $('#reader-layer');
+  if (!R.open) { layer.innerHTML = ''; return; }
+  const juzName = JUZ_NAMES[R.juz - 1];
+  const big = R.big;
+  layer.innerHTML = `
+  <div class="reader" role="dialog" aria-modal="true" aria-label="قراءة الجزء ${arNum(R.juz)}">
+    ${big ? '' : `
+    <header class="r-head">
+      <div class="r-inner">
+        <div class="r-title-row">
+          <button type="button" class="icon-btn" onclick="closeReader()" aria-label="إغلاق القراءة والعودة للختمة">
+            <svg viewBox="0 0 24 24" style="height:1.25rem;width:1.25rem" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+          </button>
+          <div style="min-width:0;flex:1;text-align:center">
+            <h2 style="font-size:18px;line-height:28px;font-weight:800">الجزء ${arNum(R.juz)}</h2>
+            <p class="font-quran truncate sm dim">جزء «${juzName}»</p>
+          </div>
+          <button type="button" class="icon-btn" onclick="enterBig()" aria-label="فتح صفحة المصحف على كامل شاشة الهاتف" aria-pressed="false">
+            <svg viewBox="0 0 24 24" style="height:1.25rem;width:1.25rem" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3" /><path d="M21 8V5a2 2 0 0 0-2-2h-3" /><path d="M3 16v3a2 2 0 0 0 2 2h3" /><path d="M16 21h3a2 2 0 0 0 2-2v-3" /></svg>
+          </button>
+        </div>
+        <div class="player">
+          <div class="player-row">
+            <button type="button" class="play-btn" id="r-play" onclick="readerTogglePlay()" aria-label="تشغيل تلاوة الجزء بصوت العفاسي"></button>
+            <div style="min-width:0;flex:1">
+              <p class="truncate sm" style="font-weight:700">تلاوة الجزء بصوت الشيخ مشاري راشد العفاسي</p>
+              <p class="truncate xs dim" id="r-status"></p>
+              <div class="mini-progress" style="margin-top:0.375rem" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="تقدّم التلاوة في الجزء"><i id="r-audioprog" style="width:0%"></i></div>
+            </div>
+            <span id="r-restart"></span>
+          </div>
+          <p class="err-text" id="r-audioerror" style="font-size:12px;margin-top:0.375rem;display:none"></p>
+          <div class="broken-bar" id="r-broken" style="display:none">
+            <p class="xs" style="flex:1;min-width:0;font-weight:700">الصوت لا يعمل حالياً — جرّب مرة أخرى</p>
+            <button type="button" class="btn btn-acc" style="padding:0.375rem 0.75rem;font-size:12px;flex:none" onclick="retryBroken()">حاول مرة أخرى</button>
+          </div>
+        </div>
+        <div id="r-bm"></div>
+        <p class="err-text" id="r-bmerr" style="font-size:12px;margin-top:0.25rem;text-align:center;display:none"></p>
+        <div class="mini-progress gold" style="margin-top:0.75rem" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="تقدّمك في قراءة الجزء"><i id="r-readprog" style="width:0%"></i></div>
+      </div>
+    </header>`}
+    <div class="r-scroll ${big ? 'big' : ''}">
+      ${big
+        ? `<div class="r-big-wrap" id="r-pagewrap"></div>`
+        : `<div class="r-page-wrap" id="r-pagewrap"></div>`}
+    </div>
+    ${big ? '' : `<footer class="r-foot"><div class="r-inner" id="r-footer-inner"></div></footer>`}
+    ${big ? `
+    <div class="bigbar">
+      <button type="button" class="icon-btn" onclick="closeReader()" aria-label="إغلاق القراءة والعودة للختمة">
+        <svg viewBox="0 0 24 24" style="height:1.25rem;width:1.25rem" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+      </button>
+      <button type="button" class="play-btn" id="r-bigplay" onclick="readerTogglePlay()" aria-label="تشغيل أو إيقاف التلاوة"></button>
+      <p class="truncate" id="r-bigstatus" style="min-width:0;flex:1;text-align:center;font-size:12px;font-weight:700"></p>
+      <span id="r-big-restart"></span>
+      <button type="button" class="icon-btn" onclick="exitBig()" aria-label="الخروج من ملء الشاشة" aria-pressed="true">
+        <svg viewBox="0 0 24 24" style="height:1.25rem;width:1.25rem" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v3a2 2 0 0 1-2 2H3" /><path d="M21 8h-3a2 2 0 0 1-2-2V3" /><path d="M3 16h3a2 2 0 0 1 2 2v3" /><path d="M16 21v-3a2 2 0 0 1 2-2h3" /></svg>
+      </button>
+    </div>
+    <div class="big-notice" id="r-bignotice" style="display:none">
+      <p class="xs" style="flex:1;min-width:0;font-weight:700">الصوت لا يعمل حالياً — جرّب مرة أخرى</p>
+      <button type="button" class="btn btn-acc" style="padding:0.375rem 0.75rem;font-size:12px;flex:none" onclick="retryBroken()">حاول مرة أخرى</button>
+    </div>
+    <div class="big-done" id="r-bigdone"></div>` : ''}
+  </div>`;
+  renderReaderPage();
+  renderReaderChrome();
 }
 
-function toggleFullscreen() {
-  const frame = document.getElementById('r-frame');
-  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-  else if (frame && frame.requestFullscreen) frame.requestFullscreen().catch(() => {});
-}
-
-async function readerComplete() {
-  const juz = R ? R.juz : null;
-  if (juz == null) return;
-  await doComplete(juz);
-}
-
-/* ================= Boot ================= */
-renderHome();
+/* ================= Boot (runs last, after every definition) =================
+   A deep link (?k=CODE or #k=CODE) opens its khatma immediately — the
+   intro splash fades over it on its own schedule and never blocks it. */
+(async () => {
+  const code = deepLinkCode();
+  if (code) {
+    S.route = { view: 'khatma', code };
+    await openKhatma(code);
+  } else {
+    goHome();
+  }
+})();
 </script>
 </body>
 </html>
