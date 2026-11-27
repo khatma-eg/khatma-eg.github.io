@@ -357,6 +357,14 @@ ul { padding: 0; list-style: none; }
   background: var(--surface); color: var(--accent);
   display: flex; align-items: center; justify-content: center;
 }
+.intro-play {
+  margin-top: 1.75rem; padding: 0.8rem 1.6rem; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--gold); background: var(--gold); color: #fff;
+  font-family: inherit; font-size: 16px; font-weight: 700;
+  display: inline-flex; align-items: center; gap: 0.5rem;
+  box-shadow: 0 6px 18px rgba(0,0,0,0.12);
+}
+.intro-play:active { transform: scale(0.98); }
 </style>
 </head>
 <body>
@@ -370,7 +378,11 @@ ul { padding: 0; list-style: none; }
     <p class="src">سورة الفجر — الآيات ٢٧ – ٣٠</p>
     <p class="font-quran dua">اللَّهُمَّ اغْفِرْ لِمَوْتَانَا وَمَوْتَى الْمُسْلِمِينَ، وَارْحَمْهُمْ رَحْمَةً وَاسِعَةً، وَاجْعَلِ الْقُرْآنَ الْعَظِيمَ نُورًا لَهُمْ فِي قُبُورِهِمْ وَأَنِيسًا لَهُمْ فِي وَحْشَتِهِمْ، وَشَفِيعًا لَهُمْ يَوْمَ الْقِيَامَةِ</p>
     <p class="brand"><b class="font-quran">خَتْمَة</b>صدقة جارية — تقبّل الله منّا ومنكم</p>
-    <p class="tap-hint">المس في أي مكان للمتابعة</p>
+    <button id="intro-play" class="intro-play" type="button">
+      <svg viewBox="0 0 24 24" style="height:1.2rem;width:1.2rem" fill="currentColor" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z" /><path d="M15.5 8.5a5 5 0 0 1 0 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /><path d="M18.4 5.6a9 9 0 0 1 0 12.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+      اسمع التلاوة بصوت العفاسي
+    </button>
+    <p class="tap-hint">المس في أي مكان لسماع التلاوة — والمسة تانية للمتابعة</p>
   </div>
 </div>
 <div id="app"></div>
@@ -1154,7 +1166,22 @@ async function cpSaveFee(btn) {
 const INTRO_FILES = [27, 28, 29, 30].map(n => `https://audio.qurancdn.com/Alafasy/mp3/089${String(n).padStart(3, '0')}.mp3`);
 let introGone = false, introAudioOn = false, introStarting = false, introTapStarted = false, introMuted = false;
 let introCtx = null, introGain = null, introBuffers = null, introSources = [], introElem = null;
-let introAutoTimer = setTimeout(() => { if (!introAudioOn) dismissIntro(); }, 4200);
+let introAutoTimer = setTimeout(() => { if (!introAudioOn) dismissIntro(); }, 12000);
+
+function markIntroPlaying() {
+  const b = document.getElementById('intro-play');
+  if (b) b.classList.add('hidden');
+}
+let introEnsureTries = 0;
+function ensureIntroAudio() {
+  if (introGone || introAudioOn) return;
+  if (introStarting) {
+    if (introEnsureTries < 15) { introEnsureTries += 1; setTimeout(ensureIntroAudio, 400); }
+    return;
+  }
+  introEnsureTries = 0;
+  startIntroAudio();
+}
 
 function dismissIntro() {
   if (introGone) return;
@@ -1204,6 +1231,7 @@ async function startIntroAudio() {
     });
     introAudioOn = true;
     introStarting = false;
+    markIntroPlaying();
     clearTimeout(introAutoTimer);
     introSources[introSources.length - 1].onended = () => {
       if (!introGone) setTimeout(dismissIntro, 500);
@@ -1227,7 +1255,7 @@ function startIntroAudioElem() {
   });
   introElem = el;
   el.play()
-    .then(() => { introAudioOn = true; clearTimeout(introAutoTimer); })
+    .then(() => { introAudioOn = true; markIntroPlaying(); clearTimeout(introAutoTimer); })
     .catch(() => { introElem = null; });
 }
 (function initIntro() {
@@ -1243,19 +1271,36 @@ function startIntroAudioElem() {
     document.getElementById('im-on').classList.toggle('hidden', introMuted);
     document.getElementById('im-off').classList.toggle('hidden', !introMuted);
   });
+  const playBtn = document.getElementById('intro-play');
+  if (playBtn) {
+    playBtn.addEventListener('pointerdown', e => e.stopPropagation());
+    playBtn.addEventListener('click', e => {
+      e.stopPropagation();
+      if (introGone || introAudioOn) return;
+      introTapStarted = true;
+      clearTimeout(introAutoTimer);
+      introAutoTimer = setTimeout(() => { if (!introAudioOn) dismissIntro(); }, 15000);
+      ensureIntroAudio();
+    });
+  }
   el.addEventListener('pointerdown', () => {
     if (introGone) return;
     if (!introAudioOn && !introTapStarted) {
       // The first tap starts the recitation — it does not dismiss.
       introTapStarted = true;
       clearTimeout(introAutoTimer);
-      introAutoTimer = setTimeout(() => { if (!introAudioOn) dismissIntro(); }, 9000);
-      startIntroAudio();
+      introAutoTimer = setTimeout(() => { if (!introAudioOn) dismissIntro(); }, 15000);
+      ensureIntroAudio();
       return;
     }
+    if (!introAudioOn && introTapStarted) { ensureIntroAudio(); return; }
     dismissIntro();
   });
-  startIntroAudio();
+  // On load, try the plain element player only (no Web Audio context yet):
+  // browsers block audible autoplay before any interaction, so on phones
+  // this is rejected silently and the first tap takes the Web Audio path,
+  // whose context is created inside the gesture and can actually run.
+  startIntroAudioElem();
 })();
 
 /* ================= Khatma page ================= */
