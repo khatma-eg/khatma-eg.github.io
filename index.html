@@ -311,7 +311,7 @@ ul { padding: 0; list-style: none; }
 .r-scroll.big { overflow: hidden; display: flex; flex-direction: column; }
 .r-page-wrap { width: 100%; max-width: 42rem; margin: 0 auto; padding: 1.25rem 0.75rem; }
 @media (min-width: 640px) { .r-page-wrap { padding-left: 1rem; padding-right: 1rem; } }
-.r-big-wrap { display: flex; flex: 1 1 auto; min-height: 0; width: 100%; align-items: center; justify-content: center; container-type: size; position: relative; }
+.r-big-wrap { display: flex; flex: 1 1 auto; min-height: 0; width: 100%; align-items: center; justify-content: center; container-type: size; position: relative; overflow: hidden; }
 .page-head-row { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; font-size: 12px; font-weight: 700; color: #5c532e; margin-bottom: 0.75rem; }
 .page-num { margin-top: 0.75rem; text-align: center; font-size: 14px; font-weight: 700; color: #5c532e; }
 .page-rel { position: relative; }
@@ -426,6 +426,49 @@ ul { padding: 0; list-style: none; }
 .intro-play:active { transform: scale(0.98); }
 .intro-play.playing { opacity: 0.55; box-shadow: none; }
 
+/* ---------- Post-intro choice (khatma vs hifz) ----------
+   After the intro dismisses, the visitor picks ONE section — the
+   home then shows only that section (the other is hidden, not
+   removed, so the tabs at the top of the home can flip back). A
+   deep link (?k= / ?h= / ?hc=) skips this screen entirely. */
+.choice-screen {
+  position: fixed; inset: 0; height: 100svh; z-index: 90; display: flex; align-items: center; justify-content: center;
+  background: var(--bg); padding: 1.5rem;
+  opacity: 1; transition: opacity 0.6s ease;
+}
+.choice-screen.hide { opacity: 0; pointer-events: none; }
+.choice-inner { max-width: 30rem; width: 100%; text-align: center; animation: introIn 1s ease-out; }
+.choice-inner .site-name { font-size: 40px; font-weight: 700; line-height: 1.3; color: var(--gold); }
+.choice-inner .tagline { margin-top: 0.5rem; font-size: 16px; line-height: 1.9; color: var(--text); }
+.choice-card {
+  display: block; width: 100%; text-align: start; cursor: pointer;
+  border: 1px solid var(--border); background: var(--surface); border-radius: 1.25rem;
+  padding: 1.25rem; margin-top: 1rem;
+}
+.choice-card:active { transform: scale(0.98); }
+.choice-card h2 { font-size: 22px; font-weight: 800; color: var(--text); }
+.choice-card p { margin-top: 0.25rem; font-size: 14px; line-height: 1.8; color: var(--dim); }
+.choice-card .go { margin-top: 0.75rem; font-size: 14px; font-weight: 800; color: var(--accent); }
+/* Section tabs at the top of the home — the same two sections,
+   so the visitor can flip without reloading. */
+.section-tabs { display: flex; gap: 0.5rem; margin-top: 1.25rem; }
+.section-tab {
+  flex: 1; border: 1px solid var(--border); background: var(--surface); border-radius: 999px;
+  padding: 0.75rem 1rem; font-size: 15px; font-weight: 800; color: var(--dim); cursor: pointer;
+}
+.section-tab.sel { border-color: var(--gold); background: var(--gold-soft); color: var(--text); }
+/* Big-mode chrome: a visible «إظهار الأشرطة» pill that is the ONLY
+   control left on screen while the chrome is hidden (the bars
+   themselves fade out — the pill is not one of them, so the
+   .chrome-hidden rule never touches it). The hide control lives
+   inside the bigbar itself, next to the exit button. */
+.chrome-show-btn {
+  position: absolute; top: calc(0.75rem + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%);
+  z-index: 40; display: none; border-radius: 999px; background: rgba(0,0,0,0.55); color: #fff;
+  backdrop-filter: blur(4px); padding: 0.5rem 1rem; font-size: 13px; font-weight: 700; cursor: pointer;
+}
+.reader.chrome-hidden .chrome-show-btn { display: block; }
+
 /* ---------- Hifz (memorization) ---------- */
 .hifz-box { margin-top: 0.75rem; border: 1px solid var(--border); background: var(--bg); border-radius: 1rem; padding: 0.625rem 0.75rem; }
 .rep-group { display: inline-flex; gap: 0.375rem; flex-wrap: wrap; }
@@ -471,6 +514,22 @@ ul { padding: 0; list-style: none; }
       <span id="intro-play-label">اسمع التلاوة بصوت العفاسي</span>
     </button>
     <p class="tap-hint">المس في أي مكان لسماع التلاوة — والمسة تانية للمتابعة</p>
+  </div>
+</div>
+<div id="choice-screen" class="choice-screen pattern-bg hidden" role="dialog" aria-label="اختر القسم">
+  <div class="choice-inner">
+    <h1 class="font-quran site-name">خَتْمَة</h1>
+    <p class="tagline">القرآن يجمعنا — اختر طريقك</p>
+    <button type="button" class="choice-card" onclick="chooseSection('khatma')">
+      <h2>ختمة المصحف</h2>
+      <p>ختمة قرآن جماعية تُنظَّم في دقائق — أنشئ ختمة أو انضم برمز، واحجز جزأك باسمك فقط.</p>
+      <span class="go">ادخل الختمة ←</span>
+    </button>
+    <button type="button" class="choice-card" onclick="chooseSection('hifz')">
+      <h2>حفظ قرآن</h2>
+      <p>خطة حفظ لنفسك أو حلقة جماعية — ورد يومي، تكرار للآيات، وتسميع ومراجعة مجدولة.</p>
+      <span class="go">ابدأ الحفظ ←</span>
+    </button>
   </div>
 </div>
 <div id="app"></div>
@@ -731,6 +790,7 @@ function mushafPageUrl(page) {
    runs every 15s and pauses while the tab is hidden. */
 const S = {
   route: { view: 'home' },
+  section: null, // 'khatma' | 'hifz' — picked on the post-intro choice screen
   settings: null,
   khatmas: null,
   listError: false,
@@ -903,13 +963,21 @@ const CF = { kind: 'memorial', gender: 'male', photoData: '', photoName: '', bus
 
 async function renderHome() {
   const app = $('#app');
+  const isHifz = S.section === 'hifz';
   app.innerHTML = `
   <div class="main">
     <header class="card pattern-bg home-head">
       <p class="font-quran bismillah">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</p>
-      <h1 class="font-quran">خَتْمَة</h1>
-      <p class="sub">ختمة قرآن جماعية تُنظَّم في دقائق: أنشئ الختمة، شاركها بزرار واحد، وكل مشارك يحجز جزءه باسمه فقط — والمتابعة لحظة بلحظة حتى تكتمل.</p>
+      <h1 class="font-quran">${isHifz ? 'حفظ القرآن' : 'خَتْمَة'}</h1>
+      <p class="sub">${isHifz
+        ? 'احفظ القرآن آية آية: خطة لنفسك أو حلقة جماعية، ورد يومي، تكرار وتسميع ومراجعة مجدولة.'
+        : 'ختمة قرآن جماعية تُنظَّم في دقائق: أنشئ الختمة، شاركها بزرار واحد، وكل مشارك يحجز جزءه باسمه فقط — والمتابعة لحظة بلحظة حتى تكتمل.'}</p>
     </header>
+    <div class="section-tabs" role="tablist" aria-label="اختر القسم">
+      <button type="button" class="section-tab${S.section === 'khatma' ? ' sel' : ''}" onclick="chooseSection('khatma')">ختمة المصحف</button>
+      <button type="button" class="section-tab${S.section === 'hifz' ? ' sel' : ''}" onclick="chooseSection('hifz')">حفظ قرآن</button>
+    </div>
+    <div id="khatma-home">
     <div style="margin-top:1.25rem" id="create-root"></div>
     <section aria-label="الانضمام لختمة برمز" class="card" style="margin-top:1.25rem">
       <h2 class="h-lg">معك رمز دعوة؟</h2>
@@ -924,8 +992,10 @@ async function renderHome() {
       <h2 class="h-lg" style="margin-bottom:0.75rem">الختمات</h2>
       <div id="home-list"></div>
     </section>
+    </div>
     <div id="hifz-root" style="margin-top:1.75rem"></div>
   </div>`;
+  applySection();
   renderCreateForm();
   if (S.khatmas == null && !S.listError) {
     $('#home-list').innerHTML = '<p style="padding:1.5rem 0;text-align:center" class="sm dim">جارٍ التحميل…</p>';
@@ -1229,6 +1299,32 @@ function dismissIntro() {
   stopIntroAudio();
   const el = document.getElementById('intro');
   if (el) { el.classList.add('hide'); setTimeout(() => el.remove(), 800); }
+  maybeShowChoice();
+}
+/* Post-intro choice: shown once, right after the intro fades, and
+   only on the home (a deep link routes straight to its khatma /
+   plan / circle and never sees it). Picking a section hides the
+   screen and re-renders the home showing only that section; the
+   tabs at the top of the home flip back any time. */
+function maybeShowChoice() {
+  if (S.route.view !== 'home' || S.section) return;
+  const c = document.getElementById('choice-screen');
+  if (c) c.classList.remove('hidden');
+}
+function chooseSection(sec) {
+  S.section = sec === 'hifz' ? 'hifz' : 'khatma';
+  const c = document.getElementById('choice-screen');
+  if (c) { c.classList.add('hide'); setTimeout(() => c.classList.add('hidden'), 700); }
+  renderHome();
+  scrollTopSoon();
+}
+function applySection() {
+  const kh = document.getElementById('khatma-home');
+  const hz = document.getElementById('hifz-root');
+  if (!kh || !hz) return;
+  if (S.section === 'hifz') { kh.style.display = 'none'; hz.style.display = ''; }
+  else if (S.section === 'khatma') { kh.style.display = ''; hz.style.display = 'none'; }
+  else { kh.style.display = ''; hz.style.display = ''; }
 }
 (function initIntro() {
   const el = document.getElementById('intro');
@@ -1874,6 +1970,16 @@ function showBigChrome() {
     }, 3500);
   }
 }
+/* Explicit hide: the «إخفاء الأشرطة» button inside the bigbar
+   (the center-tap toggle stays as well). The matching «إظهار
+   الأشرطة» pill is the only control left visible while the chrome
+   is hidden — see the .chrome-show-btn CSS. */
+function hideBigChrome() {
+  const rd = document.querySelector('#reader-layer .reader');
+  if (!rd) return;
+  window.clearTimeout(bigChromeTimer);
+  rd.classList.add('chrome-hidden');
+}
 function toggleBigChrome() {
   const rd = document.querySelector('#reader-layer .reader');
   if (!rd || !R.big) return;
@@ -2145,27 +2251,31 @@ function renderReaderPage() {
   const pageSurahName = firstOfDisplay?.surahName ?? '';
   const turnCls = R.turnDir === 'prev' ? 'page-turn-prev' : 'page-turn-next';
   if (R.big) {
-    /* Page sizing: the width is the smaller of (wrap width minus a
-       hair of breathing room, 0.5rem total — the side gutters are
-       GONE: the turn pills moved into the bottom overlay row) and
-       (wrap height × the page aspect, via cqh — the wrap is the size
-       container and now stretches to the FULL reader height, because
-       every bar is an overlay that consumes no layout space; in true
-       fullscreen that is the whole phone screen). The dvh line is
-       only a fallback for browsers without container queries; it must
-       never override the exact cqh value. This width-driven maximum
-       is the honest fill: the printed page's own ink margins are only
-       ~5–6% per side, so cropping sideways to fill by height would
-       cut Quran text — never done. The labeled pills are NOT page
-       children anymore: they fill the bottom row's slots, flanking
-       the done button — never on the print, never off-screen. */
+    /* Page sizing: the page is 110% of the wrap width — the extra
+       10% is clipped by the wrap's overflow:hidden, i.e. ~4.5% off
+       each side. That is safe ONLY because the printed page's own
+       blank side margins are ~5.3% (right) / ~6.0% (left): the crop
+       eats blank margin, never ink — verified from the real page
+       image (2600×4206). The height cap stays 61.82cqh (wrap height
+       × the page aspect): it is what keeps the page from ever
+       overflowing vertically and cutting a line top or bottom, and
+       it is unchanged in landscape, where it still rules. The dvh
+       line is only a fallback for browsers without container
+       queries; it must never override the exact cqh value. Net
+       effect on a portrait phone: the page is ~10% wider and taller
+       than before, with ~70px bands top and bottom instead of
+       ~105px — the honest maximum: filling the full height in
+       portrait would need a ~25% side crop, which WOULD cut words.
+       The labeled pills are NOT page children anymore: they fill
+       the bottom row's slots, flanking the done button — never on
+       the print, never off-screen. */
     const dIdx = data.pages.indexOf(R.displayPage);
     setBigPills(
       shown && dIdx > 0 ? `<button type="button" class="turn-pill" onclick="goPage(-1)" aria-label="الصفحة السابقة من المصحف">الصفحة<br />السابقة</button>` : '',
       shown && dIdx >= 0 && dIdx < data.pages.length - 1 ? `<button type="button" class="turn-pill" onclick="goPage(1)" aria-label="الصفحة التالية من المصحف">الصفحة<br />التالية</button>` : ''
     );
     wrap.innerHTML = `
-    <div class="real-page ${turnCls}" style="width:min(calc(100% - 0.5rem), calc(100dvh * 0.6182));width:min(calc(100% - 0.5rem), 61.82cqh);aspect-ratio:1300/2103;position:relative">
+    <div class="real-page ${turnCls}" style="width:min(110%, calc(100dvh * 0.6182));width:min(110%, 61.82cqh);aspect-ratio:1300/2103;position:relative">
       <div class="page-rel" id="r-pagerel" style="height:100%">${pageRelInner(shown, pending)}</div>
     </div>`;
   } else {
@@ -2864,10 +2974,14 @@ function renderReader() {
       <button type="button" class="play-btn" id="r-bigplay" onclick="readerTogglePlay()" aria-label="تشغيل أو إيقاف التلاوة"></button>
       <p class="truncate" id="r-bigstatus" style="min-width:0;flex:1;text-align:center;font-size:12px;font-weight:700"></p>
       <span id="r-big-restart"></span>
+      <button type="button" class="icon-btn" onclick="hideBigChrome()" aria-label="إخفاء الأشرطة">
+        <svg viewBox="0 0 24 24" style="height:1.25rem;width:1.25rem" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" /><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" /><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24" /><line x1="1" y1="1" x2="23" y2="23" /></svg>
+      </button>
       <button type="button" class="icon-btn" onclick="exitBig()" aria-label="الخروج من ملء الشاشة" aria-pressed="true">
         <svg viewBox="0 0 24 24" style="height:1.25rem;width:1.25rem" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v3a2 2 0 0 1-2 2H3" /><path d="M21 8h-3a2 2 0 0 1-2-2V3" /><path d="M3 16h3a2 2 0 0 1 2 2v3" /><path d="M16 21v-3a2 2 0 0 1 2-2h3" /></svg>
       </button>
     </div>
+    <button type="button" class="chrome-show-btn" id="chrome-show-btn" onclick="showBigChrome()" aria-label="إظهار الأشرطة">إظهار الأشرطة ▾</button>
     <div class="mini-progress gold big-prog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="تقدّمك في قراءة الجزء"><i id="r-bigreadprog" style="width:0%"></i></div>
     <div class="big-notice" id="r-bignotice" style="display:none">
       <p class="xs" style="flex:1;min-width:0;font-weight:700">الصوت لا يعمل حالياً — جرّب مرة أخرى</p>
