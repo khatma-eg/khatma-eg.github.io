@@ -210,7 +210,7 @@ ul { padding: 0; list-style: none; }
   border: 4px solid var(--gold); box-shadow: 0 1px 6px rgba(0,0,0,0.18);
 }
 .memorial-ph { display: flex; align-items: center; justify-content: center; background: var(--gold-soft); color: var(--gold); }
-.memorial-head .k-name { margin-top: 0.25rem; font-size: 30px; line-height: 36px; font-weight: 700; }
+.memorial-head .k-name { margin-top: 0.25rem; margin-bottom: 0.25rem; font-size: 30px; line-height: 1.9; font-weight: 700; }
 .ring-stats { display: flex; align-items: center; justify-content: center; gap: 1.25rem; margin-top: 1.25rem; flex-wrap: wrap; }
 .ring-box { position: relative; height: 8rem; width: 8rem; flex: none; }
 .ring-box svg { transform: rotate(-90deg); }
@@ -829,11 +829,6 @@ async function openKhatma(code) {
 
 /* ================= Home ================= */
 const CF = { kind: 'memorial', gender: 'male', photoData: '', photoName: '', busy: false, error: '' };
-const CP = {
-  unlockedPin: null, gateError: '', firstError: '',
-  pinMsg: '', pinError: '', feeMsg: '', feeError: '',
-  feeEnabled: null, feeEgp: ''
-};
 
 async function renderHome() {
   const app = $('#app');
@@ -854,14 +849,12 @@ async function renderHome() {
       </div>
       <p id="join-err" class="err-text" style="margin-top:0.5rem"></p>
     </section>
-    <div id="cp-root"></div>
     <section aria-label="الختمات" style="margin-top:1.75rem">
       <h2 class="h-lg" style="margin-bottom:0.75rem">الختمات</h2>
       <div id="home-list"></div>
     </section>
   </div>`;
   renderCreateForm();
-  renderControlPanel();
   if (S.khatmas == null && !S.listError) {
     $('#home-list').innerHTML = '<p style="padding:1.5rem 0;text-align:center" class="sm dim">جارٍ التحميل…</p>';
   } else {
@@ -869,7 +862,6 @@ async function renderHome() {
   }
   try { await loadSettings(); } catch { /* settings-dependent bits just stay quiet */ }
   renderCreateForm();
-  renderControlPanel();
   if (S.khatmas == null) {
     try {
       const { khatmas } = await api('listKhatmas');
@@ -988,7 +980,7 @@ function renderCreateForm() {
       <label for="cf-title" class="lbl">عنوان الختمة (اختياري)</label>
       <input id="cf-title" value="${esc(CF.title ?? '')}" oninput="CF.title=this.value" placeholder="مثال: ختمة رمضان — ختمة العائلة" class="inp" />
     </div>`}
-    ${feeApplies ? `<p class="note-gold" style="margin-top:1rem">رسوم ختمة الذكرى ${arNum(st.feeEgp)} جنيه — الختمة بتتنشئ عادي دلوقتي، والدفع بيتم باتفاقك مع صاحب الموقع وبيتأكد الاستلام من صفحة الختمة.</p>` : ''}
+    ${feeApplies ? `<p class="note-gold" style="margin-top:1rem">رسوم ختمة الذكرى ${arNum(st.feeEgp)} جنيه — الختمة بتتنشئ عادي دلوقتي، والدفع بيتم باتفاقك مع صاحب الموقع، وهو بيأكد الاستلام بنفسه بعد الدفع.</p>` : ''}
     ${CF.error ? `<p class="err-text" style="margin-top:0.75rem">${esc(CF.error)}</p>` : ''}
     <button type="button" class="btn btn-acc btn-block" style="margin-top:1.25rem" ${CF.busy ? 'disabled' : ''} onclick="cfSubmit()">
       ${CF.busy ? 'جارٍ إنشاء الختمة…' : 'أنشئ الختمة — ٣٠ جزءاً جاهزة'}
@@ -1047,147 +1039,6 @@ async function cfSubmit() {
     CF.error = e instanceof Error ? e.message : 'حدث خطأ — حاول مرة أخرى';
     renderCreateForm();
   }
-}
-
-/* ---------- Owner control panel (locked behind the admin PIN) ---------- */
-function renderControlPanel() {
-  const root = $('#cp-root');
-  if (!root) return;
-  const st = S.settings;
-  const pinCls = 'inp pin-inp';
-  if (CP.unlockedPin == null) {
-    if (!st) { root.innerHTML = ''; return; }
-    if (!st.adminPinSet) {
-      root.innerHTML = `
-      <section aria-label="إعداد صاحب الموقع" class="card" style="margin-top:1.25rem">
-        <h2 class="h-base">إعدادات صاحب الموقع</h2>
-        <p class="sm dim" style="margin-top:0.25rem;line-height:1.6">القسم ده خاص بصاحب الموقع بس، مش بزوّار الختمات. عيّن رقمك السري للإدارة (٤ أرقام) — بعد كده لوحة التحكم مش هتفتح غير بيه.</p>
-        <div style="margin-top:0.75rem">
-          <label for="cp-first-pin" class="lbl">الرقم السري للإدارة (٤ أرقام)</label>
-          <input id="cp-first-pin" oninput="this.value=this.value.replace(/\\D/g,'').slice(0,4)" placeholder="٤ أرقام" inputmode="numeric" autocomplete="off" dir="ltr" class="${pinCls}" />
-        </div>
-        ${CP.firstError ? `<p class="err-text" style="margin-top:0.5rem">${esc(CP.firstError)}</p>` : ''}
-        <button type="button" class="btn btn-acc btn-pad" style="margin-top:0.75rem" onclick="cpSetFirstPin(this)">عيّن الرقم السري وافتح اللوحة</button>
-      </section>`;
-      return;
-    }
-    root.innerHTML = `
-    <section aria-label="دخول صاحب الموقع" class="card" style="margin-top:1.25rem">
-      <h2 class="h-base">إعدادات صاحب الموقع</h2>
-      <p class="sm dim" style="margin-top:0.25rem;line-height:1.6">لوحة التحكم مقفولة — اكتب الرقم السري للإدارة عشان تفتحها.</p>
-      <div style="margin-top:0.75rem;display:flex;flex-wrap:wrap;align-items:flex-end;gap:0.5rem">
-        <div>
-          <label for="cp-gate-pin" class="lbl">الرقم السري للإدارة</label>
-          <input id="cp-gate-pin" oninput="this.value=this.value.replace(/\\D/g,'').slice(0,4)" placeholder="٤ أرقام" inputmode="numeric" autocomplete="off" dir="ltr" class="${pinCls}" />
-        </div>
-        <button type="button" class="btn btn-acc btn-sm-pad" onclick="cpUnlock(this)">افتح اللوحة</button>
-      </div>
-      ${CP.gateError ? `<p class="err-text" style="margin-top:0.5rem">${esc(CP.gateError)}</p>` : ''}
-    </section>`;
-    return;
-  }
-  const enabledShown = CP.feeEnabled ?? st?.feeEnabled ?? false;
-  const feeShown = CP.feeEgp !== '' ? CP.feeEgp : (st ? String(st.feeEgp) : '');
-  root.innerHTML = `
-  <section aria-label="لوحة تحكم صاحب الموقع" class="card" style="margin-top:1.25rem">
-    <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:0.75rem">
-      <div>
-        <h2 class="h-lg">لوحة التحكم</h2>
-        <p class="sm dim" style="margin-top:0.25rem;line-height:1.6">من هنا بتدير الموقع كله: الرقم السري للإدارة بيفتح إدارة أي ختمة (حذفها أو تأكيد رسومها)، حتى الختمات اللي اتعملت قبل نظام الأرقام السرية.</p>
-      </div>
-      <button type="button" class="btn btn-outline" style="flex:none;padding:0.375rem 0.75rem;font-size:14px" onclick="cpLock()">اقفل اللوحة</button>
-    </div>
-    <div style="margin-top:1rem;border-top:1px solid var(--border);padding-top:1rem">
-      <h3 class="h-base">تغيير الرقم السري للإدارة</h3>
-      <div style="margin-top:0.75rem">
-        <label for="cp-cur-pin" class="lbl">الرقم الحالي</label>
-        <input id="cp-cur-pin" oninput="this.value=this.value.replace(/\\D/g,'').slice(0,4)" placeholder="٤ أرقام" inputmode="numeric" autocomplete="off" dir="ltr" class="${pinCls}" />
-      </div>
-      <div style="margin-top:0.75rem">
-        <label for="cp-new-pin" class="lbl">الرقم الجديد</label>
-        <input id="cp-new-pin" oninput="this.value=this.value.replace(/\\D/g,'').slice(0,4)" placeholder="٤ أرقام" inputmode="numeric" autocomplete="off" dir="ltr" class="${pinCls}" />
-      </div>
-      ${CP.pinError ? `<p class="err-text" style="margin-top:0.5rem">${esc(CP.pinError)}</p>` : ''}
-      ${CP.pinMsg ? `<p class="ok-text" style="margin-top:0.5rem">${esc(CP.pinMsg)}</p>` : ''}
-      <button type="button" class="btn btn-acc btn-pad" style="margin-top:0.75rem" onclick="cpChangePin(this)">غيّر الرقم السري</button>
-    </div>
-    <div style="margin-top:1.25rem;border-top:1px solid var(--border);padding-top:1rem">
-      <h3 class="h-base">رسوم ختمة الذكرى</h3>
-      <p class="sm dim" style="margin-top:0.25rem;line-height:1.6">الختمة العادية دايماً مجاناً. لو فعّلت الرسوم، أي ختمة ذكرى جديدة هتتسجل عليها الرسوم دي وبانتظار الدفع، وبتأكد استلامها بنفسك من صفحة الختمة لما توصلك.</p>
-      <div class="radio-grid" role="radiogroup" aria-label="تفعيل رسوم ختمة الذكرى" style="margin-top:0.75rem">
-        <button type="button" role="radio" aria-checked="${!enabledShown}" onclick="cpSetFeeEnabled(false)" class="radio-mini ${!enabledShown ? 'sel-acc' : ''}">مجاناً</button>
-        <button type="button" role="radio" aria-checked="${enabledShown}" onclick="cpSetFeeEnabled(true)" class="radio-mini ${enabledShown ? 'sel-gold' : ''}">برسوم</button>
-      </div>
-      ${enabledShown ? `
-      <div style="margin-top:0.75rem">
-        <label for="cp-fee-egp" class="lbl">الرسوم (بالجنيه)</label>
-        <input id="cp-fee-egp" value="${esc(feeShown)}" oninput="CP.feeEgp=this.value.replace(/\\D/g,'').slice(0,6);this.value=CP.feeEgp" inputmode="numeric" dir="ltr" class="inp pin-inp" style="letter-spacing:normal" />
-      </div>` : ''}
-      ${CP.feeError ? `<p class="err-text" style="margin-top:0.5rem">${esc(CP.feeError)}</p>` : ''}
-      ${CP.feeMsg ? `<p class="ok-text" style="margin-top:0.5rem">${esc(CP.feeMsg)}</p>` : ''}
-      <button type="button" class="btn btn-acc btn-pad" style="margin-top:0.75rem" onclick="cpSaveFee(this)">احفظ إعدادات الرسوم</button>
-    </div>
-  </section>`;
-}
-function cpLock() {
-  CP.unlockedPin = null; CP.gateError = ''; CP.pinMsg = ''; CP.pinError = ''; CP.feeMsg = ''; CP.feeError = '';
-  renderControlPanel();
-}
-async function cpUnlock(btn) {
-  const pin = $('#cp-gate-pin')?.value ?? '';
-  CP.gateError = '';
-  if (!/^\d{4}$/.test(pin)) { CP.gateError = 'اكتب الرقم السري للإدارة (٤ أرقام)'; renderControlPanel(); return; }
-  btn.disabled = true; btn.textContent = 'جارٍ التحقق…';
-  try {
-    const res = await api('verifyAdminPin', { pin });
-    if (res.authorized) { CP.unlockedPin = pin; }
-    else CP.gateError = 'الرقم السري غير صحيح — لوحة التحكم دي خاصة بصاحب الموقع بس';
-  } catch { CP.gateError = 'حدث خطأ — حاول مرة أخرى'; }
-  renderControlPanel();
-}
-async function cpSetFirstPin(btn) {
-  const pin = $('#cp-first-pin')?.value ?? '';
-  CP.firstError = '';
-  if (!/^\d{4}$/.test(pin)) { CP.firstError = 'الرقم السري لازم يكون ٤ أرقام'; renderControlPanel(); return; }
-  btn.disabled = true; btn.textContent = 'جارٍ الحفظ…';
-  try {
-    await api('setAdminPin', { newPin: pin });
-    CP.unlockedPin = pin;
-    await loadSettings(true);
-  } catch (e) { CP.firstError = e instanceof Error ? e.message : 'حدث خطأ — حاول مرة أخرى'; }
-  renderControlPanel();
-}
-async function cpChangePin(btn) {
-  const currentPin = $('#cp-cur-pin')?.value ?? '';
-  const newPin = $('#cp-new-pin')?.value ?? '';
-  CP.pinError = ''; CP.pinMsg = '';
-  if (!/^\d{4}$/.test(currentPin)) { CP.pinError = 'اكتب الرقم السري الحالي (٤ أرقام)'; renderControlPanel(); return; }
-  if (!/^\d{4}$/.test(newPin)) { CP.pinError = 'الرقم السري الجديد لازم يكون ٤ أرقام'; renderControlPanel(); return; }
-  btn.disabled = true; btn.textContent = 'جارٍ الحفظ…';
-  try {
-    await api('setAdminPin', { currentPin, newPin });
-    CP.pinMsg = 'اتحفظ الرقم السري للإدارة ✓';
-    CP.unlockedPin = newPin;
-  } catch (e) { CP.pinError = e instanceof Error ? e.message : 'حدث خطأ — حاول مرة أخرى'; }
-  renderControlPanel();
-}
-function cpSetFeeEnabled(v) { CP.feeEnabled = v; renderControlPanel(); }
-async function cpSaveFee(btn) {
-  CP.feeError = ''; CP.feeMsg = '';
-  const st = S.settings;
-  const enabledShown = CP.feeEnabled ?? st?.feeEnabled ?? false;
-  const feeShown = CP.feeEgp !== '' ? CP.feeEgp : (st ? String(st.feeEgp) : '');
-  const amount = Number(feeShown);
-  if (!Number.isInteger(amount) || amount < 1) { CP.feeError = 'اكتب مبلغ الرسوم بالجنيه (رقم صحيح أكبر من صفر)'; renderControlPanel(); return; }
-  btn.disabled = true; btn.textContent = 'جارٍ الحفظ…';
-  try {
-    await api('setMemorialFee', { pin: CP.unlockedPin ?? '', enabled: enabledShown, feeEgp: amount });
-    CP.feeMsg = 'اتحفظت إعدادات الرسوم ✓';
-    CP.feeEnabled = null; CP.feeEgp = '';
-    await loadSettings(true);
-  } catch (e) { CP.feeError = e instanceof Error ? e.message : 'حدث خطأ — حاول مرة أخرى'; }
-  renderControlPanel();
-  renderCreateForm();
 }
 
 </script>
@@ -1314,12 +1165,6 @@ function dismissIntro() {
 })();
 
 /* ================= Khatma page ================= */
-const MS = { actionError: '', confirming: false, busy: false };
-/* Khatma administration belongs to the site owner alone: the admin
-   section on a khatma page unlocks only while the owner's global PIN
-   session is open (verified in the home «لوحة تحكم», cleared by
-   «اقفل اللوحة»). There is no per-khatma creator PIN anymore. */
-function ownerPin() { return CP.unlockedPin || null; }
 
 function setKhatmaFromServer(raw) {
   const k = adaptKhatma(raw);
@@ -1400,11 +1245,9 @@ function renderKhatma() {
       <div id="k-completion"></div>
       <h2 class="h-lg" style="margin:1.75rem 0 0.75rem">أجزاء الختمة الثلاثون</h2>
       <div class="parts-grid" id="k-parts"></div>
-      <div id="k-manage"></div>
     </div>
   </div>`;
   updateKhatmaRegions();
-  renderManage();
 }
 
 function updateKhatmaRegions() {
@@ -1429,7 +1272,7 @@ function updateKhatmaRegions() {
   const fee = $('#k-fee');
   if (fee) {
     fee.innerHTML = (k.feeEgp != null && !k.feePaid)
-      ? `<p class="fee-banner">على هذه الختمة رسوم ختمة ذكرى ${arNum(k.feeEgp)} جنيه بانتظار الدفع — الدفع بيتم باتفاقك مع صاحب الموقع، وهو بيأكد الاستلام من إدارة الختمة تحت.</p>`
+      ? `<p class="fee-banner">على هذه الختمة رسوم ختمة ذكرى ${arNum(k.feeEgp)} جنيه بانتظار الدفع — الدفع بيتم باتفاقك مع صاحب الموقع، وهو بيأكد الاستلام بنفسه.</p>`
       : '';
   }
   const comp = $('#k-completion');
@@ -1542,70 +1385,6 @@ async function copyKhatmaCode(btn) {
     btn.textContent = 'تم النسخ ✓';
     setTimeout(() => { btn.textContent = 'نسخ الرمز'; }, 2000);
   } catch { /* clipboard unavailable — the code stays visible to copy by hand */ }
-}
-
-/* ---------- Manage section (site owner only, via the owner session) ---------- */
-function renderManage() {
-  const root = $('#k-manage');
-  const k = S.khatma;
-  if (!root || !k) return;
-  if (!ownerPin()) {
-    root.innerHTML = `
-    <section aria-label="إدارة الختمة" class="card" style="margin-top:1.75rem">
-      <h2 class="h-lg">إدارة الختمة</h2>
-      <p class="sm dim" style="margin-top:0.25rem;line-height:1.6">إدارة الختمة — حذفها أو تأكيد استلام رسومها — لصاحب الموقع فقط، وبتتفتح من «لوحة تحكم» في الصفحة الرئيسية.</p>
-    </section>`;
-    return;
-  }
-  root.innerHTML = `
-  <section aria-label="إدارة الختمة" class="card" style="margin-top:1.75rem">
-    <h2 class="h-lg">إدارة الختمة</h2>
-    ${k.feeEgp != null ? `
-    <div style="margin-top:0.75rem;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.5rem;border-radius:1rem;background:var(--gold-soft);padding:0.75rem 1rem">
-      <p class="sm" style="font-weight:700">رسوم ختمة الذكرى: ${arNum(k.feeEgp)} جنيه — ${k.feePaid ? 'مدفوعة ✓' : 'بانتظار الدفع'}</p>
-      <button type="button" class="btn btn-acc" style="padding:0.5rem 1rem;font-size:14px" ${MS.busy ? 'disabled' : ''} onclick="msToggleFee()">${MS.busy ? 'جارٍ الحفظ…' : (k.feePaid ? 'إرجاعها لبانتظار الدفع' : 'تأكيد استلام الرسوم')}</button>
-    </div>` : ''}
-    ${!MS.confirming ? `
-    <button type="button" class="btn btn-danger-o btn-block" style="margin-top:1rem" ${MS.busy ? 'disabled' : ''} onclick="MS.confirming=true;MS.actionError='';renderManage()">حذف الختمة نهائياً</button>` : `
-    <div style="margin-top:1rem;border:1px solid var(--danger);background:var(--bg);border-radius:1rem;padding:1rem">
-      <p class="sm" style="font-weight:700;line-height:1.6">متأكد؟ الحذف نهائي ومفيش تراجع: هتتمسح الختمة وكل أجزائها وحجوزاتها${k.kind === 'memorial' ? ' وصورة المتوفّي وصفحة الذكرى' : ''}.</p>
-      <div style="margin-top:0.75rem;display:flex;gap:0.5rem">
-        <button type="button" class="btn btn-danger" style="flex:1;padding:0.625rem" ${MS.busy ? 'disabled' : ''} onclick="msDelete()">${MS.busy ? 'جارٍ الحذف…' : 'أيوه، احذف الختمة'}</button>
-        <button type="button" class="btn btn-outline" style="flex:1;padding:0.625rem;color:var(--text)" ${MS.busy ? 'disabled' : ''} onclick="MS.confirming=false;renderManage()">لأ، خليها</button>
-      </div>
-    </div>`}
-    ${MS.actionError ? `<p class="err-text" style="margin-top:0.75rem;text-align:center">${esc(MS.actionError)}</p>` : ''}
-  </section>`;
-}
-async function msToggleFee() {
-  const k = S.khatma;
-  MS.busy = true;
-  MS.actionError = '';
-  renderManage();
-  try {
-    const r = await api('setFeePaid', { khatmaId: k.code, pin: ownerPin(), paid: !k.feePaid });
-    setKhatmaFromServer(r.khatma);
-  } catch (e) { MS.actionError = e instanceof Error ? e.message : 'حدث خطأ — حاول مرة أخرى'; }
-  MS.busy = false;
-  renderManage();
-}
-async function msDelete() {
-  const k = S.khatma;
-  MS.busy = true;
-  MS.actionError = '';
-  renderManage();
-  try {
-    await api('deleteKhatma', { khatmaId: k.code, pin: ownerPin() });
-    khatmaCache.delete(k.code);
-    S.khatmas = null;
-    MS.busy = false;
-    MS.confirming = false;
-    goHome();
-  } catch (e) {
-    MS.actionError = e instanceof Error ? e.message : 'حدث خطأ — حاول مرة أخرى';
-    MS.busy = false;
-    renderManage();
-  }
 }
 
 /* ---------- Part sheet ---------- */

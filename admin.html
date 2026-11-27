@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<meta name="robots" content="noindex, nofollow" />
+<link rel="icon" href="data:," />
+<link rel="preconnect" href="https://script.google.com" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<title>لوحة تحكم صاحب الموقع — ختمة</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Tajawal:wght@400;500;700;800&display=swap');
+
+:root {
+  color-scheme: light dark;
+  --bg: #faf7ef;
+  --surface: #fffdf6;
+  --surface-alt: #f1ebdb;
+  --text: #22301f;
+  --dim: #6d7261;
+  --border: #e2dbc6;
+  --accent: #14532d;
+  --accent-soft: #e7efe4;
+  --gold: #b08d3e;
+  --gold-soft: #f4ecd7;
+  --danger: #b3261e;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #131711;
+    --surface: #1d241b;
+    --surface-alt: #262e23;
+    --text: #eceadf;
+    --dim: #a3a894;
+    --border: #39412f;
+    --accent: #8fce9f;
+    --accent-soft: #24351f;
+    --gold: #d3ab55;
+    --gold-soft: #33291a;
+  }
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  font-family: "Tajawal", "Segoe UI", system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 16px;
+  line-height: 24px;
+}
+button { font-family: inherit; cursor: pointer; background: none; border: none; color: inherit; padding: 0; }
+button, input:not([type="checkbox"], [type="radio"]) { min-height: 2rem; }
+input { font-family: inherit; }
+h1, h2, h3, p { margin: 0; }
+
+.font-quran { font-family: "Amiri", "Traditional Arabic", serif; }
+.pattern-bg {
+  background-image:
+    radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--gold) 10%, transparent) 1.2px, transparent 1.3px);
+  background-size: 26px 26px;
+}
+
+.main { width: 100%; max-width: 42rem; margin: 0 auto; padding: 1.5rem 1rem 2.5rem; }
+.card { border: 1px solid var(--border); background: var(--surface); border-radius: 1.5rem; padding: 1.25rem; }
+.h-lg { font-size: 18px; line-height: 28px; font-weight: 800; }
+.h-base { font-size: 16px; line-height: 24px; font-weight: 700; }
+.sm { font-size: 14px; line-height: 20px; }
+.xs { font-size: 12px; line-height: 16px; }
+.dim { color: var(--dim); }
+.err-text { color: var(--danger); font-size: 14px; line-height: 20px; }
+.ok-text { color: var(--accent); font-size: 14px; line-height: 20px; font-weight: 500; }
+.lbl { display: block; font-size: 14px; line-height: 20px; font-weight: 500; margin-bottom: 0.25rem; }
+.inp {
+  width: 100%; border: 1px solid var(--border); background: var(--bg);
+  border-radius: 0.75rem; padding: 0.5rem 0.75rem; font-size: 16px; line-height: 24px;
+  color: var(--text); outline: none;
+}
+.inp:focus { border-color: var(--accent); }
+.pin-inp { width: 9rem; text-align: center; font-weight: 700; letter-spacing: 0.4em; direction: ltr; }
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+  border-radius: 0.75rem; font-weight: 700; font-size: 16px; line-height: 24px;
+  border: 1px solid transparent; text-align: center;
+}
+.btn-acc { background: var(--accent); color: #fff; }
+.btn-block { width: 100%; padding: 0.75rem; }
+.btn-pad { padding: 0.625rem 1.25rem; }
+.btn:disabled { opacity: 0.6; }
+.btn-outline { border-color: var(--border); color: var(--dim); background: transparent; }
+.btn-danger-o { border-color: var(--danger); color: var(--danger); background: transparent; }
+.btn-danger { background: var(--danger); color: #fff; }
+.radio-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+.radio-mini { border: 1px solid var(--border); background: var(--bg); color: var(--dim); border-radius: 0.75rem; padding: 0.625rem 0.75rem; font-size: 16px; font-weight: 700; text-align: center; width: 100%; }
+.radio-mini.sel-gold { border-color: var(--gold); background: var(--gold-soft); color: var(--text); }
+.radio-mini.sel-acc { border-color: var(--accent); background: var(--accent-soft); color: var(--text); }
+.badge { display: inline-block; border-radius: 999px; padding: 0.25rem 0.625rem; font-size: 12px; line-height: 16px; font-weight: 700; }
+.badge-gold { background: var(--gold-soft); color: var(--gold); }
+.badge-acc { background: var(--accent-soft); color: var(--accent); }
+.progress { height: 0.625rem; border-radius: 999px; background: var(--surface-alt); overflow: hidden; }
+.progress > i { display: block; height: 100%; border-radius: 999px; background: var(--accent); transition: width 0.5s; }
+.code-chip { border-radius: 0.5rem; background: var(--surface-alt); padding: 0.25rem 0.625rem; font-family: monospace; font-size: 16px; font-weight: 700; letter-spacing: 0.1em; direction: ltr; }
+.hidden { display: none !important; }
+.admin-head { text-align: center; padding: 1.75rem 1.25rem; }
+.admin-head h1 { font-size: 30px; line-height: 1.6; font-weight: 700; margin-top: 0.5rem; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+'use strict';
+/* ================================================================
+   Khatma — owner-only admin page (NOT linked from the public site).
+   The admin PIN lives only in this page's memory (a JS variable):
+   it is never written to localStorage, sessionStorage or cookies,
+   and «قفل» wipes it. All privileged calls send it as `pin`, which
+   the backend checks against the stored admin PIN hash.
+   ================================================================ */
+const API_URL = 'https://script.google.com/macros/s/AKfycbwZVLvvTJwtZeqvyiuQXjdwT9WZajSdgAZhaNO2WVWRGPx55gRSCXbReYcCcWkiC58gUQ/exec';
+
+const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';
+function arNum(value) { return String(value).replace(/[0-9]/g, d => AR_DIGITS[Number(d)] ?? d); }
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $ = sel => document.querySelector(sel);
+
+async function api(action, params = {}) {
+  const res = await fetch(API_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(Object.assign({ action }, params))
+  });
+  const data = await res.json();
+  if (!data.ok) throw new Error(data.error || 'حصلت مشكلة');
+  return data;
+}
+
+/* ---------------- State (memory only) ---------------- */
+const A = {
+  pin: null,            // the verified admin PIN — JS variable only
+  pinSet: null,         // null = unknown yet, else from getSettings
+  gateError: '',
+  gateBusy: false,
+  settings: null,       // { feeEnabled, feeEgp }
+  feeEnabled: null,     // null = untouched, follow settings
+  feeEgp: '',           // fee amount input (digits)
+  feeMsg: '',
+  feeError: '',
+  feeBusy: false,
+  khatmas: null,        // raw listKhatmas objects
+  listError: '',
+  items: {}             // khatmaId -> { confirming, busy, error }
+};
+
+function itemState(id) {
+  if (!A.items[id]) A.items[id] = { confirming: false, busy: false, error: '' };
+  return A.items[id];
+}
+
+/* ---------------- Locked gate ---------------- */
+function render() {
+  if (A.pin == null) renderGate();
+  else renderPanel();
+}
+
+function renderGate() {
+  const firstSetup = A.pinSet === false;
+  $('#app').innerHTML = `
+  <div class="main">
+    <header class="card pattern-bg admin-head">
+      <p class="font-quran" style="font-size:22px;line-height:32px;color:var(--gold)">خَتْمَة</p>
+      <h1 class="font-quran">لوحة تحكم صاحب الموقع</h1>
+      <p class="sm dim" style="margin:0.5rem auto 0;max-width:26rem">الصفحة دي خاصة بصاحب الموقع بس، ومش مربوطة بالموقع العام ولا بتظهر لزوّاره.</p>
+    </header>
+    <section class="card" style="margin-top:1.25rem" aria-label="دخول صاحب الموقع">
+      ${firstSetup ? `
+      <h2 class="h-base">تعيين الرقم السري للإدارة لأول مرة</h2>
+      <p class="sm dim" style="margin-top:0.25rem;line-height:1.6">لسه مفيش رقم سري للإدارة متعيّن على الموقع. اختار رقمك (٤ أرقام) — اللوحة مش هتفتح بعد كده غير بيه.</p>
+      <div style="margin-top:0.75rem">
+        <label for="gate-pin" class="lbl">الرقم السري الجديد (٤ أرقام)</label>
+        <input id="gate-pin" oninput="this.value=this.value.replace(/\\D/g,'').slice(0,4)" onkeydown="if(event.key==='Enter')setFirstPin(this)" placeholder="٤ أرقام" inputmode="numeric" autocomplete="off" dir="ltr" class="inp pin-inp" />
+      </div>
+      ${A.gateError ? `<p class="err-text" style="margin-top:0.5rem">${esc(A.gateError)}</p>` : ''}
+      <button type="button" class="btn btn-acc btn-pad" style="margin-top:0.75rem" ${A.gateBusy ? 'disabled' : ''} onclick="setFirstPin(this)">${A.gateBusy ? 'جارٍ الحفظ…' : 'عيّن الرقم وادخل اللوحة'}</button>
+      ` : `
+      <h2 class="h-base">دخول صاحب الموقع</h2>
+      <p class="sm dim" style="margin-top:0.25rem;line-height:1.6">اكتب الرقم السري للإدارة (٤ أرقام) عشان تفتح اللوحة.</p>
+      <div style="margin-top:0.75rem;display:flex;flex-wrap:wrap;align-items:flex-end;gap:0.5rem">
+        <div>
+          <label for="gate-pin" class="lbl">الرقم السري للإدارة</label>
+          <input id="gate-pin" oninput="this.value=this.value.replace(/\\D/g,'').slice(0,4)" onkeydown="if(event.key==='Enter')unlock(this)" placeholder="٤ أرقام" inputmode="numeric" autocomplete="off" dir="ltr" class="inp pin-inp" />
+        </div>
+        <button type="button" class="btn btn-acc" style="padding:0.5rem 1.25rem" ${A.gateBusy ? 'disabled' : ''} onclick="unlock(this)">${A.gateBusy ? 'جارٍ التحقق…' : 'دخول'}</button>
+      </div>
+      ${A.gateError ? `<p class="err-text" style="margin-top:0.5rem">${esc(A.gateError)}</p>` : ''}
+      `}
+    </section>
+  </div>`;
+  const inp = $('#gate-pin');
+  if (inp) inp.focus();
+}
+
+async function unlock(btn) {
+  const pin = $('#gate-pin')?.value ?? '';
+  A.gateError = '';
+  if (!/^\d{4}$/.test(pin)) { A.gateError = 'اكتب الرقم السري للإدارة (٤ أرقام)'; renderGate(); return; }
+  A.gateBusy = true; renderGate();
+  try {
+    const res = await api('verifyAdminPin', { pin });
+    if (res.authorized) {
+      A.pin = pin;
+      A.gateBusy = false;
+      await loadPanelData();
+      renderPanel();
+      return;
+    }
+    A.gateError = 'الرقم السري غير صحيح — حاول مرة أخرى';
+  } catch { A.gateError = 'حدث خطأ — حاول مرة أخرى'; }
+  A.gateBusy = false;
+  renderGate();
+}
+
+async function setFirstPin(btn) {
+  const pin = $('#gate-pin')?.value ?? '';
+  A.gateError = '';
+  if (!/^\d{4}$/.test(pin)) { A.gateError = 'الرقم السري لازم يكون ٤ أرقام'; renderGate(); return; }
+  A.gateBusy = true; renderGate();
+  try {
+    await api('setAdminPin', { newPin: pin });
+    A.pin = pin;
+    A.pinSet = true;
+    A.gateBusy = false;
+    await loadPanelData();
+    renderPanel();
+    return;
+  } catch (e) { A.gateError = e instanceof Error ? e.message : 'حدث خطأ — حاول مرة أخرى'; }
+  A.gateBusy = false;
+  renderGate();
+}
+
+function lock() {
+  A.pin = null;
+  A.settings = null;
+  A.khatmas = null;
+  A.feeEnabled = null;
+  A.feeEgp = '';
+  A.feeMsg = ''; A.feeError = '';
+  A.gateError = '';
+  A.items = {};
+  renderGate();
+}
+
+/* ---------------- Panel data ---------------- */
+async function loadPanelData() {
+  try {
+    const st = await api('getSettings');
+    A.settings = { feeEnabled: st.feeEnabled === true, feeEgp: Number(st.feeEgp ?? 50) };
+    A.pinSet = st.adminPinSet === true;
+  } catch { A.settings = null; }
+  await loadKhatmas();
+}
+
+async function loadKhatmas() {
+  try {
+    const { khatmas } = await api('listKhatmas');
+    A.khatmas = khatmas;
+    A.listError = '';
+  } catch { A.listError = 'تعذّر تحميل الختمات — حاول مرة أخرى'; }
+}
+
+/* ---------------- Panel ---------------- */
+function feeEnabledShown() { return A.feeEnabled ?? A.settings?.feeEnabled ?? false; }
+function feeAmountShown() { return A.feeEgp !== '' ? A.feeEgp : (A.settings ? String(A.settings.feeEgp) : ''); }
+
+function renderPanel() {
+  const st = A.settings;
+  const enabledShown = feeEnabledShown();
+  $('#app').innerHTML = `
+  <div class="main">
+    <header class="card pattern-bg" style="padding:1.25rem">
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:0.75rem">
+        <div>
+          <h1 class="h-lg font-quran" style="font-size:22px">لوحة تحكم صاحب الموقع</h1>
+          <p class="sm dim" style="margin-top:0.25rem;line-height:1.6">من هنا بتدير رسوم ختمة الذكرى، وبتأكد استلام رسوم أي ختمة، وبتحذف الختمات عند اللزوم.</p>
+        </div>
+        <button type="button" class="btn btn-outline" style="flex:none;padding:0.375rem 0.75rem;font-size:14px" onclick="lock()">قفل</button>
+      </div>
+    </header>
+
+    <section class="card" style="margin-top:1.25rem" aria-label="رسوم ختمة الذكرى">
+      <h2 class="h-base">رسوم ختمة الذكرى</h2>
+      <p class="sm dim" style="margin-top:0.25rem;line-height:1.6">الختمة العادية دايماً مجاناً. لو فعّلت الرسوم، أي ختمة ذكرى جديدة هتتسجل عليها الرسوم دي وبانتظار الدفع، وبتأكد استلامها من القائمة تحت.</p>
+      ${st == null ? '<p class="err-text" style="margin-top:0.75rem">تعذّر تحميل الإعدادات الحالية — حدّث الصفحة وحاول مرة أخرى.</p>' : `
+      <div class="radio-grid" role="radiogroup" aria-label="تفعيل رسوم ختمة الذكرى" style="margin-top:0.75rem">
+        <button type="button" role="radio" aria-checked="${!enabledShown}" onclick="setFeeEnabled(false)" class="radio-mini ${!enabledShown ? 'sel-acc' : ''}">مجاناً</button>
+        <button type="button" role="radio" aria-checked="${enabledShown}" onclick="setFeeEnabled(true)" class="radio-mini ${enabledShown ? 'sel-gold' : ''}">برسوم</button>
+      </div>
+      ${enabledShown ? `
+      <div style="margin-top:0.75rem">
+        <label for="fee-egp" class="lbl">الرسوم (بالجنيه)</label>
+        <input id="fee-egp" value="${esc(feeAmountShown())}" oninput="A.feeEgp=this.value.replace(/\\D/g,'').slice(0,6);this.value=A.feeEgp" inputmode="numeric" dir="ltr" class="inp pin-inp" style="letter-spacing:normal" />
+      </div>` : ''}
+      ${A.feeError ? `<p class="err-text" style="margin-top:0.5rem">${esc(A.feeError)}</p>` : ''}
+      ${A.feeMsg ? `<p class="ok-text" style="margin-top:0.5rem">${esc(A.feeMsg)}</p>` : ''}
+      <button type="button" class="btn btn-acc btn-pad" style="margin-top:0.75rem" ${A.feeBusy ? 'disabled' : ''} onclick="saveFee()">${A.feeBusy ? 'جارٍ الحفظ…' : 'احفظ إعدادات الرسوم'}</button>
+      `}
+    </section>
+
+    <section style="margin-top:1.75rem" aria-label="كل الختمات">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;margin-bottom:0.75rem">
+        <h2 class="h-lg">كل الختمات</h2>
+        <button type="button" class="btn btn-outline" style="padding:0.375rem 0.75rem;font-size:14px" onclick="refreshAll(this)">تحديث</button>
+      </div>
+      <div id="admin-list"></div>
+    </section>
+  </div>`;
+  renderList();
+}
+
+function setFeeEnabled(v) { A.feeEnabled = v; A.feeMsg = ''; A.feeError = ''; renderPanel(); }
+
+async function saveFee() {
+  A.feeError = ''; A.feeMsg = '';
+  const enabled = feeEnabledShown();
+  const amount = Number(feeAmountShown());
+  if (enabled && (!Number.isInteger(amount) || amount < 1)) {
+    A.feeError = 'اكتب مبلغ الرسوم بالجنيه (رقم صحيح أكبر من صفر)';
+    renderPanel();
+    return;
+  }
+  A.feeBusy = true; renderPanel();
+  try {
+    await api('setMemorialFee', {
+      pin: A.pin,
+      enabled,
+      feeEgp: enabled ? amount : (A.settings ? A.settings.feeEgp : 0)
+    });
+    const st = await api('getSettings');
+    A.settings = { feeEnabled: st.feeEnabled === true, feeEgp: Number(st.feeEgp ?? 50) };
+    A.feeEnabled = null;
+    A.feeEgp = '';
+    A.feeMsg = 'اتحفظت إعدادات الرسوم ✓';
+  } catch (e) { A.feeError = e instanceof Error ? e.message : 'حدث خطأ — حاول مرة أخرى'; }
+  A.feeBusy = false;
+  renderPanel();
+}
+
+async function refreshAll(btn) {
+  if (btn) { btn.disabled = true; btn.textContent = 'جارٍ التحديث…'; }
+  await loadPanelData();
+  renderPanel();
+}
+
+/* ---------------- Khatma list ---------------- */
+function renderList() {
+  const el = $('#admin-list');
+  if (!el) return;
+  if (A.listError && A.khatmas == null) {
+    el.innerHTML = `<p class="card sm" style="text-align:center"><span class="err-text">${esc(A.listError)}</span></p>`;
+    return;
+  }
+  if (A.khatmas == null) {
+    el.innerHTML = '<p class="sm dim" style="padding:1.5rem 0;text-align:center">جارٍ التحميل…</p>';
+    return;
+  }
+  if (A.khatmas.length === 0) {
+    el.innerHTML = '<p class="card sm dim" style="text-align:center">لا توجد ختمات بعد.</p>';
+    return;
+  }
+  el.innerHTML = '<div style="display:flex;flex-direction:column;gap:0.75rem">' +
+    A.khatmas.map(khatmaRowHtml).join('') + '</div>';
+}
+
+function khatmaRowHtml(k) {
+  const st = itemState(k.id);
+  const memorial = k.type === 'memorial';
+  const heading = memorial ? `على روح «${esc(k.deceasedName ?? '')}»` : esc(k.title || 'ختمة جماعية');
+  const done = Number(k.doneCount || 0);
+  const pct = Number(k.progress || 0);
+  return `
+  <article class="card" aria-label="الختمة ${esc(k.code)}">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;flex-wrap:wrap">
+      <span class="badge ${memorial ? 'badge-gold' : 'badge-acc'}">${memorial ? 'ختمة ذكرى' : 'ختمة عادية'}</span>
+      <code class="code-chip">${esc(k.code)}</code>
+    </div>
+    <h3 style="margin-top:0.5rem;font-size:18px;line-height:28px;font-weight:800">${heading}</h3>
+    <div class="progress" style="margin-top:0.75rem" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="تقدّم الختمة">
+      <i style="width:${pct}%"></i>
+    </div>
+    <p class="sm dim" style="margin-top:0.5rem">قُرئ ${arNum(done)} من ${arNum(30)} جزءاً · ${arNum(pct)}٪</p>
+    ${k.feeEgp != null ? `
+    <div style="margin-top:0.75rem;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.5rem;border-radius:1rem;background:var(--gold-soft);padding:0.75rem 1rem">
+      <p class="sm" style="font-weight:700">رسوم ختمة الذكرى: ${arNum(k.feeEgp)} جنيه — ${k.feePaid ? 'مدفوعة ✓' : 'بانتظار الدفع'}</p>
+      <button type="button" class="btn btn-acc" style="padding:0.5rem 1rem;font-size:14px" ${st.busy ? 'disabled' : ''} onclick="toggleFeePaid('${k.id}')">${st.busy ? 'جارٍ الحفظ…' : (k.feePaid ? 'إرجاعها لبانتظار الدفع' : 'تأكيد استلام الرسم')}</button>
+    </div>` : ''}
+    ${!st.confirming ? `
+    <button type="button" class="btn btn-danger-o" style="margin-top:1rem;width:100%;padding:0.625rem" ${st.busy ? 'disabled' : ''} onclick="askDelete('${k.id}')">حذف الختمة نهائياً</button>` : `
+    <div style="margin-top:1rem;border:1px solid var(--danger);background:var(--bg);border-radius:1rem;padding:1rem">
+      <p class="sm" style="font-weight:700;line-height:1.6">متأكد؟ الحذف نهائي ومفيش تراجع: هتتمسح الختمة وكل أجزائها وحجوزاتها${memorial ? ' وصورة المتوفّي وصفحة الذكرى' : ''}.</p>
+      <div style="margin-top:0.75rem;display:flex;gap:0.5rem">
+        <button type="button" class="btn btn-danger" style="flex:1;padding:0.625rem" ${st.busy ? 'disabled' : ''} onclick="doDelete('${k.id}')">${st.busy ? 'جارٍ الحذف…' : 'أيوه، احذف الختمة'}</button>
+        <button type="button" class="btn btn-outline" style="flex:1;padding:0.625rem;color:var(--text)" ${st.busy ? 'disabled' : ''} onclick="cancelDelete('${k.id}')">لأ، خليها</button>
+      </div>
+    </div>`}
+    ${st.error ? `<p class="err-text" style="margin-top:0.75rem;text-align:center">${esc(st.error)}</p>` : ''}
+  </article>`;
+}
+
+async function toggleFeePaid(id) {
+  const k = (A.khatmas || []).find(x => x.id === id);
+  if (!k) return;
+  const st = itemState(id);
+  st.busy = true; st.error = '';
+  renderList();
+  try {
+    const r = await api('setFeePaid', { khatmaId: k.id, pin: A.pin, paid: !k.feePaid });
+    const idx = A.khatmas.findIndex(x => x.id === id);
+    if (idx >= 0 && r.khatma) A.khatmas[idx] = r.khatma;
+  } catch (e) { st.error = e instanceof Error ? e.message : 'حدث خطأ — حاول مرة أخرى'; }
+  st.busy = false;
+  renderList();
+}
+
+function askDelete(id) { const st = itemState(id); st.confirming = true; st.error = ''; renderList(); }
+function cancelDelete(id) { const st = itemState(id); st.confirming = false; renderList(); }
+
+async function doDelete(id) {
+  const st = itemState(id);
+  st.busy = true; st.error = '';
+  renderList();
+  try {
+    await api('deleteKhatma', { khatmaId: id, pin: A.pin });
+    delete A.items[id];
+    await loadKhatmas();
+  } catch (e) {
+    st.error = e instanceof Error ? e.message : 'حدث خطأ — حاول مرة أخرى';
+    st.busy = false;
+  }
+  renderList();
+}
+
+/* ---------------- Boot ---------------- */
+(async function boot() {
+  renderGate();
+  try {
+    const st = await api('getSettings');
+    A.pinSet = st.adminPinSet === true;
+    if (A.pin == null) renderGate();
+  } catch { /* stay on the plain PIN gate */ }
+})();
+</script>
+</body>
+</html>
