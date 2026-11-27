@@ -809,6 +809,28 @@ const S = {
 };
 const khatmaCache = new Map();
 
+/* "Mine" lists (privacy, Mohamed 2026-11-27): the home shows ONLY
+   the khatmas / hifz plans / hifz circles this device created or
+   opened — never everybody's. Codes are remembered in localStorage
+   whenever one is created or opened (create, join-by-code, deep
+   link all funnel through the open* functions). The full list lives
+   only on the owner's admin page, behind his PIN. */
+function myCodes(kind) {
+  try {
+    const a = JSON.parse(localStorage.getItem('mine:' + kind) || '[]');
+    return Array.isArray(a) ? a : [];
+  } catch { return []; }
+}
+function rememberCode(kind, code) {
+  if (!code) return;
+  const c = String(code).trim().toUpperCase();
+  if (!c) return;
+  const a = myCodes(kind);
+  if (a.includes(c)) return;
+  a.push(c);
+  try { localStorage.setItem('mine:' + kind, JSON.stringify(a)); } catch {}
+}
+
 function stopPolls() { if (S.timer) { clearInterval(S.timer); S.timer = null; } }
 function startPoll(kind) {
   stopPolls();
@@ -872,7 +894,7 @@ async function loadSettings(force) {
 async function pollHome() {
   if (S.route.view !== 'home') return;
   try {
-    const { khatmas } = await api('listKhatmas');
+    const { khatmas } = await api('listKhatmas', { codes: myCodes('khatma') });
     const list = khatmas.map(k => {
       const full = adaptKhatma(k);
       if (full) khatmaCache.set(full.code, full);
@@ -884,7 +906,7 @@ async function pollHome() {
     if (changed) renderHomeList();
   } catch { /* keep showing what we have */ }
   try {
-    const hz = await api('listHifz');
+    const hz = await api('listHifz', { planCodes: myCodes('plan'), circleCodes: myCodes('circle') });
     const hzChanged = JSON.stringify(hz) !== JSON.stringify(S.hifz);
     S.hifz = hz;
     S.hifzError = false;
@@ -923,6 +945,7 @@ function goHome() {
 async function openKhatma(code) {
   code = String(code).trim().toUpperCase();
   if (!code) return;
+  rememberCode('khatma', code);
   stopPolls();
   closeSheet();
   S.route = { view: 'khatma', code };
@@ -1010,27 +1033,30 @@ async function renderHome() {
   } else {
     renderHomeList();
   }
-  try { await loadSettings(); } catch { /* settings-dependent bits just stay quiet */ }
-  renderCreateForm();
+  /* Speed: settings + my khatmas + my hifz lists load CONCURRENTLY
+     (one round of waiting, not three in a row) — the backend's
+     per-call latency is the home's main cost, so never queue calls
+     that do not depend on each other. */
+  const jobs = [loadSettings().catch(() => null)];
   if (S.khatmas == null) {
-    try {
-      const { khatmas } = await api('listKhatmas');
+    jobs.push(api('listKhatmas', { codes: myCodes('khatma') }).then(({ khatmas }) => {
       S.khatmas = khatmas.map(k => {
         const full = adaptKhatma(k);
         if (full) khatmaCache.set(full.code, full);
         return summarize(full);
       });
       S.listError = false;
-    } catch { S.listError = true; }
-    renderHomeList();
+    }).catch(() => { S.listError = true; }));
   }
-  renderHifzHome();
   if (S.hifz == null) {
-    try {
-      S.hifz = await api('listHifz');
-      S.hifzError = false;
-    } catch { S.hifzError = true; }
+    jobs.push(api('listHifz', { planCodes: myCodes('plan'), circleCodes: myCodes('circle') })
+      .then(hz => { S.hifz = hz; S.hifzError = false; })
+      .catch(() => { S.hifzError = true; }));
   }
+  await Promise.all(jobs);
+  renderCreateForm();
+  renderHomeList();
+  renderHifzHome();
   renderHifzLists();
 }
 
@@ -1337,6 +1363,15 @@ function applySection() {
 (function initIntro() {
   const el = document.getElementById('intro');
   if (!el) return;
+  // Direct-entry link (?go=1): no intro and no choice screen — the
+  // home opens at once (both sections, tabs on top). The owner's
+  // shortcut for opening the site without the splash wait; the
+  // normal link keeps the full intro experience.
+  if (new URLSearchParams(location.search).get('go')) {
+    introGone = true;
+    el.remove();
+    return;
+  }
   // Lock the splash height NOW, at show time. A fixed inset:0 layer
   // otherwise tracks the layout viewport, which phone browsers resize
   // when the URL bar shows/hides — the splash visibly shrank and
@@ -3427,6 +3462,7 @@ const HP = { code: null, plan: null, progress: [], wird: null };
 async function openHifzPlan(code, soft = false) {
   code = String(code || '').trim().toUpperCase();
   if (!code) return;
+  rememberCode('plan', code);
   stopPolls();
   closeSheet();
   S.khatma = null;
@@ -3507,6 +3543,7 @@ function storedMemberId(circleId) {
 async function openHifzCircle(code, soft = false) {
   code = String(code || '').trim().toUpperCase();
   if (!code) return;
+  rememberCode('circle', code);
   stopPolls();
   closeSheet();
   S.khatma = null;

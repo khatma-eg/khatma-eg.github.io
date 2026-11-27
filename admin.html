@@ -264,7 +264,7 @@ async function loadPanelData() {
 
 async function loadKhatmas() {
   try {
-    const { khatmas } = await api('listKhatmas');
+    const { khatmas } = await api('listKhatmas', { pin: A.pin });
     A.khatmas = khatmas;
     A.listError = '';
   } catch { A.listError = 'تعذّر تحميل الختمات — حاول مرة أخرى'; }
