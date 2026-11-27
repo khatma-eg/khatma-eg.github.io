@@ -433,11 +433,14 @@ ul { padding: 0; list-style: none; }
    deep link (?k= / ?h= / ?hc=) skips this screen entirely. */
 .choice-screen {
   position: fixed; inset: 0; height: 100svh; z-index: 90; display: flex; align-items: center; justify-content: center;
-  background: var(--bg); padding: 1.5rem;
+  background: var(--bg); padding: 1.5rem; overflow-y: auto;
   opacity: 1; transition: opacity 0.6s ease;
 }
 .choice-screen.hide { opacity: 0; pointer-events: none; }
-.choice-inner { max-width: 30rem; width: 100%; text-align: center; animation: introIn 1s ease-out; }
+/* margin:auto (not just the flex centering) so that on short
+   landscape screens the column scrolls instead of clipping the
+   second card out of reach. */
+.choice-inner { max-width: 30rem; width: 100%; margin: auto; text-align: center; animation: introIn 1s ease-out; }
 .choice-inner .site-name { font-size: 40px; font-weight: 700; line-height: 1.3; color: var(--gold); }
 .choice-inner .tagline { margin-top: 0.5rem; font-size: 16px; line-height: 1.9; color: var(--text); }
 .choice-card {
@@ -448,7 +451,7 @@ ul { padding: 0; list-style: none; }
 .choice-card:active { transform: scale(0.98); }
 .choice-card h2 { font-size: 22px; font-weight: 800; color: var(--text); }
 .choice-card p { margin-top: 0.25rem; font-size: 14px; line-height: 1.8; color: var(--dim); }
-.choice-card .go { margin-top: 0.75rem; font-size: 14px; font-weight: 800; color: var(--accent); }
+.choice-card .go { display: block; margin-top: 0.75rem; font-size: 14px; font-weight: 800; color: var(--accent); }
 /* Section tabs at the top of the home — the same two sections,
    so the visitor can flip without reloading. */
 .section-tabs { display: flex; gap: 0.5rem; margin-top: 1.25rem; }
@@ -486,7 +489,12 @@ ul { padding: 0; list-style: none; }
 .big-hifz .rep-btn.sel { background: var(--gold); color: #fff; }
 .reader.chrome-hidden .big-hifz { opacity: 0; pointer-events: none; }
 .reader.has-hifz .big-prog { display: none; }
-.reader.has-hifz .big-notice { top: calc(10.8rem + env(safe-area-inset-top, 0px)); }
+/* In hifz mode the broken-audio notice anchors ABOVE the bottom
+   bar instead of at a fixed top offset: the hifz toolbar's height
+   varies with wrapping (repeat row + hint paragraph), so any fixed
+   top (the old 10.8rem) could land inside the toolbar and overlap
+   it. The bottom bar's height is stable, so the notice clears it. */
+.reader.has-hifz .big-notice { top: auto; bottom: calc(5rem + env(safe-area-inset-bottom, 0px)); }
 /* Tasmii' (recitation test): an opaque block in the printed page's
    own paper colour over an ayah's line rects — the ayah is hidden
    until its tap target (later in DOM order, so it stays clickable
@@ -2099,15 +2107,28 @@ function overlayHtml() {
   /* Tasmii' covers go in BEFORE the tap targets: the targets are
      later in DOM order, so they paint (and click) above the covers,
      while the covers hide the printed text AND the gold underline of
-     every ayah the reader has not revealed yet. Because they are
-     built here in overlayHtml(), they re-apply by themselves on
-     every page turn and progress re-render. */
+     every ayah the reader has not revealed yet — except each ayah's
+     first word, which stays visible as a hint (see the loop below).
+     Because they are built here in overlayHtml(), they re-apply by
+     themselves on every page turn and progress re-render. */
   if (R.hifz && R.hifz.tasmii) {
     for (const s of segs) {
       if (R.hifz.revealed.has(s.idx)) continue;
-      for (const r of s.rects) {
-        out.push(`<div class="tasmii-cover" style="${rectStyle(page, r)}"></div>`);
-      }
+      s.rects.forEach((r, ri) => {
+        if (ri === 0) {
+          /* First rect of the ayah: leave its FIRST WORD uncovered
+             as a hint — the cover starts one word into the segment,
+             which uncovers the first word's slice at the segment's
+             right (reading-order) side, so the reader knows where
+             the ayah begins and where to tap. A single-word rect
+             gets no cover at all (its only word IS the hint). */
+          const from2 = r.from + 1 / r.total;
+          if (from2 >= r.to) return;
+          out.push(`<div class="tasmii-cover" style="${rectStyle(page, { ...r, from: from2 })}"></div>`);
+        } else {
+          out.push(`<div class="tasmii-cover" style="${rectStyle(page, r)}"></div>`);
+        }
+      });
     }
   }
   for (const s of segs) {
