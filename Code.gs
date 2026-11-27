@@ -137,9 +137,9 @@ function isAdmin_(pin) {
 }
 
 function khatmaPinOk_(k, pin) {
-  if (!pin || !k) return false;
-  if (isAdmin_(pin)) return true;
-  return !!k.adminPinHash && sha256_(pin) === k.adminPinHash;
+  // Owner-only administration (Mohamed's rule, 2026-11-27): a khatma's own
+  // creator PIN no longer exists; only the site owner's global PIN counts.
+  return isAdmin_(pin);
 }
 
 function genCode_() {
@@ -184,9 +184,8 @@ var ACTIONS = {
   },
 
   createKhatma: function (p) {
-    if (!p.adminPin || String(p.adminPin).length !== 4) {
-      return err_('لازم تختار رقم سري للإدارة من ٤ أرقام');
-    }
+    // No creator PIN (Mohamed's rule, 2026-11-27): anyone may create a
+    // khatma; administration is owner-only via the global admin PIN.
     var type = p.type === 'memorial' ? 'memorial' : 'regular';
     var feeEnabled = getSetting_('feeEnabled', 'false') === 'true';
     var feeEgp = getSetting_('feeEgp', '50');
@@ -200,7 +199,7 @@ var ACTIONS = {
       type === 'memorial' ? (p.deceasedName || '') : '',
       type === 'memorial' ? (p.gender || '') : '',
       p.photo || '',
-      sha256_(p.adminPin),
+      '',
       fee === null ? '' : fee,
       false,
       new Date().toISOString()
