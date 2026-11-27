@@ -269,7 +269,17 @@ ul { padding: 0; list-style: none; }
 .dua-box .dua-body { margin-top: 1rem; font-size: 20px; line-height: 2; }
 
 /* ---------- Reader ---------- */
-.reader { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; background: var(--bg); }
+.reader { position: fixed; inset: 0; height: 100dvh; z-index: 50; display: flex; flex-direction: column; background: var(--bg); }
+/* True fullscreen (big mode): #reader-layer is the fullscreen element
+   — it is never re-created, so fullscreen survives renderReader()'s
+   innerHTML swaps. Inside it the reader anchors to the layer itself
+   instead of the viewport, filling the screen exactly. Browsers
+   without the API (iPhone Safari) skip all of this: the fixed 100dvh
+   reader above is the fallback and already fills the visible screen. */
+#reader-layer:fullscreen { background: var(--bg); }
+#reader-layer:fullscreen .reader { position: absolute; inset: 0; height: auto; }
+#reader-layer:-webkit-full-screen { background: var(--bg); }
+#reader-layer:-webkit-full-screen .reader { position: absolute; inset: 0; height: auto; }
 .r-head { border-bottom: 1px solid var(--border); background: var(--surface); padding: 1rem 1rem 0.75rem; }
 .r-inner { width: 100%; max-width: 42rem; margin: 0 auto; }
 .r-title-row { display: flex; align-items: center; gap: 0.5rem; }
@@ -293,10 +303,14 @@ ul { padding: 0; list-style: none; }
 }
 .broken-bar { margin-top: 0.5rem; display: flex; align-items: center; gap: 0.5rem; border-radius: 0.75rem; background: var(--gold-soft); padding: 0.5rem 0.75rem; }
 .r-scroll { flex: 1; overflow: auto; }
-.r-scroll.big { overflow: hidden; }
+/* Big mode: a flex column, so the page wrap's height comes from flex
+   layout itself — not from a percentage against a flex-sized parent,
+   which could leave the wrap shorter than the space actually left
+   between the bigbar and the done row (dead black bands). */
+.r-scroll.big { overflow: hidden; display: flex; flex-direction: column; }
 .r-page-wrap { width: 100%; max-width: 42rem; margin: 0 auto; padding: 1.25rem 0.75rem; }
 @media (min-width: 640px) { .r-page-wrap { padding-left: 1rem; padding-right: 1rem; } }
-.r-big-wrap { display: flex; height: 100%; align-items: center; justify-content: center; container-type: size; position: relative; }
+.r-big-wrap { display: flex; flex: 1 1 auto; min-height: 0; width: 100%; align-items: center; justify-content: center; container-type: size; position: relative; }
 .page-head-row { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; font-size: 12px; font-weight: 700; color: #5c532e; margin-bottom: 0.75rem; }
 .page-num { margin-top: 0.75rem; text-align: center; font-size: 14px; font-weight: 700; color: #5c532e; }
 .page-rel { position: relative; }
@@ -319,12 +333,17 @@ ul { padding: 0; list-style: none; }
 .turn-pill {
   position: absolute; top: 50%; transform: translateY(-50%); z-index: 6;
   background: rgba(0,0,0,0.45); color: #fff; border-radius: 999px;
-  padding: 0.55rem 0.28rem; min-width: 2.1rem; text-align: center;
+  padding: 0.55rem 0.1rem; width: 2.45rem; text-align: center;
   font-size: 11px; font-weight: 700; line-height: 1.55; cursor: pointer;
   backdrop-filter: blur(2px);
 }
-.turn-pill-next { left: 0.2rem; }
-.turn-pill-prev { right: 0.2rem; }
+/* The pill footprint is 0.25rem (offset) + 2.45rem (width) = 2.70rem;
+   the page width reserves 2.95rem per side (see renderReaderPage), so
+   each pill sits FULLY inside its gutter: 0.25rem clear of the screen
+   edge and 0.25rem clear of the printed page — never half off-screen
+   (the old min-width pill was wider than its 2.4rem gutter). */
+.turn-pill-next { left: 0.25rem; }
+.turn-pill-prev { right: 0.25rem; }
 /* Drag-to-turn: horizontal drags reach the pointer handlers (vertical
    page scrolling in normal mode still works). */
 .real-page { touch-action: pan-y; }
@@ -1867,6 +1886,7 @@ function closeReader() {
   if (R.engine) { R.engine.destroy(); R.engine = null; }
   R.open = false;
   R.big = false;
+  applyBigFullscreen();
   const l = $('#reader-layer');
   if (l) l.innerHTML = '';
   scrollViewToTop();
@@ -1878,6 +1898,39 @@ function exitBig() {
   R.big = false;
   renderReader();
 }
+
+/* ---------- Big mode = true fullscreen (the app feel) ----------
+   Big mode asks the browser for REAL fullscreen on #reader-layer —
+   the one reader element renderReader() never re-creates (it only
+   swaps its innerHTML), so fullscreen survives every re-render. The
+   request rides a user gesture — the tap that opened the reader
+   (which starts in big mode) or the tap on «تكبير» — so the
+   browser's activation rule is met. Every failure is swallowed: no
+   API (iPhone Safari), a denied request, or a lapsed gesture leaves
+   big mode filling the visible viewport via its fixed 100dvh layer,
+   exactly as before — fullscreen can never break big mode. Leaving
+   big mode (✕) or closing the reader exits fullscreen; and if the
+   user leaves fullscreen through the system (Back key / gesture),
+   fullscreenchange drops big mode too, so the two never disagree. */
+function fsElement() { return document.fullscreenElement || document.webkitFullscreenElement || null; }
+function applyBigFullscreen() {
+  const layer = document.getElementById('reader-layer');
+  if (!layer) return;
+  if (R.open && R.big) {
+    if (!fsElement()) {
+      const req = layer.requestFullscreen || layer.webkitRequestFullscreen;
+      if (req) { try { const p = req.call(layer); if (p && p.catch) p.catch(() => {}); } catch {} }
+    }
+  } else if (fsElement()) {
+    const exit = document.exitFullscreen || document.webkitExitFullscreen;
+    if (exit) { try { const p = exit.call(document); if (p && p.catch) p.catch(() => {}); } catch {} }
+  }
+}
+function onFullscreenChange() {
+  if (!fsElement() && R.open && R.big) exitBig();
+}
+document.addEventListener('fullscreenchange', onFullscreenChange);
+document.addEventListener('webkitfullscreenchange', onFullscreenChange);
 
 /* ---------- Page geometry (fractions of the printed page image) ---------- */
 /* The shared printed-page grid, EXACTLY as in the approved preview
@@ -2107,22 +2160,25 @@ function renderReaderPage() {
   const turnCls = R.turnDir === 'prev' ? 'page-turn-prev' : 'page-turn-next';
   if (R.big) {
     /* Page sizing: the width is the smaller of (wrap width minus the
-       two pill gutters) and (wrap height × the page aspect, via cqh —
-       the wrap is the size container). The dvh line is only a fallback
-       for browsers without container queries; it must never override
-       the exact cqh value. The old single value used max(cqh, dvh
-       estimate): whenever the in-flow chrome (bigbar + notice +
-       big-done) exceeded the estimated 11rem, the dvh term won and
-       the page came out taller than the space left for it, sliding
-       its top and bottom under the bars. The labeled pills are
-       children of the wrap, sitting in the reserved gutters — never
-       on the print. */
+       two pill gutters, 2.95rem per side — the pill footprint is
+       2.70rem, see .turn-pill) and (wrap height × the page aspect, via
+       cqh — the wrap is the size container and now flex-stretches to
+       the full height left between the bigbar and the done row, in
+       true fullscreen when the browser grants it). The dvh line is
+       only a fallback for browsers without container queries; it must
+       never override the exact cqh value. The old single value used
+       max(cqh, dvh estimate): whenever the in-flow chrome (bigbar +
+       notice + big-done) exceeded the estimated 11rem, the dvh term
+       won and the page came out taller than the space left for it,
+       sliding its top and bottom under the bars. The labeled pills
+       are children of the wrap, sitting fully inside the reserved
+       gutters — never on the print, never half off-screen. */
     const dIdx = data.pages.indexOf(R.displayPage);
     let pills = '';
     if (shown && dIdx > 0) pills += `<button type="button" class="turn-pill turn-pill-prev" onclick="goPage(-1)" aria-label="الصفحة السابقة من المصحف">الصفحة<br />السابقة</button>`;
     if (shown && dIdx >= 0 && dIdx < data.pages.length - 1) pills += `<button type="button" class="turn-pill turn-pill-next" onclick="goPage(1)" aria-label="الصفحة التالية من المصحف">الصفحة<br />التالية</button>`;
     wrap.innerHTML = `
-    <div class="real-page ${turnCls}" style="width:min(calc(100% - 4.8rem), calc((100dvh - 11rem) * 0.6182));width:min(calc(100% - 4.8rem), 61.82cqh);aspect-ratio:1300/2103;position:relative">
+    <div class="real-page ${turnCls}" style="width:min(calc(100% - 5.9rem), calc((100dvh - 12rem) * 0.6182));width:min(calc(100% - 5.9rem), 61.82cqh);aspect-ratio:1300/2103;position:relative">
       <div class="page-rel" id="r-pagerel" style="height:100%">${pageRelInner(shown, pending)}</div>
     </div>${pills}`;
   } else {
@@ -2570,7 +2626,7 @@ async function readerMarkDone() {
 function playIcon(playing) {
   return playing
     ? `<svg viewBox="0 0 24 24" style="height:1.25rem;width:1.25rem" fill="currentColor" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1" /><rect x="14" y="4" width="4" height="16" rx="1" /></svg>`
-    : `<svg viewBox="0 0 24 24" style="height:1.25rem;width:1.25rem;transform:scaleX(-1)" fill="currentColor" aria-hidden="true"><path d="M8 5.14v13.72c0 .8.87 1.3 1.56.88l11-6.86a1.02 1.02 0 0 0 0-1.76l-11-6.86A1.02 1.02 0 0 0 8 5.14z" /></svg>`;
+    : `<svg viewBox="0 0 24 24" style="height:1.25rem;width:1.25rem" fill="currentColor" aria-hidden="true"><path d="M8 5.14v13.72c0 .8.87 1.3 1.56.88l11-6.86a1.02 1.02 0 0 0 0-1.76l-11-6.86A1.02 1.02 0 0 0 8 5.14z" /></svg>`;
 }
 function restartSvg() {
   return `<svg viewBox="0 0 24 24" style="height:1.125rem;width:1.125rem" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.6-6.3" /><path d="M3 4v5h5" /></svg>`;
@@ -2704,7 +2760,7 @@ function renderReaderChrome() {
 }
 function renderReader() {
   const layer = $('#reader-layer');
-  if (!R.open) { layer.innerHTML = ''; return; }
+  if (!R.open) { layer.innerHTML = ''; applyBigFullscreen(); return; }
   const juzName = JUZ_NAMES[R.juz - 1];
   const big = R.big;
   layer.innerHTML = `
@@ -2772,6 +2828,7 @@ function renderReader() {
   </div>`;
   renderReaderPage();
   renderReaderChrome();
+  applyBigFullscreen();
 }
 
 /* ================= Boot (runs last, after every definition) =================
