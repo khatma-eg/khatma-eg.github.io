@@ -408,7 +408,7 @@ ul { padding: 0; list-style: none; }
 }
 .big-surah .pill {
   display: inline-block; background: rgba(0,0,0,0.55); border-radius: 999px;
-  padding: 0.2rem 0.9rem; backdrop-filter: blur(4px);
+  padding: 0.2rem 0.9rem; backdrop-filter: blur(4px); max-width: 94vw;
   font-size: 13px; font-weight: 800; color: #fff;
 }
 /* Marquee for the big status line: when the text is wider than its
@@ -594,7 +594,7 @@ ul { padding: 0; list-style: none; }
    ================================================================ */
 const API_URL = 'https://script.google.com/macros/s/AKfycbwZVLvvTJwtZeqvyiuQXjdwT9WZajSdgAZhaNO2WVWRGPx55gRSCXbReYcCcWkiC58gUQ/exec';
 const MUSHAF_IMG_BASE = 'https://cdn.jsdelivr.net/gh/GovarJabbar/Quran-PNG@master';
-const SITE_BUILD = '20261128-20';
+const SITE_BUILD = '20261128-21';
 /* Self-update guard: a phone may keep showing a cached copy of an
    older build (an old tab or a restored session — the old design
    appears until a manual refresh). Quietly ask the server for the
@@ -3057,8 +3057,8 @@ function setMarqueeText(el, text) {
 }
 
 function bigStatusText() {
-  const a = R.playIdx >= 0 && R.data ? R.data.ayahs[R.playIdx] : undefined;
-  if (R.engineOn && a) return `يُتلى الآن: ${a.surahName} — الآية ${arNum(a.ayah)}`;
+  /* The «يُتلى الآن» line lives on its own line under the bar (in the
+     surah pill) — the bar itself only carries the page/juz info. */
   if (R.displayPage != null) return `صفحة ${arNum(R.displayPage)} من المصحف — الجزء ${arNum(R.juz)}`;
   return `الجزء ${arNum(R.juz)}`;
 }
@@ -3101,13 +3101,16 @@ function renderReaderStatus() {
   if (bs) setMarqueeText(bs, bigStatusText());
   const bsn = document.getElementById('r-bigsurah');
   if (bsn) {
-    const curAyah = (R.playIdx >= 0 && R.data)
-      ? R.data.ayahs[R.playIdx]
-      : (R.data && R.displayPage != null)
-        ? R.data.ayahs.find(a => a.page === R.displayPage)
-        : undefined;
-    if (curAyah) {
-      bsn.innerHTML = `<span class="pill">${esc(curAyah.surahName)}</span>`;
+    const playingAyah = (R.engineOn && R.playIdx >= 0 && R.data) ? R.data.ayahs[R.playIdx] : undefined;
+    const pageAyah = (!playingAyah && R.data && R.displayPage != null)
+      ? R.data.ayahs.find(a => a.page === R.displayPage)
+      : undefined;
+    if (playingAyah) {
+      /* «يُتلى الآن» gets a line of its own under the bar (Mohamed). */
+      bsn.innerHTML = `<span class="pill">يُتلى الآن: ${esc(playingAyah.surahName)} — الآية ${arNum(playingAyah.ayah)}</span>`;
+      bsn.style.display = '';
+    } else if (pageAyah) {
+      bsn.innerHTML = `<span class="pill">${esc(pageAyah.surahName)}</span>`;
       bsn.style.display = '';
     } else {
       bsn.innerHTML = '';
