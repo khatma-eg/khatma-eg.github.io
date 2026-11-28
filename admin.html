@@ -106,6 +106,23 @@ h1, h2, h3, p { margin: 0; }
 .stat-box { background:var(--surface); border:1px solid var(--border); border-radius:1rem; padding:0.75rem 0.5rem; text-align:center; }
 .stat-box b { display:block; font-size:22px; line-height:30px; color:var(--accent); }
 .stat-box span { font-size:12px; line-height:18px; color:var(--dim); font-weight:700; }
+.dash-head { display:flex; align-items:center; justify-content:space-between; gap:0.5rem; margin-bottom:0.75rem; }
+.dash-head .upd { font-size:12px; color:var(--dim); font-weight:700; }
+.kpi-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:0.625rem; }
+@media (min-width:640px) { .kpi-grid { grid-template-columns:repeat(4,1fr); } }
+.kpi { background:linear-gradient(180deg, var(--gold-soft), var(--surface)); border:1px solid var(--gold); border-radius:1.1rem; padding:0.9rem 0.5rem 0.8rem; text-align:center; }
+.kpi b { display:block; font-size:30px; line-height:38px; color:var(--accent); font-weight:900; }
+.kpi span { font-size:12.5px; line-height:18px; color:var(--dim); font-weight:800; }
+.dsec { margin-top:1.4rem; }
+.dsec > h3 { font-size:16px; font-weight:900; color:var(--text); border-bottom:2px solid var(--gold); padding-bottom:0.35rem; margin-bottom:0.625rem; }
+.pbar { height:10px; border-radius:99px; background:var(--surface-alt); overflow:hidden; margin-top:0.5rem; }
+.pbar > i { display:block; height:100%; background:linear-gradient(90deg, var(--gold), var(--accent)); border-radius:99px; }
+.pbar-cap { font-size:12px; color:var(--dim); font-weight:700; margin-top:0.35rem; }
+.vrow { display:flex; align-items:center; gap:0.75rem; background:var(--surface); border:1px solid var(--border); border-radius:1rem; padding:0.65rem 0.9rem; }
+.vrow .vn { width:34px; height:34px; flex:none; border-radius:50%; background:var(--gold-soft); color:var(--gold); font-weight:900; display:flex; align-items:center; justify-content:center; font-size:14px; }
+.vrow .vm { flex:1; min-width:0; }
+.vrow .vm p { font-size:13px; line-height:19px; }
+.vrow .badge { flex:none; background:var(--gold-soft); color:var(--gold); border:1px solid var(--gold); font-weight:900; font-size:12px; border-radius:99px; padding:0.15rem 0.6rem; }
 .code-chip { border-radius: 0.5rem; background: var(--surface-alt); padding: 0.25rem 0.625rem; font-family: monospace; font-size: 16px; font-weight: 700; letter-spacing: 0.1em; direction: ltr; }
 .hidden { display: none !important; }
 .admin-head { text-align: center; padding: 1.75rem 1.25rem; }
@@ -230,6 +247,7 @@ async function unlock(btn) {
     const res = await api('verifyAdminPin', { pin });
     if (res.authorized) {
       A.pin = pin;
+      try { localStorage.setItem('khatma:owner', '1'); } catch (e) {}
       A.gateBusy = false;
       await loadPanelData();
       renderPanel();
@@ -249,6 +267,7 @@ async function setFirstPin(btn) {
   try {
     await api('setAdminPin', { newPin: pin });
     A.pin = pin;
+    try { localStorage.setItem('khatma:owner', '1'); } catch (e) {}
     A.pinSet = true;
     A.gateBusy = false;
     await loadPanelData();
@@ -285,9 +304,7 @@ async function loadPanelData() {
     A.settings = { feeEnabled: st.feeEnabled === true, feeEgp: Number(st.feeEgp ?? 50) };
     A.pinSet = st.adminPinSet === true;
   } catch { A.settings = null; }
-  await loadKhatmas();
-  await loadHifz();
-  await loadAdminStats();
+  await Promise.all([loadKhatmas(), loadHifz(), loadAdminStats()]);
 }
 
 async function loadAdminStats() {
@@ -387,30 +404,58 @@ function renderDash() {
     return;
   }
   const d = A.dash, s = d.stats || {};
+  const kpi = (n, label) => `<div class="kpi"><b>${arNum(n ?? 0)}</b><span>${label}</span></div>`;
   const box = (n, label) => `<div class="stat-box"><b>${arNum(n ?? 0)}</b><span>${label}</span></div>`;
-  let html = '<div class="stat-grid">' +
-    box(d.totalOpens, 'مرة اتفتح الموقع') +
-    box(d.uniqueVisitors, 'زائر فريد') +
-    box(d.todayVisitors, 'زائر النهاردة') +
-    box(s.khatmas, 'ختمة اتفتحت') +
-    box(s.completedKhatmas, 'ختمة اكتملت') +
-    box(s.doneParts, 'جزء اتقرا') +
+  const khatmas = Number(s.khatmas) || 0;
+  const completed = Number(s.completedKhatmas) || 0;
+  const doneParts = Number(s.doneParts) || 0;
+  const totalParts = khatmas * 30;
+  const compPct = khatmas ? Math.round((completed / khatmas) * 100) : 0;
+  const partsPct = totalParts ? Math.round((doneParts / totalParts) * 100) : 0;
+  const nowStr = new Intl.DateTimeFormat('ar-EG', { timeZone: 'Africa/Cairo', hour: 'numeric', minute: '2-digit' }).format(new Date());
+  let html = '<div class="dash-head"><span class="upd">آخر تحديث: ' + esc(nowStr) + '</span>' +
+    '<button type="button" class="btn btn-outline" style="padding:0.375rem 0.75rem;font-size:14px" onclick="refreshDash(this)">تحديث المؤشرات</button></div>';
+  html += '<div class="kpi-grid">' +
+    kpi(d.totalOpens, 'مرة اتفتح الموقع') +
+    kpi(d.uniqueVisitors, 'زائر فريد') +
+    kpi(d.todayVisitors, 'زائر النهاردة') +
+    kpi(doneParts, 'جزء اتقرا') +
+    '</div>';
+  html += '<div class="dsec"><h3>الختمات</h3><div class="stat-grid">' +
+    box(khatmas, 'ختمة اتفتحت') +
+    box(completed, 'ختمة اكتملت') +
+    box(Math.max(khatmas - completed, 0), 'ختمة لسه شغالة') +
     box(s.participants, 'مشارك بيقرا') +
+    '</div>' +
+    '<div class="pbar"><i style="width:' + compPct + '%"></i></div>' +
+    '<p class="pbar-cap">اكتمل ' + arNum(compPct) + '٪ من الختمات · واتقرا ' + arNum(doneParts) + ' من ' + arNum(totalParts) + ' جزء (' + arNum(partsPct) + '٪)</p></div>';
+  html += '<div class="dsec"><h3>حفظ القرآن</h3><div class="stat-grid">' +
     box(s.hifzPlans, 'خطة حفظ اتفتحت') +
     box(s.hifzCircles, 'حلقة حفظ اتفتحت') +
     box(s.memorizers, 'بيحفظوا قرآن') +
-    '</div>';
+    '</div></div>';
   const recent = d.recentVisitors || [];
   if (recent.length) {
-    html += '<h3 class="h-base" style="margin:1.25rem 0 0.5rem">آخر الزوار</h3>' +
+    html += '<div class="dsec"><h3>آخر الزوار</h3>' +
       '<div style="display:flex;flex-direction:column;gap:0.5rem">' +
-      recent.map(v => `
-      <div class="card" style="padding:0.75rem 1rem">
-        <p class="sm" style="font-weight:800" dir="ltr">${esc(v.ip || 'IP غير متاح')}</p>
-        <p class="sm dim" style="margin-top:0.25rem">فتح الموقع ${arNum(v.visits || 0)} مرة · أول زيارة ${esc(fmtDateTime(v.firstSeen) || '—')} · آخر زيارة ${esc(fmtDateTime(v.lastSeen) || '—')}</p>
-      </div>`).join('') + '</div>';
+      recent.map((v, i) => `
+      <div class="vrow">
+        <span class="vn">${arNum(i + 1)}</span>
+        <span class="vm">
+          <p><b>آخر زيارة:</b> ${esc(fmtDateTime(v.lastSeen) || '—')}</p>
+          <p style="color:var(--dim)">أول زيارة: ${esc(fmtDateTime(v.firstSeen) || '—')}</p>
+        </span>
+        <span class="badge">فتح ${arNum(v.visits || 0)} مرة</span>
+      </div>`).join('') + '</div></div>';
   }
   el.innerHTML = html;
+}
+
+async function refreshDash(btn) {
+  if (btn) btn.disabled = true;
+  await loadAdminStats();
+  renderDash();
+  if (btn) btn.disabled = false;
 }
 
 function setFeeEnabled(v) { A.feeEnabled = v; A.feeMsg = ''; A.feeError = ''; renderPanel(); }
