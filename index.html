@@ -560,7 +560,7 @@ ul { padding: 0; list-style: none; }
    ================================================================ */
 const API_URL = 'https://script.google.com/macros/s/AKfycbwZVLvvTJwtZeqvyiuQXjdwT9WZajSdgAZhaNO2WVWRGPx55gRSCXbReYcCcWkiC58gUQ/exec';
 const MUSHAF_IMG_BASE = 'https://cdn.jsdelivr.net/gh/GovarJabbar/Quran-PNG@master';
-const SITE_BUILD = '20261128-4';
+const SITE_BUILD = '20261128-5';
 /* Self-update guard: a phone may keep showing a cached copy of an
    older build (an old tab or a restored session — the old design
    appears until a manual refresh). Quietly ask the server for the
@@ -928,6 +928,7 @@ async function pollHome() {
     });
     const changed = JSON.stringify(list) !== JSON.stringify(S.khatmas);
     S.khatmas = list;
+    cacheSet('home:khatmas', list);
     S.listError = false;
     if (changed) renderHomeList();
   } catch { /* keep showing what we have */ }
@@ -935,6 +936,7 @@ async function pollHome() {
     const hz = await api('listHifz', { planCodes: myCodes('plan'), circleCodes: myCodes('circle') });
     const hzChanged = JSON.stringify(hz) !== JSON.stringify(S.hifz);
     S.hifz = hz;
+    cacheSet('home:hifz', hz);
     S.hifzError = false;
     if (hzChanged) renderHifzLists();
   } catch { /* keep showing what we have */ }
@@ -1018,6 +1020,13 @@ async function openKhatma(code) {
 /* ================= Home ================= */
 const CF = { kind: 'memorial', gender: 'male', photoData: '', photoName: '', busy: false, error: '' };
 
+function cacheGet(key) {
+  try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : null; } catch (e) { return null; }
+}
+function cacheSet(key, val) {
+  try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) { /* cache is best-effort */ }
+}
+
 let visitLogged = false;
 function trackVisit() {
   if (visitLogged) return;
@@ -1082,6 +1091,13 @@ async function renderHome() {
     <div id="hifz-root" style="margin-top:1.75rem"></div>
   </div>`;
   applySection();
+  /* Instant-open cache (Mohamed, 2026-11-28): paint the last data this
+     device saw right away; the jobs below always refresh it from the
+     server, so what is painted first is never the final word. */
+  if (S.khatmas == null) { const c = cacheGet('home:khatmas'); if (c) S.khatmas = c; }
+  if (S.hifz == null) { const c = cacheGet('home:hifz'); if (c) S.hifz = c; }
+  const cachedStats = cacheGet('home:stats');
+  if (cachedStats) renderStats(cachedStats);
   renderCreateForm();
   if (S.khatmas == null && !S.listError) {
     $('#home-list').innerHTML = '<p style="padding:1.5rem 0;text-align:center" class="sm dim">جارٍ التحميل…</p>';
@@ -1094,22 +1110,19 @@ async function renderHome() {
      that do not depend on each other. */
   const jobs = [loadSettings().catch(() => null)];
   trackVisit();
-  jobs.push(api('getStats').then(({ stats }) => renderStats(stats)).catch(() => null));
-  if (S.khatmas == null) {
-    jobs.push(api('listKhatmas', { codes: myCodes('khatma') }).then(({ khatmas }) => {
-      S.khatmas = khatmas.map(k => {
-        const full = adaptKhatma(k);
-        if (full) khatmaCache.set(full.code, full);
-        return summarize(full);
-      });
-      S.listError = false;
-    }).catch(() => { S.listError = true; }));
-  }
-  if (S.hifz == null) {
-    jobs.push(api('listHifz', { planCodes: myCodes('plan'), circleCodes: myCodes('circle') })
-      .then(hz => { S.hifz = hz; S.hifzError = false; })
-      .catch(() => { S.hifzError = true; }));
-  }
+  jobs.push(api('getStats').then(({ stats }) => { cacheSet('home:stats', stats); renderStats(stats); }).catch(() => null));
+  jobs.push(api('listKhatmas', { codes: myCodes('khatma') }).then(({ khatmas }) => {
+    S.khatmas = khatmas.map(k => {
+      const full = adaptKhatma(k);
+      if (full) khatmaCache.set(full.code, full);
+      return summarize(full);
+    });
+    cacheSet('home:khatmas', S.khatmas);
+    S.listError = false;
+  }).catch(() => { if (S.khatmas == null) S.listError = true; }));
+  jobs.push(api('listHifz', { planCodes: myCodes('plan'), circleCodes: myCodes('circle') })
+    .then(hz => { S.hifz = hz; cacheSet('home:hifz', hz); S.hifzError = false; })
+    .catch(() => { if (S.hifz == null) S.hifzError = true; }));
   await Promise.all(jobs);
   renderCreateForm();
   renderHomeList();
