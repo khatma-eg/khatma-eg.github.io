@@ -459,7 +459,7 @@ ul { padding: 0; list-style: none; }
 .stats-strip .stat { background: var(--surface); border: 1px solid var(--border); border-radius: 0.75rem; padding: 0.6rem 0.25rem; text-align: center; }
 .stats-strip .stat b { display: block; font-size: 22px; color: var(--gold); line-height: 1.2; }
 .stats-strip .stat span { font-size: 12px; color: var(--dim); }
-.site-foot { text-align: center; color: var(--dim); font-size: 12.5px; margin-top: 2.5rem; letter-spacing: .02em; }
+.site-foot { text-align: center; color: var(--dim); font-size: 12.5px; letter-spacing: .02em; max-width: 42rem; margin: 0 auto; padding: 0 1rem 2rem; }
 .section-tab {
   flex: 1; border: 1px solid var(--border); background: var(--surface); border-radius: 999px;
   padding: 0.75rem 1rem; font-size: 15px; font-weight: 800; color: var(--dim); cursor: pointer;
@@ -546,6 +546,7 @@ ul { padding: 0; list-style: none; }
   </div>
 </div>
 <div id="app"></div>
+<footer id="site-foot" class="site-foot" dir="ltr">Designed by Mohamed Tarek</footer>
 <div id="layer"></div>
 <div id="reader-layer"></div>
 <div id="dua-layer"></div>
@@ -561,7 +562,7 @@ ul { padding: 0; list-style: none; }
    ================================================================ */
 const API_URL = 'https://script.google.com/macros/s/AKfycbwZVLvvTJwtZeqvyiuQXjdwT9WZajSdgAZhaNO2WVWRGPx55gRSCXbReYcCcWkiC58gUQ/exec';
 const MUSHAF_IMG_BASE = 'https://cdn.jsdelivr.net/gh/GovarJabbar/Quran-PNG@master';
-const SITE_BUILD = '20261128-8';
+const SITE_BUILD = '20261128-9';
 /* Self-update guard: a phone may keep showing a cached copy of an
    older build (an old tab or a restored session — the old design
    appears until a manual refresh). Quietly ask the server for the
@@ -1090,7 +1091,6 @@ async function renderHome() {
     </section>
     </div>
     <div id="hifz-root" style="margin-top:1.75rem"></div>
-    <footer class="site-foot" dir="ltr">Designed by Mohamed Tarek</footer>
   </div>`;
   applySection();
   /* Instant-open cache (Mohamed, 2026-11-28): paint the last data this
