@@ -574,7 +574,7 @@ ul { padding: 0; list-style: none; }
    ================================================================ */
 const API_URL = 'https://script.google.com/macros/s/AKfycbwZVLvvTJwtZeqvyiuQXjdwT9WZajSdgAZhaNO2WVWRGPx55gRSCXbReYcCcWkiC58gUQ/exec';
 const MUSHAF_IMG_BASE = 'https://cdn.jsdelivr.net/gh/GovarJabbar/Quran-PNG@master';
-const SITE_BUILD = '20261128-18';
+const SITE_BUILD = '20261128-19';
 /* Self-update guard: a phone may keep showing a cached copy of an
    older build (an old tab or a restored session — the old design
    appears until a manual refresh). Quietly ask the server for the
@@ -784,10 +784,20 @@ async function fetchWordTimings(juz, recitationId) {
           if (timings[i] == null) { usable = false; break; }
         }
       }
+      /* Most recitations return a path relative to audio.qurancdn.com,
+         but Husary and Tablawi return a protocol-relative absolute URL
+         on the everyayah mirror — prefixing those with the CDN host
+         produced a dead URL and silent audio (fixed 2026-11-28). */
+      const rawAudio = String(v.audio.url);
+      const audioUrl = rawAudio.startsWith('//')
+        ? `https:${rawAudio}`
+        : rawAudio.startsWith('http')
+          ? rawAudio
+          : `https://audio.qurancdn.com/${rawAudio}`;
       map.set(v.verse_key, {
         words: usable ? words : null,
         timings: usable ? timings : null,
-        audio: `https://audio.qurancdn.com/${v.audio.url}`,
+        audio: audioUrl,
         page: (typeof v.page_number === 'number' && v.page_number >= 1 && v.page_number <= 604) ? v.page_number : null
       });
     }
