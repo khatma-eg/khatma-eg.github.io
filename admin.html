@@ -124,6 +124,14 @@ const API_URL = 'https://script.google.com/macros/s/AKfycbwZVLvvTJwtZeqvyiuQXjdw
 const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';
 function arNum(value) { return String(value).replace(/[0-9]/g, d => AR_DIGITS[Number(d)] ?? d); }
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function fmtDateTime(iso) {
+  if (!iso) return '';
+  try {
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    return new Intl.DateTimeFormat('ar-EG', { timeZone: 'Africa/Cairo', dateStyle: 'medium', timeStyle: 'short' }).format(d);
+  } catch { return ''; }
+}
 const $ = sel => document.querySelector(sel);
 
 async function api(action, params = {}) {
@@ -155,7 +163,8 @@ const A = {
   hifzPlans: null,      // raw listHifz plans (admin PIN = all)
   hifzCircles: null,    // raw listHifz circles (admin PIN = all)
   hifzError: '',
-  circleMembers: {}     // circleId -> { loading, members, error }
+  circleMembers: {},    // circleId -> { loading, members, error }
+  hifzItems: {}         // 'plan:<id>' / 'circle:<id>' -> { confirming, busy, error }
 };
 
 function itemState(id) {
@@ -257,6 +266,7 @@ function lock() {
   A.hifzCircles = null;
   A.hifzError = '';
   A.circleMembers = {};
+  A.hifzItems = {};
   renderGate();
 }
 
@@ -433,6 +443,49 @@ function renderHifz() {
   el.innerHTML = html;
 }
 
+function hifzItemState(key) {
+  if (!A.hifzItems[key]) A.hifzItems[key] = { confirming: false, busy: false, error: '' };
+  return A.hifzItems[key];
+}
+
+function hifzDeleteHtml(kind, id, noun) {
+  const key = kind + ':' + id;
+  const st = hifzItemState(key);
+  if (!st.confirming) {
+    return `
+    <button type="button" class="btn btn-danger-o" style="margin-top:1rem;width:100%;padding:0.625rem" ${st.busy ? 'disabled' : ''} onclick="askDeleteHifz('${kind}','${id}')">حذف ${noun} نهائياً</button>
+    ${st.error ? `<p class="err-text" style="margin-top:0.75rem;text-align:center">${esc(st.error)}</p>` : ''}`;
+  }
+  return `
+    <div style="margin-top:1rem;border:1px solid var(--danger);background:var(--bg);border-radius:1rem;padding:1rem">
+      <p class="sm" style="font-weight:700;line-height:1.6">متأكد؟ الحذف نهائي ومفيش تراجع: هتتمسح ${noun} وكل تقدم الحفظ${kind === 'circle' ? ' والمشتركين' : ''} اللي فيها.</p>
+      <div style="margin-top:0.75rem;display:flex;gap:0.5rem">
+        <button type="button" class="btn btn-danger" style="flex:1;padding:0.625rem" ${st.busy ? 'disabled' : ''} onclick="doDeleteHifz('${kind}','${id}')">${st.busy ? 'جارٍ الحذف…' : 'أيوه، احذف'}</button>
+        <button type="button" class="btn btn-outline" style="flex:1;padding:0.625rem;color:var(--text)" ${st.busy ? 'disabled' : ''} onclick="cancelDeleteHifz('${kind}','${id}')">لأ، خليها</button>
+      </div>
+    </div>
+    ${st.error ? `<p class="err-text" style="margin-top:0.75rem;text-align:center">${esc(st.error)}</p>` : ''}`;
+}
+
+function askDeleteHifz(kind, id) { const st = hifzItemState(kind + ':' + id); st.confirming = true; st.error = ''; renderHifz(); }
+function cancelDeleteHifz(kind, id) { const st = hifzItemState(kind + ':' + id); st.confirming = false; renderHifz(); }
+
+async function doDeleteHifz(kind, id) {
+  const st = hifzItemState(kind + ':' + id);
+  st.busy = true; st.error = '';
+  renderHifz();
+  try {
+    await api('deleteHifz', { kind, id, pin: A.pin });
+    delete A.hifzItems[kind + ':' + id];
+    if (kind === 'circle') delete A.circleMembers[id];
+    await loadHifz();
+  } catch (e) {
+    st.error = e instanceof Error ? e.message : 'حدث خطأ — حاول مرة أخرى';
+    st.busy = false;
+  }
+  renderHifz();
+}
+
 function planRowHtml(p) {
   return `
   <article class="card" aria-label="خطة حفظ ${esc(p.code)}">
@@ -442,6 +495,8 @@ function planRowHtml(p) {
     </div>
     <h3 style="margin-top:0.5rem;font-size:18px;line-height:28px;font-weight:800">${esc(p.name || 'بدون اسم')}</h3>
     <p class="sm dim" style="margin-top:0.25rem">الهدف: ${hifzTargetText(p)} · الورد اليومي ${arNum(p.dailyAyahs || 5)} آيات · حفظ ${arNum(p.memorizedCount || 0)} آية</p>
+    ${fmtDateTime(p.createdAt) ? `<p class="sm dim" style="margin-top:0.25rem">تاريخ ووقت فتح الحفظ: ${esc(fmtDateTime(p.createdAt))}</p>` : ''}
+    ${hifzDeleteHtml('plan', p.id, 'الخطة')}
   </article>`;
 }
 
@@ -455,6 +510,7 @@ function circleRowHtml(c) {
     </div>
     <h3 style="margin-top:0.5rem;font-size:18px;line-height:28px;font-weight:800">${esc(c.title || 'حلقة حفظ')}</h3>
     <p class="sm dim" style="margin-top:0.25rem">الهدف: ${hifzTargetText(c)} · الورد اليومي ${arNum(c.dailyAyahs || 5)} آيات · ${arNum(c.memberCount || 0)} مشترك</p>
+    ${fmtDateTime(c.createdAt) ? `<p class="sm dim" style="margin-top:0.25rem">تاريخ ووقت فتح الحفظ: ${esc(fmtDateTime(c.createdAt))}</p>` : ''}
     ${cm && cm.members ? `
     <div style="margin-top:0.75rem;border-top:1px solid var(--border);padding-top:0.75rem">
       ${cm.members.length === 0 ? '<p class="sm dim">لسه مفيش مشتركين انضموا.</p>' :
@@ -462,6 +518,7 @@ function circleRowHtml(c) {
     </div>` : `
     <button type="button" class="btn btn-outline" style="margin-top:0.75rem;width:100%;padding:0.625rem" ${cm && cm.loading ? 'disabled' : ''} onclick="loadCircleMembers('${c.id}')">${cm && cm.loading ? 'جارٍ التحميل…' : 'عرض المشتركين'}</button>`}
     ${cm && cm.error ? `<p class="err-text" style="margin-top:0.5rem;text-align:center">${esc(cm.error)}</p>` : ''}
+    ${hifzDeleteHtml('circle', c.id, 'الحلقة')}
   </article>`;
 }
 
@@ -495,6 +552,7 @@ function khatmaRowHtml(k) {
       <i style="width:${pct}%"></i>
     </div>
     <p class="sm dim" style="margin-top:0.5rem">قُرئ ${arNum(done)} من ${arNum(30)} جزءاً · ${arNum(pct)}٪</p>
+    ${fmtDateTime(k.createdAt) ? `<p class="sm dim" style="margin-top:0.25rem">تاريخ ووقت فتح الختمة: ${esc(fmtDateTime(k.createdAt))}</p>` : ''}
     ${k.feeEgp != null ? `
     <div style="margin-top:0.75rem;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.5rem;border-radius:1rem;background:var(--gold-soft);padding:0.75rem 1rem">
       <p class="sm" style="font-weight:700">رسوم ختمة الذكرى: ${arNum(k.feeEgp)} جنيه — ${k.feePaid ? 'مدفوعة ✓' : 'بانتظار الدفع'}</p>
