@@ -150,7 +150,14 @@ function fmtDateTime(iso) {
   try {
     const d = new Date(iso);
     if (isNaN(d.getTime())) return '';
-    return new Intl.DateTimeFormat('ar-EG', { timeZone: 'Africa/Cairo', dateStyle: 'medium', timeStyle: 'short' }).format(d);
+    // Visits recorded before time-tracking started (2026-11-28 evening)
+    // carry a date only — their stored time is a fake midnight, so show
+    // the date without any time instead of a wrong hour.
+    const noTime = !/\d{2}:\d{2}/.test(String(iso)) || / 00:00:00$/.test(String(iso));
+    const opts = noTime
+      ? { timeZone: 'Africa/Cairo', dateStyle: 'medium' }
+      : { timeZone: 'Africa/Cairo', dateStyle: 'medium', timeStyle: 'short' };
+    return new Intl.DateTimeFormat('ar-EG', opts).format(d);
   } catch { return ''; }
 }
 const $ = sel => document.querySelector(sel);
