@@ -150,7 +150,7 @@ ul { padding: 0; list-style: none; }
 .reciter-row label { flex: none; font-size: 12px; font-weight: 700; color: var(--dim); }
 .reciter-sel { flex: 1; min-width: 0; padding-top: 0.375rem; padding-bottom: 0.375rem; font-size: 14px; font-weight: 700; }
 .reciter-sel-big {
-  flex: none; max-width: 8.25rem; min-width: 0; border-radius: 999px;
+  flex: none; max-width: 9.5rem; min-width: 0; border-radius: 999px;
   border: 1px solid rgba(255,255,255,0.4); background: rgba(255,255,255,0.12);
   color: #fff; padding: 0.3rem 0.4rem; font-size: 12px; font-weight: 700; outline: none;
 }
@@ -393,11 +393,31 @@ ul { padding: 0; list-style: none; }
   max-width: 100%; min-height: 2.75rem;
 }
 .big-done > button:disabled { opacity: 0.6; }
-.bigbar, .big-prog, .big-notice, .big-bottombar { transition: opacity 0.25s ease; }
+.bigbar, .big-prog, .big-notice, .big-bottombar, .big-surah { transition: opacity 0.25s ease; }
 .reader.chrome-hidden .bigbar,
 .reader.chrome-hidden .big-prog,
 .reader.chrome-hidden .big-notice,
+.reader.chrome-hidden .big-surah,
 .reader.chrome-hidden .big-bottombar { opacity: 0; pointer-events: none; }
+/* Current-surah label under the floating bar (Mohamed, 2026-11-28):
+   a dark pill so it reads on the light mushaf page and the dark
+   surroundings alike; hides together with the rest of the chrome. */
+.big-surah {
+  position: absolute; top: calc(4.7rem + env(safe-area-inset-top, 0px));
+  left: 0; right: 0; z-index: 29; text-align: center; pointer-events: none;
+}
+.big-surah .pill {
+  display: inline-block; background: rgba(0,0,0,0.55); border-radius: 999px;
+  padding: 0.2rem 0.9rem; backdrop-filter: blur(4px);
+  font-size: 13px; font-weight: 800; color: #fff;
+}
+/* Marquee for the big status line: when the text is wider than its
+   slot it slides right to reveal the hidden start, then back —
+   Mohamed asked for the movement instead of a cut-off word. */
+#r-bigstatus { overflow: hidden; }
+.mq-in { display: inline-block; white-space: nowrap; }
+.mq-in.mq { animation: mqslide var(--mqdur, 7s) ease-in-out infinite alternate; }
+@keyframes mqslide { from { transform: translateX(0); } to { transform: translateX(var(--mqx, 0)); } }
 .hidden { display: none !important; }
 
 /* ---------- Intro (splash) ---------- */
@@ -574,7 +594,7 @@ ul { padding: 0; list-style: none; }
    ================================================================ */
 const API_URL = 'https://script.google.com/macros/s/AKfycbwZVLvvTJwtZeqvyiuQXjdwT9WZajSdgAZhaNO2WVWRGPx55gRSCXbReYcCcWkiC58gUQ/exec';
 const MUSHAF_IMG_BASE = 'https://cdn.jsdelivr.net/gh/GovarJabbar/Quran-PNG@master';
-const SITE_BUILD = '20261128-19';
+const SITE_BUILD = '20261128-20';
 /* Self-update guard: a phone may keep showing a cached copy of an
    older build (an old tab or a restored session — the old design
    appears until a manual refresh). Quietly ask the server for the
@@ -713,15 +733,15 @@ function memorialOf(k) {
    the fallback audio source; null = Quran.com audio only. The choice
    is saved per device in localStorage. */
 const RECITERS = [
-  { id: 7, name: 'مشاري راشد العفاسي', alt: 'ar.alafasy' },
-  { id: 6, name: 'محمود خليل الحصري', alt: 'ar.husary' },
-  { id: 9, name: 'محمد صديق المنشاوي', alt: 'ar.minshawi' },
-  { id: 2, name: 'عبد الباسط عبد الصمد', alt: 'ar.abdulbasitmurattal' },
-  { id: 3, name: 'عبد الرحمن السديس', alt: null },
-  { id: 10, name: 'سعود الشريم', alt: 'ar.saoodashuraym' },
-  { id: 4, name: 'أبو بكر الشاطري', alt: null },
-  { id: 5, name: 'هاني الرفاعي', alt: 'ar.hanirifai' },
-  { id: 11, name: 'محمد الطبلاوي', alt: null }
+  { id: 7, name: 'مشاري راشد العفاسي', short: 'العفاسي', alt: 'ar.alafasy' },
+  { id: 6, name: 'محمود خليل الحصري', short: 'الحصري', alt: 'ar.husary' },
+  { id: 9, name: 'محمد صديق المنشاوي', short: 'المنشاوي', alt: 'ar.minshawi' },
+  { id: 2, name: 'عبد الباسط عبد الصمد', short: 'عبد الباسط', alt: 'ar.abdulbasitmurattal' },
+  { id: 3, name: 'عبد الرحمن السديس', short: 'السديس', alt: null },
+  { id: 10, name: 'سعود الشريم', short: 'الشريم', alt: 'ar.saoodashuraym' },
+  { id: 4, name: 'أبو بكر الشاطري', short: 'الشاطري', alt: null },
+  { id: 5, name: 'هاني الرفاعي', short: 'الرفاعي', alt: 'ar.hanirifai' },
+  { id: 11, name: 'محمد الطبلاوي', short: 'الطبلاوي', alt: null }
 ];
 function currentReciter() {
   const id = Number(localStorage.getItem('khatma:reciter') || 7);
@@ -2030,9 +2050,9 @@ function canBookmark() {
 /* Reciter picker: switching saves the choice on this device and
    reloads the open juz with the new voice, staying on the same page. */
 let pendingKeepPage = null;
-function reciterOptionsHtml() {
+function reciterOptionsHtml(short) {
   const cur = currentReciter().id;
-  return RECITERS.map(r => `<option value="${r.id}" ${r.id === cur ? 'selected' : ''}>${r.name}</option>`).join('');
+  return RECITERS.map(r => `<option value="${r.id}" ${r.id === cur ? 'selected' : ''}>${short ? r.short : r.name}</option>`).join('');
 }
 function setReciter(id) {
   const rec = RECITERS.find(r => r.id === id);
@@ -3016,6 +3036,26 @@ function statusText() {
     ? 'سيبدأ التشغيل من علامة وقوفك'
     : 'تلاوة متصلة بلا فواصل — والصفحة تقلب مع التلاوة';
 }
+/* Sets the big status line; if the text is wider than its slot it
+   gets the marquee slide instead of being cut off (Mohamed). */
+function setMarqueeText(el, text) {
+  if (el.dataset.t === text) return;
+  el.dataset.t = text;
+  el.innerHTML = '';
+  const span = document.createElement('span');
+  span.className = 'mq-in';
+  span.textContent = text;
+  el.appendChild(span);
+  requestAnimationFrame(() => {
+    const over = span.scrollWidth - el.clientWidth;
+    if (over > 4) {
+      span.style.setProperty('--mqx', `${over + 8}px`);
+      span.style.setProperty('--mqdur', `${Math.min(14, Math.max(5, over / 14))}s`);
+      span.classList.add('mq');
+    }
+  });
+}
+
 function bigStatusText() {
   const a = R.playIdx >= 0 && R.data ? R.data.ayahs[R.playIdx] : undefined;
   if (R.engineOn && a) return `يُتلى الآن: ${a.surahName} — الآية ${arNum(a.ayah)}`;
@@ -3058,7 +3098,22 @@ function renderReaderStatus() {
   const st = document.getElementById('r-status');
   if (st) st.textContent = statusText();
   const bs = document.getElementById('r-bigstatus');
-  if (bs) bs.textContent = bigStatusText();
+  if (bs) setMarqueeText(bs, bigStatusText());
+  const bsn = document.getElementById('r-bigsurah');
+  if (bsn) {
+    const curAyah = (R.playIdx >= 0 && R.data)
+      ? R.data.ayahs[R.playIdx]
+      : (R.data && R.displayPage != null)
+        ? R.data.ayahs.find(a => a.page === R.displayPage)
+        : undefined;
+    if (curAyah) {
+      bsn.innerHTML = `<span class="pill">${esc(curAyah.surahName)}</span>`;
+      bsn.style.display = '';
+    } else {
+      bsn.innerHTML = '';
+      bsn.style.display = 'none';
+    }
+  }
   const bar = document.getElementById('r-audioprog');
   if (bar) bar.style.width = `${(R.audioFrac || 0) * 100}%`;
   const rp = document.getElementById('r-readprog');
@@ -3194,7 +3249,7 @@ function renderReader() {
       </button>
       <button type="button" class="play-btn" id="r-bigplay" onclick="readerTogglePlay()" aria-label="تشغيل أو إيقاف التلاوة"></button>
       <p class="truncate" id="r-bigstatus" style="min-width:0;flex:1;text-align:center;font-size:12px;font-weight:700"></p>
-      <select class="reciter-sel-big" aria-label="اختيار صوت المقرئ" onchange="setReciter(Number(this.value))">${reciterOptionsHtml()}</select>
+      <select class="reciter-sel-big" aria-label="اختيار صوت المقرئ" onchange="setReciter(Number(this.value))">${reciterOptionsHtml(true)}</select>
       <span id="r-big-restart"></span>
       <button type="button" class="icon-btn" onclick="hideBigChrome()" aria-label="إخفاء الأشرطة">
         <svg viewBox="0 0 24 24" style="height:1.25rem;width:1.25rem" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" /><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" /><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24" /><line x1="1" y1="1" x2="23" y2="23" /></svg>
@@ -3203,6 +3258,7 @@ function renderReader() {
         <svg viewBox="0 0 24 24" style="height:1.25rem;width:1.25rem" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v3a2 2 0 0 1-2 2H3" /><path d="M21 8h-3a2 2 0 0 1-2-2V3" /><path d="M3 16h3a2 2 0 0 1 2 2v3" /><path d="M16 21v-3a2 2 0 0 1 2-2h3" /></svg>
       </button>
     </div>
+    <div id="r-bigsurah" class="big-surah" style="display:none"></div>
     <button type="button" class="chrome-show-btn" id="chrome-show-btn" onclick="showBigChrome()" aria-label="إظهار الأشرطة">إظهار الأشرطة ▾</button>
     <div class="mini-progress gold big-prog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="تقدّمك في قراءة الجزء"><i id="r-bigreadprog" style="width:0%"></i></div>
     <div class="big-notice" id="r-bignotice" style="display:none">
