@@ -151,7 +151,11 @@ const A = {
   feeBusy: false,
   khatmas: null,        // raw listKhatmas objects
   listError: '',
-  items: {}             // khatmaId -> { confirming, busy, error }
+  items: {},            // khatmaId -> { confirming, busy, error }
+  hifzPlans: null,      // raw listHifz plans (admin PIN = all)
+  hifzCircles: null,    // raw listHifz circles (admin PIN = all)
+  hifzError: '',
+  circleMembers: {}     // circleId -> { loading, members, error }
 };
 
 function itemState(id) {
@@ -249,6 +253,10 @@ function lock() {
   A.feeMsg = ''; A.feeError = '';
   A.gateError = '';
   A.items = {};
+  A.hifzPlans = null;
+  A.hifzCircles = null;
+  A.hifzError = '';
+  A.circleMembers = {};
   renderGate();
 }
 
@@ -260,6 +268,16 @@ async function loadPanelData() {
     A.pinSet = st.adminPinSet === true;
   } catch { A.settings = null; }
   await loadKhatmas();
+  await loadHifz();
+}
+
+async function loadHifz() {
+  try {
+    const hz = await api('listHifz', { pin: A.pin });
+    A.hifzPlans = hz.plans || [];
+    A.hifzCircles = hz.circles || [];
+    A.hifzError = '';
+  } catch { A.hifzError = 'تعذّر تحميل الحفظ — حاول مرة أخرى'; }
 }
 
 async function loadKhatmas() {
@@ -315,8 +333,14 @@ function renderPanel() {
       </div>
       <div id="admin-list"></div>
     </section>
+
+    <section style="margin-top:1.75rem" aria-label="حفظ القرآن">
+      <h2 class="h-lg" style="margin-bottom:0.75rem">حفظ القرآن — مين فاتح حفظ</h2>
+      <div id="admin-hifz"></div>
+    </section>
   </div>`;
   renderList();
+  renderHifz();
 }
 
 function setFeeEnabled(v) { A.feeEnabled = v; A.feeMsg = ''; A.feeError = ''; renderPanel(); }
@@ -371,6 +395,87 @@ function renderList() {
   }
   el.innerHTML = '<div style="display:flex;flex-direction:column;gap:0.75rem">' +
     A.khatmas.map(khatmaRowHtml).join('') + '</div>';
+}
+
+/* ---------------- Hifz list (plans + circles) ---------------- */
+function hifzTargetText(t) {
+  if (t.targetType === 'juz') return `الجزء ${arNum(t.targetRef)}`;
+  return `السورة رقم ${arNum(t.targetRef)}`;
+}
+
+function renderHifz() {
+  const el = $('#admin-hifz');
+  if (!el) return;
+  if (A.hifzError && A.hifzPlans == null) {
+    el.innerHTML = `<p class="card sm" style="text-align:center"><span class="err-text">${esc(A.hifzError)}</span></p>`;
+    return;
+  }
+  if (A.hifzPlans == null || A.hifzCircles == null) {
+    el.innerHTML = '<p class="sm dim" style="padding:1.5rem 0;text-align:center">جارٍ التحميل…</p>';
+    return;
+  }
+  const plans = A.hifzPlans, circles = A.hifzCircles;
+  if (plans.length === 0 && circles.length === 0) {
+    el.innerHTML = '<p class="card sm dim" style="text-align:center">لا توجد خطط أو حلقات حفظ بعد.</p>';
+    return;
+  }
+  let html = '';
+  if (plans.length) {
+    html += `<h3 class="h-base" style="margin-bottom:0.5rem">خطط فردية (${arNum(plans.length)})</h3>` +
+      '<div style="display:flex;flex-direction:column;gap:0.75rem">' +
+      plans.map(planRowHtml).join('') + '</div>';
+  }
+  if (circles.length) {
+    html += `<h3 class="h-base" style="margin:${plans.length ? '1.25rem' : '0'} 0 0.5rem">حلقات جماعية (${arNum(circles.length)})</h3>` +
+      '<div style="display:flex;flex-direction:column;gap:0.75rem">' +
+      circles.map(circleRowHtml).join('') + '</div>';
+  }
+  el.innerHTML = html;
+}
+
+function planRowHtml(p) {
+  return `
+  <article class="card" aria-label="خطة حفظ ${esc(p.code)}">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;flex-wrap:wrap">
+      <span class="badge badge-acc">خطة فردية</span>
+      <code class="code-chip">${esc(p.code)}</code>
+    </div>
+    <h3 style="margin-top:0.5rem;font-size:18px;line-height:28px;font-weight:800">${esc(p.name || 'بدون اسم')}</h3>
+    <p class="sm dim" style="margin-top:0.25rem">الهدف: ${hifzTargetText(p)} · الورد اليومي ${arNum(p.dailyAyahs || 5)} آيات · حفظ ${arNum(p.memorizedCount || 0)} آية</p>
+  </article>`;
+}
+
+function circleRowHtml(c) {
+  const cm = A.circleMembers[c.id];
+  return `
+  <article class="card" aria-label="حلقة حفظ ${esc(c.code)}">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;flex-wrap:wrap">
+      <span class="badge badge-gold">حلقة جماعية</span>
+      <code class="code-chip">${esc(c.code)}</code>
+    </div>
+    <h3 style="margin-top:0.5rem;font-size:18px;line-height:28px;font-weight:800">${esc(c.title || 'حلقة حفظ')}</h3>
+    <p class="sm dim" style="margin-top:0.25rem">الهدف: ${hifzTargetText(c)} · الورد اليومي ${arNum(c.dailyAyahs || 5)} آيات · ${arNum(c.memberCount || 0)} مشترك</p>
+    ${cm && cm.members ? `
+    <div style="margin-top:0.75rem;border-top:1px solid var(--border);padding-top:0.75rem">
+      ${cm.members.length === 0 ? '<p class="sm dim">لسه مفيش مشتركين انضموا.</p>' :
+        cm.members.map(m => `<p class="sm" style="margin-top:0.25rem">• ${esc(m.name || '')} — حفظ ${arNum(m.memorizedCount || 0)} آية</p>`).join('')}
+    </div>` : `
+    <button type="button" class="btn btn-outline" style="margin-top:0.75rem;width:100%;padding:0.625rem" ${cm && cm.loading ? 'disabled' : ''} onclick="loadCircleMembers('${c.id}')">${cm && cm.loading ? 'جارٍ التحميل…' : 'عرض المشتركين'}</button>`}
+    ${cm && cm.error ? `<p class="err-text" style="margin-top:0.5rem;text-align:center">${esc(cm.error)}</p>` : ''}
+  </article>`;
+}
+
+async function loadCircleMembers(id) {
+  if (!A.circleMembers[id]) A.circleMembers[id] = { loading: false, members: null, error: '' };
+  const cm = A.circleMembers[id];
+  cm.loading = true; cm.error = '';
+  renderHifz();
+  try {
+    const r = await api('getHifz', { kind: 'circle', id });
+    cm.members = r.members || [];
+  } catch { cm.error = 'تعذّر تحميل المشتركين — حاول مرة أخرى'; }
+  cm.loading = false;
+  renderHifz();
 }
 
 function khatmaRowHtml(k) {
