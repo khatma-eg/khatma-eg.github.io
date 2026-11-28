@@ -432,7 +432,7 @@ ul { padding: 0; list-style: none; }
    removed, so the tabs at the top of the home can flip back). A
    deep link (?k= / ?h= / ?hc=) skips this screen entirely. */
 .choice-screen {
-  position: fixed; inset: 0; height: 100svh; z-index: 90; display: flex; align-items: center; justify-content: center;
+  position: fixed; inset: 0; height: 100svh; height: 100dvh; z-index: 90; display: flex; align-items: center; justify-content: center;
   background: var(--bg); padding: 1.5rem; overflow-y: auto;
   opacity: 1; transition: opacity 0.6s ease;
 }
@@ -561,7 +561,7 @@ ul { padding: 0; list-style: none; }
    ================================================================ */
 const API_URL = 'https://script.google.com/macros/s/AKfycbwZVLvvTJwtZeqvyiuQXjdwT9WZajSdgAZhaNO2WVWRGPx55gRSCXbReYcCcWkiC58gUQ/exec';
 const MUSHAF_IMG_BASE = 'https://cdn.jsdelivr.net/gh/GovarJabbar/Quran-PNG@master';
-const SITE_BUILD = '20261128-6';
+const SITE_BUILD = '20261128-7';
 /* Self-update guard: a phone may keep showing a cached copy of an
    older build (an old tab or a restored session — the old design
    appears until a manual refresh). Quietly ask the server for the
@@ -1412,10 +1412,22 @@ function dismissIntro() {
    plan / circle and never sees it). Picking a section hides the
    screen and re-renders the home showing only that section; the
    tabs at the top of the home flip back any time. */
+let choiceLockBound = false;
 function maybeShowChoice() {
   if (S.route.view !== 'home' || S.section) return;
   const c = document.getElementById('choice-screen');
-  if (c) c.classList.remove('hidden');
+  if (!c) return;
+  /* Lock the layer height to the visible viewport at show time (the
+     same fix the intro uses): with only 100svh, the phone URL bar
+     hiding grows the visible area past the layer and the home peeks
+     out below the choice cards (Mohamed's screenshot, 2026-11-28). */
+  const lock = () => { c.style.height = window.innerHeight + 'px'; };
+  lock();
+  if (!choiceLockBound) {
+    choiceLockBound = true;
+    window.addEventListener('orientationchange', () => setTimeout(lock, 250));
+  }
+  c.classList.remove('hidden');
 }
 function chooseSection(sec) {
   S.section = sec === 'hifz' ? 'hifz' : 'khatma';
