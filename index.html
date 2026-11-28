@@ -410,6 +410,7 @@ ul { padding: 0; list-style: none; }
 .intro .brand { margin-top: 2rem; font-size: 15px; letter-spacing: 0.02em; color: var(--dim); }
 .intro .brand b { display: block; font-size: 26px; color: var(--text); margin-bottom: 0.125rem; }
 .intro .tap-hint { margin-top: 1.25rem; font-size: 12px; color: var(--dim); opacity: 0.75; }
+.overlay-foot { position: absolute; bottom: max(0.9rem, env(safe-area-inset-bottom)); left: 0; right: 0; text-align: center; font-size: 12.5px; color: var(--dim); letter-spacing: .02em; pointer-events: none; }
 .intro-mute {
   position: absolute; top: max(0.75rem, env(safe-area-inset-top)); inset-inline-end: 0.75rem; z-index: 2;
   height: 2.5rem; width: 2.5rem; border-radius: 999px; border: 1px solid var(--border);
@@ -528,6 +529,7 @@ ul { padding: 0; list-style: none; }
     </button>
     <p class="tap-hint">المس في أي مكان لسماع التلاوة — والمسة تانية للمتابعة</p>
   </div>
+  <p class="overlay-foot">تصميم وإعداد: محمد طارق</p>
 </div>
 <div id="choice-screen" class="choice-screen pattern-bg hidden" role="dialog" aria-label="اختر القسم">
   <div class="choice-inner">
@@ -544,6 +546,7 @@ ul { padding: 0; list-style: none; }
       <span class="go">ابدأ الحفظ ←</span>
     </button>
   </div>
+  <p class="overlay-foot">تصميم وإعداد: محمد طارق</p>
 </div>
 <div id="app"></div>
 <footer id="site-foot" class="site-foot">تصميم وإعداد: محمد طارق</footer>
@@ -562,7 +565,7 @@ ul { padding: 0; list-style: none; }
    ================================================================ */
 const API_URL = 'https://script.google.com/macros/s/AKfycbwZVLvvTJwtZeqvyiuQXjdwT9WZajSdgAZhaNO2WVWRGPx55gRSCXbReYcCcWkiC58gUQ/exec';
 const MUSHAF_IMG_BASE = 'https://cdn.jsdelivr.net/gh/GovarJabbar/Quran-PNG@master';
-const SITE_BUILD = '20261128-10';
+const SITE_BUILD = '20261128-11';
 /* Self-update guard: a phone may keep showing a cached copy of an
    older build (an old tab or a restored session — the old design
    appears until a manual refresh). Quietly ask the server for the
