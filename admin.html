@@ -102,6 +102,10 @@ h1, h2, h3, p { margin: 0; }
 .badge-acc { background: var(--accent-soft); color: var(--accent); }
 .progress { height: 0.625rem; border-radius: 999px; background: var(--surface-alt); overflow: hidden; }
 .progress > i { display: block; height: 100%; border-radius: 999px; background: var(--accent); transition: width 0.5s; }
+.stat-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(100px,1fr)); gap:0.5rem; }
+.stat-box { background:var(--surface); border:1px solid var(--border); border-radius:1rem; padding:0.75rem 0.5rem; text-align:center; }
+.stat-box b { display:block; font-size:22px; line-height:30px; color:var(--accent); }
+.stat-box span { font-size:12px; line-height:18px; color:var(--dim); font-weight:700; }
 .code-chip { border-radius: 0.5rem; background: var(--surface-alt); padding: 0.25rem 0.625rem; font-family: monospace; font-size: 16px; font-weight: 700; letter-spacing: 0.1em; direction: ltr; }
 .hidden { display: none !important; }
 .admin-head { text-align: center; padding: 1.75rem 1.25rem; }
@@ -164,7 +168,9 @@ const A = {
   hifzCircles: null,    // raw listHifz circles (admin PIN = all)
   hifzError: '',
   circleMembers: {},    // circleId -> { loading, members, error }
-  hifzItems: {}         // 'plan:<id>' / 'circle:<id>' -> { confirming, busy, error }
+  hifzItems: {},        // 'plan:<id>' / 'circle:<id>' -> { confirming, busy, error }
+  dash: null,           // adminStats response
+  dashError: ''
 };
 
 function itemState(id) {
@@ -267,6 +273,8 @@ function lock() {
   A.hifzError = '';
   A.circleMembers = {};
   A.hifzItems = {};
+  A.dash = null;
+  A.dashError = '';
   renderGate();
 }
 
@@ -279,6 +287,14 @@ async function loadPanelData() {
   } catch { A.settings = null; }
   await loadKhatmas();
   await loadHifz();
+  await loadAdminStats();
+}
+
+async function loadAdminStats() {
+  try {
+    A.dash = await api('adminStats', { pin: A.pin });
+    A.dashError = '';
+  } catch { A.dashError = 'تعذّر تحميل المؤشرات — حاول مرة أخرى'; }
 }
 
 async function loadHifz() {
@@ -317,6 +333,11 @@ function renderPanel() {
       </div>
     </header>
 
+    <section style="margin-top:1.25rem" aria-label="مؤشرات الموقع">
+      <h2 class="h-lg" style="margin-bottom:0.75rem">مؤشرات الموقع</h2>
+      <div id="admin-dash"></div>
+    </section>
+
     <section class="card" style="margin-top:1.25rem" aria-label="رسوم ختمة الذكرى">
       <h2 class="h-base">رسوم ختمة الذكرى</h2>
       <p class="sm dim" style="margin-top:0.25rem;line-height:1.6">الختمة العادية دايماً مجاناً. لو فعّلت الرسوم، أي ختمة ذكرى جديدة هتتسجل عليها الرسوم دي وبانتظار الدفع، وبتأكد استلامها من القائمة تحت.</p>
@@ -351,6 +372,45 @@ function renderPanel() {
   </div>`;
   renderList();
   renderHifz();
+  renderDash();
+}
+
+function renderDash() {
+  const el = $('#admin-dash');
+  if (!el) return;
+  if (A.dashError && !A.dash) {
+    el.innerHTML = `<p class="card sm" style="text-align:center"><span class="err-text">${esc(A.dashError)}</span></p>`;
+    return;
+  }
+  if (!A.dash) {
+    el.innerHTML = '<p class="sm dim" style="padding:1rem 0;text-align:center">جارٍ التحميل…</p>';
+    return;
+  }
+  const d = A.dash, s = d.stats || {};
+  const box = (n, label) => `<div class="stat-box"><b>${arNum(n ?? 0)}</b><span>${label}</span></div>`;
+  let html = '<div class="stat-grid">' +
+    box(d.totalOpens, 'مرة اتفتح الموقع') +
+    box(d.uniqueVisitors, 'زائر فريد') +
+    box(d.todayVisitors, 'زائر النهاردة') +
+    box(s.khatmas, 'ختمة اتفتحت') +
+    box(s.completedKhatmas, 'ختمة اكتملت') +
+    box(s.doneParts, 'جزء اتقرا') +
+    box(s.participants, 'مشارك بيقرا') +
+    box(s.hifzPlans, 'خطة حفظ اتفتحت') +
+    box(s.hifzCircles, 'حلقة حفظ اتفتحت') +
+    box(s.memorizers, 'بيحفظوا قرآن') +
+    '</div>';
+  const recent = d.recentVisitors || [];
+  if (recent.length) {
+    html += '<h3 class="h-base" style="margin:1.25rem 0 0.5rem">آخر الزوار</h3>' +
+      '<div style="display:flex;flex-direction:column;gap:0.5rem">' +
+      recent.map(v => `
+      <div class="card" style="padding:0.75rem 1rem">
+        <p class="sm" style="font-weight:800" dir="ltr">${esc(v.ip || 'IP غير متاح')}</p>
+        <p class="sm dim" style="margin-top:0.25rem">فتح الموقع ${arNum(v.visits || 0)} مرة · أول زيارة ${esc(fmtDateTime(v.firstSeen) || '—')} · آخر زيارة ${esc(fmtDateTime(v.lastSeen) || '—')}</p>
+      </div>`).join('') + '</div>';
+  }
+  el.innerHTML = html;
 }
 
 function setFeeEnabled(v) { A.feeEnabled = v; A.feeMsg = ''; A.feeError = ''; renderPanel(); }

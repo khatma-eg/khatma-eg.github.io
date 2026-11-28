@@ -565,7 +565,7 @@ ul { padding: 0; list-style: none; }
    ================================================================ */
 const API_URL = 'https://script.google.com/macros/s/AKfycbwZVLvvTJwtZeqvyiuQXjdwT9WZajSdgAZhaNO2WVWRGPx55gRSCXbReYcCcWkiC58gUQ/exec';
 const MUSHAF_IMG_BASE = 'https://cdn.jsdelivr.net/gh/GovarJabbar/Quran-PNG@master';
-const SITE_BUILD = '20261128-14';
+const SITE_BUILD = '20261128-15';
 /* Self-update guard: a phone may keep showing a cached copy of an
    older build (an old tab or a restored session — the old design
    appears until a manual refresh). Quietly ask the server for the
@@ -1042,7 +1042,15 @@ function trackVisit() {
       id = 'd' + Date.now().toString(36) + Math.floor(Math.random() * 1e9).toString(36);
       localStorage.setItem('khatma:deviceId', id);
     }
-    api('logVisit', { deviceId: id }).catch(() => null);
+    const sendVisit = ip => api('logVisit', { deviceId: id, ip: ip || '' }).catch(() => null);
+    try {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 1800);
+      fetch('https://api.ipify.org?format=json', { signal: ctrl.signal })
+        .then(r => r.json())
+        .then(j => { clearTimeout(timer); sendVisit(j && j.ip); })
+        .catch(() => { clearTimeout(timer); sendVisit(''); });
+    } catch (e) { sendVisit(''); }
   } catch (e) { /* storage unavailable — stats are best-effort */ }
 }
 
