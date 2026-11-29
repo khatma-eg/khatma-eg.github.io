@@ -194,7 +194,8 @@ const A = {
   circleMembers: {},    // circleId -> { loading, members, error }
   hifzItems: {},        // 'plan:<id>' / 'circle:<id>' -> { confirming, busy, error }
   dash: null,           // adminStats response
-  dashError: ''
+  dashError: '',
+  presence: null        // adminPresence response (live listeners + play counts)
 };
 
 function itemState(id) {
@@ -258,6 +259,7 @@ async function unlock(btn) {
       A.gateBusy = false;
       await loadPanelData();
       renderPanel();
+      startPresenceTimer();
       return;
     }
     A.gateError = 'الرقم السري غير صحيح — حاول مرة أخرى';
@@ -301,6 +303,8 @@ function lock() {
   A.hifzItems = {};
   A.dash = null;
   A.dashError = '';
+  A.presence = null;
+  if (presenceTimer) { clearInterval(presenceTimer); presenceTimer = 0; }
   renderGate();
 }
 
@@ -316,7 +320,12 @@ async function loadPanelData() {
 
 async function loadAdminStats() {
   try {
-    A.dash = await api('adminStats', { pin: A.pin });
+    const [dash, pres] = await Promise.all([
+      api('adminStats', { pin: A.pin }),
+      api('adminPresence', { pin: A.pin }).catch(() => null)
+    ]);
+    A.dash = dash;
+    if (pres) A.presence = pres;
     A.dashError = '';
   } catch { A.dashError = 'تعذّر تحميل المؤشرات — حاول مرة أخرى'; }
 }
@@ -413,6 +422,8 @@ function renderDash() {
   const d = A.dash, s = d.stats || {};
   const kpi = (n, label) => `<div class="kpi"><b>${arNum(n ?? 0)}</b><span>${label}</span></div>`;
   const box = (n, label) => `<div class="stat-box"><b>${arNum(n ?? 0)}</b><span>${label}</span></div>`;
+  const liveKpi = () => `<div class="kpi"><b id="live-now">${A.presence ? arNum(A.presence.listeningNow ?? 0) : '—'}</b><span>مستمع الآن</span></div>`;
+  const liveBox = (id, n, label) => `<div class="stat-box"><b id="${id}">${A.presence ? arNum(n ?? 0) : '—'}</b><span>${label}</span></div>`;
   const khatmas = Number(s.khatmas) || 0;
   const completed = Number(s.completedKhatmas) || 0;
   const doneParts = Number(s.doneParts) || 0;
@@ -427,6 +438,7 @@ function renderDash() {
     kpi(d.uniqueVisitors, 'زائر فريد') +
     kpi(d.todayVisitors, 'زائر النهاردة') +
     kpi(doneParts, 'جزء اتقرا') +
+    liveKpi() +
     '</div>';
   html += '<div class="dsec"><h3>الختمات</h3><div class="stat-grid">' +
     box(khatmas, 'ختمة اتفتحت') +
@@ -440,6 +452,24 @@ function renderDash() {
     box(s.hifzPlans, 'خطة حفظ اتفتحت') +
     box(s.hifzCircles, 'حلقة حفظ اتفتحت') +
     box(s.memorizers, 'بيحفظوا قرآن') +
+    '</div></div>';
+  const pr = A.presence || {};
+  const bm = pr.byMode || {};
+  const pl = pr.plays || {};
+  html += '<div class="dsec"><h3>الاستماع والإذاعة والرقية</h3>' +
+    '<p class="sm dim" style="margin-bottom:0.5rem">مين بيستمع دلوقتي — بيتحدث لوحده كل ٣٠ ثانية:</p>' +
+    '<div class="stat-grid">' +
+    liveBox('live-reader', bm.reader, 'بيقرا في المصحف الآن') +
+    liveBox('live-listen', bm.listen, 'بيستمع لسورة الآن') +
+    liveBox('live-ruqyah', bm.ruqyah, 'بيستمع للرقية الآن') +
+    liveBox('live-radio', bm.radio, 'بيسمع الإذاعة الآن') +
+    '</div>' +
+    '<p class="sm dim" style="margin:0.75rem 0 0.5rem">إجمالي مرات التشغيل من أول ما اتضافت الأقسام:</p>' +
+    '<div class="stat-grid">' +
+    liveBox('play-reader', pl.reader, 'تشغيل المصحف') +
+    liveBox('play-listen', pl.listen, 'تشغيل استماع') +
+    liveBox('play-ruqyah', pl.ruqyah, 'تشغيل الرقية') +
+    liveBox('play-radio', pl.radio, 'تشغيل الإذاعة') +
     '</div></div>';
   const recent = d.recentVisitors || [];
   if (recent.length) {
@@ -463,6 +493,31 @@ async function refreshDash(btn) {
   await loadAdminStats();
   renderDash();
   if (btn) btn.disabled = false;
+}
+
+/* Live presence auto-refresh: only the listening numbers update
+   (every 30s), the rest of the dashboard stays as loaded. */
+let presenceTimer = 0;
+function startPresenceTimer() {
+  if (presenceTimer) return;
+  presenceTimer = setInterval(refreshPresence, 30000);
+}
+async function refreshPresence() {
+  if (!A.pin) return;
+  try {
+    const pres = await api('adminPresence', { pin: A.pin });
+    A.presence = pres;
+    const set = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = arNum(v ?? 0); };
+    set('live-now', pres.listeningNow);
+    set('live-reader', pres.byMode?.reader);
+    set('live-listen', pres.byMode?.listen);
+    set('live-ruqyah', pres.byMode?.ruqyah);
+    set('live-radio', pres.byMode?.radio);
+    set('play-reader', pres.plays?.reader);
+    set('play-listen', pres.plays?.listen);
+    set('play-ruqyah', pres.plays?.ruqyah);
+    set('play-radio', pres.plays?.radio);
+  } catch { /* keep the last numbers on screen */ }
 }
 
 function setFeeEnabled(v) { A.feeEnabled = v; A.feeMsg = ''; A.feeError = ''; renderPanel(); }

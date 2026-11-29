@@ -643,7 +643,7 @@ ul { padding: 0; list-style: none; }
    ================================================================ */
 const API_URL = 'https://script.google.com/macros/s/AKfycbwZVLvvTJwtZeqvyiuQXjdwT9WZajSdgAZhaNO2WVWRGPx55gRSCXbReYcCcWkiC58gUQ/exec';
 const MUSHAF_IMG_BASE = 'https://cdn.jsdelivr.net/gh/GovarJabbar/Quran-PNG@master';
-const SITE_BUILD = '20261129-25';
+const SITE_BUILD = '20261129-26';
 /* Self-update guard: a phone may keep showing a cached copy of an
    older build (an old tab or a restored session — the old design
    appears until a manual refresh). Quietly ask the server for the
@@ -1160,6 +1160,48 @@ function trackVisit() {
     api('logVisit', { deviceId: id }).catch(() => null);
   } catch (e) { /* storage unavailable — stats are best-effort */ }
 }
+
+/* ---------- Live presence (Mohamed, 2026-11-29) ----------
+   While any audio plays (reader / listen / ruqyah / radio) the site
+   pings a heartbeat, so the admin dashboard can show how many
+   people are listening right now; the start of a play session is
+   also counted once per kind. Owner devices are excluded, exactly
+   like visits. */
+function myDeviceId() {
+  let id = localStorage.getItem('khatma:deviceId');
+  if (!id) {
+    id = 'd' + Date.now().toString(36) + Math.floor(Math.random() * 1e9).toString(36);
+    localStorage.setItem('khatma:deviceId', id);
+  }
+  return id;
+}
+const HB = { mode: null, last: 0 };
+function currentPlayMode() {
+  if (typeof RD !== 'undefined' && RD.on) return 'radio';
+  if (typeof RQ !== 'undefined' && RQ.playing) return 'ruqyah';
+  if (typeof LS !== 'undefined' && LS.playing) return 'listen';
+  if (R.open && R.playing) return 'reader';
+  return null;
+}
+function hbTick() {
+  try {
+    if (localStorage.getItem('khatma:owner') === '1') return;
+    const m = currentPlayMode();
+    const now = Date.now();
+    if (m !== HB.mode) {
+      HB.mode = m;
+      if (m) {
+        api('logPlay', { kind: m }).catch(() => null);
+        api('heartbeat', { deviceId: myDeviceId(), mode: m }).catch(() => null);
+        HB.last = now;
+      }
+    } else if (m && now - HB.last >= 30000) {
+      api('heartbeat', { deviceId: myDeviceId(), mode: m }).catch(() => null);
+      HB.last = now;
+    }
+  } catch (e) { /* presence is best-effort */ }
+}
+setInterval(hbTick, 5000);
 
 function renderStats(stats) {
   const el = $('#stats-strip');
