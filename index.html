@@ -654,7 +654,7 @@ ul { padding: 0; list-style: none; }
    ================================================================ */
 const API_URL = 'https://script.google.com/macros/s/AKfycbwZVLvvTJwtZeqvyiuQXjdwT9WZajSdgAZhaNO2WVWRGPx55gRSCXbReYcCcWkiC58gUQ/exec';
 const MUSHAF_IMG_BASE = 'https://cdn.jsdelivr.net/gh/GovarJabbar/Quran-PNG@master';
-const SITE_BUILD = '20261129-27';
+const SITE_BUILD = '20261129-28';
 /* Self-update guard: a phone may keep showing a cached copy of an
    older build (an old tab or a restored session — the old design
    appears until a manual refresh). Quietly ask the server for the
@@ -720,15 +720,57 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp
 const $ = sel => document.querySelector(sel);
 
 /* ================= Production API (Apps Script JSON protocol) ================= */
-async function api(action, params = {}) {
-  const res = await fetch(API_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify(Object.assign({ action }, params))
-  });
-  const data = await res.json();
-  if (!data.ok) throw new Error(data.error || 'حصلت مشكلة');
-  return data;
+/* Every server call passes through api(), so the loading overlay
+   lives here (Mohamed, 2026-11-29: "أي حاجة بتفتح وتحمل"): any call
+   still running after 350ms shows the overlay with an action label,
+   and it hides the moment the call settles. Background work stays
+   silent: polls (wrapped in runPoll), stats/settings refreshes, and
+   visit/presence pings. */
+const API_SILENT_ACTIONS = { logVisit: 1, heartbeat: 1, logPlay: 1, getStats: 1, getSettings: 1 };
+const API_LABELS = {
+  getKhatma: 'جارٍ فتح الختمة…', getHifz: 'جارٍ فتح الحفظ…',
+  listKhatmas: 'جارٍ تحميل ختماتك…', listHifz: 'جارٍ تحميل الحفظ…',
+  createKhatma: 'جارٍ إنشاء الختمة…', createHifzPlan: 'جارٍ إنشاء خطة الحفظ…',
+  createHifzCircle: 'جارٍ إنشاء الحلقة…', joinHifzCircle: 'جارٍ الانضمام للحلقة…',
+  reservePart: 'جارٍ حجز الجزء…', completePart: 'جارٍ تأكيد إنهاء الجزء…',
+  releasePart: 'جارٍ إلغاء الحجز…', setBookmark: 'جارٍ حفظ العلامة…',
+  markMemorized: 'جارٍ حفظ التقدم…', markReviewed: 'جارٍ حفظ المراجعة…',
+  unmarkMemorized: 'جارٍ التعديل…', deleteKhatma: 'جارٍ حذف الختمة…', deleteHifz: 'جارٍ الحذف…'
+};
+let API_SILENT = 0;
+function runPoll(fn) {
+  API_SILENT++;
+  try {
+    const r = fn();
+    if (r && typeof r.finally === 'function') r.finally(() => { API_SILENT--; });
+    else API_SILENT--;
+  } catch (e) { API_SILENT--; }
+}
+function ldBegin(label) {
+  const t = { done: false, shown: false, timer: 0 };
+  t.timer = setTimeout(() => { if (!t.done) { t.shown = true; showLoading(label); } }, 350);
+  return t;
+}
+function ldEnd(t) {
+  t.done = true;
+  clearTimeout(t.timer);
+  if (t.shown) hideLoading();
+}
+async function api(action, params = {}, opts = {}) {
+  const silent = opts.silent || API_SILENT > 0 || API_SILENT_ACTIONS[action];
+  const ticket = silent ? null : ldBegin(API_LABELS[action] || 'جارٍ التحميل…');
+  try {
+    const res = await fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(Object.assign({ action }, params))
+    });
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error || 'حصلت مشكلة');
+    return data;
+  } finally {
+    if (ticket) ldEnd(ticket);
+  }
 }
 
 /* Adapts a production khatma (type/gender/flat bookmark fields) to the
@@ -992,14 +1034,14 @@ function startPoll(kind) {
   stopPolls();
   S.timer = setInterval(() => {
     if (document.hidden) return;
-    if (kind === 'home') pollHome();
-    else pollKhatma();
+    if (kind === 'home') runPoll(pollHome);
+    else runPoll(pollKhatma);
   }, 15000);
 }
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;
-  if (S.route.view === 'home') pollHome();
-  else if (S.route.view === 'khatma') pollKhatma();
+  if (S.route.view === 'home') runPoll(pollHome);
+  else if (S.route.view === 'khatma') runPoll(pollKhatma);
 });
 
 /* Deep link: the shareable address of a khatma is the site URL with
@@ -1120,7 +1162,7 @@ async function openKhatma(code) {
   }
   if (!cached) showLoading('جارٍ فتح الختمة…');
   try {
-    const r = await api('getKhatma', { code });
+    const r = await api('getKhatma', { code }, { silent: !!cached });
     if (!cached) hideLoading();
     if (S.route.view !== 'khatma' || S.route.code !== code) return;
     if (!r.found) {
@@ -1343,8 +1385,9 @@ async function renderHome() {
      that do not depend on each other. */
   const jobs = [loadSettings().catch(() => null)];
   trackVisit();
+  const firstLoad = S.khatmas == null && S.hifz == null;
   jobs.push(api('getStats').then(({ stats }) => { cacheSet('home:stats', stats); renderStats(stats); }).catch(() => null));
-  jobs.push(api('listKhatmas', { codes: myCodes('khatma') }).then(({ khatmas }) => {
+  jobs.push(api('listKhatmas', { codes: myCodes('khatma') }, { silent: !firstLoad }).then(({ khatmas }) => {
     S.khatmas = khatmas.map(k => {
       const full = adaptKhatma(k);
       if (full) khatmaCache.set(full.code, full);
@@ -1353,7 +1396,7 @@ async function renderHome() {
     cacheSet('home:khatmas', S.khatmas);
     S.listError = false;
   }).catch(() => { if (S.khatmas == null) S.listError = true; }));
-  jobs.push(api('listHifz', { planCodes: myCodes('plan'), circleCodes: myCodes('circle') })
+  jobs.push(api('listHifz', { planCodes: myCodes('plan'), circleCodes: myCodes('circle') }, { silent: !firstLoad })
     .then(hz => { S.hifz = hz; cacheSet('home:hifz', hz); S.hifzError = false; })
     .catch(() => { if (S.hifz == null) S.hifzError = true; }));
   await Promise.all(jobs);
@@ -4361,7 +4404,7 @@ async function openHifzPlan(code, soft = false) {
   }
   if (!soft) showLoading('جارٍ فتح خطة الحفظ…');
   try {
-    const r = await api('getHifz', { kind: 'plan', code });
+    const r = await api('getHifz', { kind: 'plan', code }, { silent: soft });
     if (!soft) hideLoading();
     if (S.route.view !== 'hifzPlan' || HP.code !== code) return;
     if (!r.found) { renderHifzNotFound('خطة حفظ'); return; }
@@ -4448,7 +4491,7 @@ async function openHifzCircle(code, soft = false) {
   }
   if (!soft) showLoading('جارٍ فتح حلقة الحفظ…');
   try {
-    const r = await api('getHifz', { kind: 'circle', code });
+    const r = await api('getHifz', { kind: 'circle', code }, { silent: soft });
     if (!soft) hideLoading();
     if (S.route.view !== 'hifzCircle' || HC.code !== code) return;
     if (!r.found) { renderHifzNotFound('حلقة حفظ'); return; }
