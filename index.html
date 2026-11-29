@@ -278,6 +278,16 @@ ul { padding: 0; list-style: none; }
 .dua-box .dua-body { margin-top: 1rem; font-size: 20px; line-height: 2; }
 
 /* ---------- Reader ---------- */
+/* Global loading overlay with an animated percentage (Mohamed, 2026-11-29) */
+#load-overlay { position: fixed; inset: 0; z-index: 120; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,0.5); padding: 1rem; }
+#load-overlay.show { display: flex; }
+.load-card { background: var(--surface); border: 1px solid var(--gold); border-radius: 1.25rem; padding: 1.4rem 1.6rem 1.2rem; text-align: center; min-width: 240px; box-shadow: 0 18px 50px rgba(0,0,0,0.35); }
+.load-ring { width: 46px; height: 46px; margin: 0 auto; border-radius: 50%; border: 4px solid var(--gold-soft); border-top-color: var(--accent); animation: loadspin 0.9s linear infinite; }
+@keyframes loadspin { to { transform: rotate(360deg); } }
+.load-pct { font-size: 38px; line-height: 46px; font-weight: 900; color: var(--accent); margin-top: 0.4rem; }
+.load-bar { height: 10px; background: var(--gold-soft); border-radius: 999px; overflow: hidden; margin-top: 0.55rem; }
+.load-bar i { display: block; height: 100%; width: 0%; border-radius: 999px; background: linear-gradient(90deg, var(--gold), var(--accent)); transition: width 0.25s ease; }
+.load-label { margin-top: 0.55rem; font-weight: 700; color: var(--text); }
 .reader { position: fixed; inset: 0; height: 100dvh; z-index: 50; display: flex; flex-direction: column; background: var(--bg); }
 /* True fullscreen (big mode): #reader-layer is the fullscreen element
    — it is never re-created, so fullscreen survives renderReader()'s
@@ -628,6 +638,7 @@ ul { padding: 0; list-style: none; }
 </div>
 <div id="app"></div>
 <footer id="site-foot" class="site-foot">تصميم وإعداد: محمد طارق<br>صور المصحف من «مصحف المدينة المنورة» المطبوع</footer>
+<div id="load-overlay" role="status" aria-live="polite"><div class="load-card"><div class="load-ring"></div><div class="load-pct" id="load-pct">٠٪</div><div class="load-bar"><i id="load-fill"></i></div><p class="load-label" id="load-label">جارٍ التحميل…</p></div></div>
 <div id="layer"></div>
 <div id="reader-layer"></div>
 <div id="dua-layer"></div>
@@ -643,7 +654,7 @@ ul { padding: 0; list-style: none; }
    ================================================================ */
 const API_URL = 'https://script.google.com/macros/s/AKfycbwZVLvvTJwtZeqvyiuQXjdwT9WZajSdgAZhaNO2WVWRGPx55gRSCXbReYcCcWkiC58gUQ/exec';
 const MUSHAF_IMG_BASE = 'https://cdn.jsdelivr.net/gh/GovarJabbar/Quran-PNG@master';
-const SITE_BUILD = '20261129-26';
+const SITE_BUILD = '20261129-27';
 /* Self-update guard: a phone may keep showing a cached copy of an
    older build (an old tab or a restored session — the old design
    appears until a manual refresh). Quietly ask the server for the
@@ -1107,8 +1118,10 @@ async function openKhatma(code) {
     $('#app').innerHTML = '<div class="main"><p style="padding:4rem 0;text-align:center" class="dim">جارٍ فتح الختمة…</p></div>';
     scrollTopSoon();
   }
+  if (!cached) showLoading('جارٍ فتح الختمة…');
   try {
     const r = await api('getKhatma', { code });
+    if (!cached) hideLoading();
     if (S.route.view !== 'khatma' || S.route.code !== code) return;
     if (!r.found) {
       $('#app').innerHTML = `<div class="main"><div style="padding:4rem 0;text-align:center">
@@ -1124,6 +1137,7 @@ async function openKhatma(code) {
     renderKhatma();
     scrollTopSoon($('#app'));
   } catch (e) {
+    if (!cached) hideLoading();
     if (!cached && S.route.view === 'khatma') {
       $('#app').innerHTML = `<div class="main"><div style="padding:4rem 0;text-align:center">
         <p style="font-size:18px;font-weight:700">تعذّر فتح الختمة</p>
@@ -1202,6 +1216,50 @@ function hbTick() {
   } catch (e) { /* presence is best-effort */ }
 }
 setInterval(hbTick, 5000);
+
+/* ---------- Global loading overlay (Mohamed, 2026-11-29) ----------
+   Shown while tapped content loads: a spinner, an animated
+   percentage that creeps toward 90 while waiting and completes to
+   100 when the content is ready, then fades. Counter-based so
+   nested loads nest correctly; a 25s watchdog force-hides it so it
+   can never get stuck on screen. */
+const LD = { n: 0, pct: 0, timer: 0, watchdog: 0 };
+function renderLoadPct() {
+  const p = document.getElementById('load-pct');
+  const f = document.getElementById('load-fill');
+  if (p) p.textContent = arNum(Math.round(LD.pct)) + '٪';
+  if (f) f.style.width = LD.pct + '%';
+}
+function showLoading(label) {
+  LD.n++;
+  if (LD.n > 1) return;
+  LD.pct = 0;
+  const lab = document.getElementById('load-label');
+  if (lab && label) lab.textContent = label;
+  const ov = document.getElementById('load-overlay');
+  if (ov) ov.classList.add('show');
+  renderLoadPct();
+  clearInterval(LD.timer);
+  LD.timer = setInterval(() => {
+    const step = LD.pct < 50 ? 4 : LD.pct < 75 ? 2 : 1;
+    LD.pct = Math.min(90, LD.pct + step);
+    renderLoadPct();
+  }, 160);
+  clearTimeout(LD.watchdog);
+  LD.watchdog = setTimeout(() => hideLoading(true), 25000);
+}
+function hideLoading(force) {
+  LD.n = force ? 0 : Math.max(0, LD.n - 1);
+  if (LD.n > 0) return;
+  clearInterval(LD.timer);
+  clearTimeout(LD.watchdog);
+  LD.pct = 100;
+  renderLoadPct();
+  setTimeout(() => {
+    const ov = document.getElementById('load-overlay');
+    if (ov && LD.n === 0) ov.classList.remove('show');
+  }, 240);
+}
 
 function renderStats(stats) {
   const el = $('#stats-strip');
@@ -2176,6 +2234,7 @@ function setReciter(id) {
 }
 
 function openReader(juz, opts = {}) {
+  showLoading('جارٍ فتح المصحف…');
   stopListen();
   stopRadio();
   stopRuqyah();
@@ -2223,16 +2282,21 @@ function openReader(juz, opts = {}) {
     renderReader();
     if (data.pages.length) {
       ensurePageImg(R.curPage).then(() => {
+        hideLoading();
         if (R.open && R.juz === juz) { renderReaderPage(); prefetchNextPage(); }
       });
+    } else {
+      hideLoading();
     }
   }).catch(() => {
+    hideLoading();
     if (!R.open || R.juz !== juz) return;
     R.status = 'error';
     renderReader();
   });
 }
 function closeReader() {
+  hideLoading(true);
   if (R.engine) { R.engine.destroy(); R.engine = null; }
   R.open = false;
   R.big = false;
@@ -3243,6 +3307,7 @@ async function loadListenSurah(keepIdx) {
   const err = document.getElementById('l-err');
   if (err) err.textContent = '';
   const keep = keepIdx ? LS.idx : -1;
+  showLoading('جارٍ تحميل السورة…');
   LS.loading = true;
   renderListenState();
   try {
@@ -3253,6 +3318,7 @@ async function loadListenSurah(keepIdx) {
     if (err) err.textContent = 'تعذّر تحميل السورة — تأكد من النت وحاول تاني';
   }
   LS.loading = false;
+  hideLoading();
   renderListenState();
 }
 function playListenAt(i) {
@@ -3549,6 +3615,7 @@ function ruqyahEl() {
 async function loadRuqyah() {
   const err = document.getElementById('q-err');
   if (err) err.textContent = '';
+  showLoading('جارٍ تحميل الرقية…');
   RQ.loading = true;
   renderRuqyahState();
   try {
@@ -3568,6 +3635,7 @@ async function loadRuqyah() {
     if (err) err.textContent = 'تعذّر تحميل الرقية — تأكد من النت وحاول تاني';
   }
   RQ.loading = false;
+  hideLoading();
   renderRuqyahState();
 }
 function playRuqyahAt(i) {
@@ -4291,8 +4359,10 @@ async function openHifzPlan(code, soft = false) {
     $('#app').innerHTML = '<div class="main"><p style="padding:4rem 0;text-align:center" class="dim">جارٍ فتح خطة الحفظ…</p></div>';
     scrollTopSoon();
   }
+  if (!soft) showLoading('جارٍ فتح خطة الحفظ…');
   try {
     const r = await api('getHifz', { kind: 'plan', code });
+    if (!soft) hideLoading();
     if (S.route.view !== 'hifzPlan' || HP.code !== code) return;
     if (!r.found) { renderHifzNotFound('خطة حفظ'); return; }
     HP.plan = r.plan;
@@ -4301,6 +4371,7 @@ async function openHifzPlan(code, soft = false) {
     renderHifzPlan();
     if (!soft) scrollTopSoon($('#app'));
   } catch (e) {
+    if (!soft) hideLoading();
     if (!soft && S.route.view === 'hifzPlan') {
       $('#app').innerHTML = `<div class="main"><div style="padding:4rem 0;text-align:center">
         <p style="font-size:18px;font-weight:700">تعذّر فتح خطة الحفظ</p>
@@ -4375,8 +4446,10 @@ async function openHifzCircle(code, soft = false) {
     $('#app').innerHTML = '<div class="main"><p style="padding:4rem 0;text-align:center" class="dim">جارٍ فتح حلقة الحفظ…</p></div>';
     scrollTopSoon();
   }
+  if (!soft) showLoading('جارٍ فتح حلقة الحفظ…');
   try {
     const r = await api('getHifz', { kind: 'circle', code });
+    if (!soft) hideLoading();
     if (S.route.view !== 'hifzCircle' || HC.code !== code) return;
     if (!r.found) { renderHifzNotFound('حلقة حفظ'); return; }
     HC.circle = r.circle;
@@ -4398,6 +4471,7 @@ async function openHifzCircle(code, soft = false) {
     renderHifzCircle();
     if (!soft) scrollTopSoon($('#app'));
   } catch (e) {
+    if (!soft) hideLoading();
     if (!soft && S.route.view === 'hifzCircle') {
       $('#app').innerHTML = `<div class="main"><div style="padding:4rem 0;text-align:center">
         <p style="font-size:18px;font-weight:700">تعذّر فتح حلقة الحفظ</p>
