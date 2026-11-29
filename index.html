@@ -439,6 +439,9 @@ ul { padding: 0; list-style: none; }
 .live-dot { width: 8px; height: 8px; border-radius: 50%; background: #fff; animation: livePulse 1.2s ease-in-out infinite; }
 @keyframes livePulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
 .radio-card { text-align: center; }
+/* Ruqyah section rows: label centered in the row (Mohamed). */
+.rq-row { justify-content: center; text-align: center; }
+.rq-row .la-num { margin-top: 0; }
 .hidden { display: none !important; }
 
 /* ---------- Intro (splash) ---------- */
@@ -640,7 +643,7 @@ ul { padding: 0; list-style: none; }
    ================================================================ */
 const API_URL = 'https://script.google.com/macros/s/AKfycbwZVLvvTJwtZeqvyiuQXjdwT9WZajSdgAZhaNO2WVWRGPx55gRSCXbReYcCcWkiC58gUQ/exec';
 const MUSHAF_IMG_BASE = 'https://cdn.jsdelivr.net/gh/GovarJabbar/Quran-PNG@master';
-const SITE_BUILD = '20261129-23';
+const SITE_BUILD = '20261129-24';
 /* Self-update guard: a phone may keep showing a cached copy of an
    older build (an old tab or a restored session — the old design
    appears until a manual refresh). Quietly ask the server for the
@@ -3141,7 +3144,7 @@ function renderListenHome() {
         <button type="button" class="play-btn" id="l-play" onclick="toggleListen()" aria-label="تشغيل أو إيقاف مؤقت"></button>
         <button type="button" class="btn btn-ghost btn-pad" onclick="listenNext()">التالي</button>
       </div>
-      <div id="l-list" class="listen-list"></div>
+      <p class="sm dim" style="text-align:center;margin-top:0.5rem">«السابق» و«التالي» للتنقل بين السور — والتلاوة تنتقل للسورة التالية وحدها عند انتهاء السورة.</p>
     </section>`;
   renderListenState();
 }
@@ -3221,8 +3224,6 @@ function playListenAt(i) {
   a.src = ay.audio;
   a.play().catch(() => {});
   renderListenState();
-  const row = document.getElementById(`la-${i}`);
-  if (row) row.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 function toggleListen() {
   if (!LS.ayahs) { loadListenSurah(false); return; }
@@ -3231,8 +3232,24 @@ function toggleListen() {
   else if (LS.idx < 0) playListenAt(0);
   else { stopRadio(); a.play().catch(() => {}); }
 }
-function listenNext() { if (LS.ayahs && LS.idx < LS.ayahs.length - 1) playListenAt(LS.idx + 1); }
-function listenPrev() { if (LS.ayahs && LS.idx > 0) playListenAt(LS.idx - 1); }
+/* Previous/Next in the listen tab move between SURAHS, not ayahs
+   (Mohamed) — the ayah-by-ayah advance stays automatic inside a
+   surah, and the end of a surah chains into the next one. */
+async function listenStep(dir) {
+  const next = LS.surah + dir;
+  if (next < 1 || next > 114) return;
+  LS.surah = next;
+  localStorage.setItem('khatma:listenSurah', String(next));
+  const sel = document.getElementById('l-surah');
+  if (sel) sel.value = String(next);
+  if (LS.ayahs) {
+    LS.ayahs = null;
+    LS.idx = -1;
+    await loadListenSurah(false);
+  }
+}
+function listenNext() { listenStep(1); }
+function listenPrev() { listenStep(-1); }
 function stopListen() {
   if (LS.audio) LS.audio.pause();
   LS.playing = false;
@@ -3241,8 +3258,6 @@ function renderListenPlayer() {
   const p = document.getElementById('l-player');
   if (!p || !LS.ayahs) return;
   p.classList.remove('hidden');
-  document.getElementById('l-list').innerHTML = LS.ayahs.map((a, i) =>
-    `<button type="button" class="listen-ayah" id="la-${i}" onclick="playListenAt(${i})"><span class="la-num">${arNum(a.n)}</span><span class="font-quran la-txt">${esc(a.text)}</span></button>`).join('');
   renderListenState();
 }
 function renderListenState() {
@@ -3256,7 +3271,6 @@ function renderListenState() {
   }
   const pb = document.getElementById('l-play');
   if (pb) pb.innerHTML = playIcon(LS.playing);
-  document.querySelectorAll('.listen-ayah').forEach((row, i) => row.classList.toggle('on', i === LS.idx));
 }
 function currentListenReciterName() {
   const r = RECITERS.find(x => x.id === LS.reciter);
@@ -3364,7 +3378,7 @@ function renderRuqyahHome() {
         <button type="button" class="play-btn" id="q-play" onclick="toggleRuqyah()" aria-label="تشغيل أو إيقاف مؤقت"></button>
         <button type="button" class="btn btn-ghost btn-pad" onclick="ruqyahNext()">التالي</button>
       </div>
-      <div class="listen-list">${RUQYAH_RANGES.map((g, gi) => `<button type="button" class="listen-ayah" id="rq-${gi}" onclick="playRuqyahRange(${gi})"><span class="la-num">${arNum(gi + 1)}</span><span style="font-size:16px;line-height:1.9">${g.label}</span></button>`).join('')}</div>
+      <div class="listen-list">${RUQYAH_RANGES.map((g, gi) => `<button type="button" class="listen-ayah rq-row" id="rq-${gi}" onclick="playRuqyahRange(${gi})"><span class="la-num">${arNum(gi + 1)}</span><span style="font-size:16px;line-height:1.9">${g.label}</span></button>`).join('')}</div>
     </section>`;
   renderRuqyahState();
 }
@@ -3433,8 +3447,21 @@ function toggleRuqyah() {
   else if (RQ.idx < 0) playRuqyahAt(0);
   else { stopListen(); stopRadio(); a.play().catch(() => {}); }
 }
-function ruqyahNext() { if (RQ.flat && RQ.idx < RQ.flat.length - 1) playRuqyahAt(RQ.idx + 1); }
-function ruqyahPrev() { if (RQ.flat && RQ.idx > 0) playRuqyahAt(RQ.idx - 1); }
+/* Previous/Next in the ruqyah move between the ruqyah's sections
+   (from الفاتحة to أوائل البقرة…), not ayah by ayah (Mohamed). */
+function ruqyahNext() {
+  if (!RQ.flat || RQ.idx < 0) return;
+  const i = RQ.flat.findIndex(a => a.range === RQ.flat[RQ.idx].range + 1);
+  if (i >= 0) playRuqyahAt(i);
+}
+function ruqyahPrev() {
+  if (!RQ.flat || RQ.idx < 0) return;
+  const cur = RQ.flat[RQ.idx].range;
+  const firstOfCur = RQ.flat.findIndex(a => a.range === cur);
+  if (RQ.idx > firstOfCur) { playRuqyahAt(firstOfCur); return; }
+  const i = RQ.flat.findIndex(a => a.range === cur - 1);
+  if (i >= 0) playRuqyahAt(i);
+}
 function stopRuqyah() {
   if (RQ.audio) RQ.audio.pause();
   RQ.playing = false;
