@@ -654,27 +654,39 @@ ul { padding: 0; list-style: none; }
    ================================================================ */
 const API_URL = 'https://script.google.com/macros/s/AKfycbwZVLvvTJwtZeqvyiuQXjdwT9WZajSdgAZhaNO2WVWRGPx55gRSCXbReYcCcWkiC58gUQ/exec';
 const MUSHAF_IMG_BASE = 'https://cdn.jsdelivr.net/gh/GovarJabbar/Quran-PNG@master';
-const SITE_BUILD = '20261129-30';
+const SITE_BUILD = '20261129-31';
 /* Self-update guard: a phone may keep showing a cached copy of an
    older build (an old tab or a restored session — the old design
    appears until a manual refresh). Quietly ask the server for the
    current build stamp; if it differs, reload once to the fresh
    copy, so nobody stays stuck on an old design. */
 (function checkBuild() {
-  try {
-    fetch('build.txt?cb=' + Date.now(), { cache: 'no-store' })
-      .then(function (r) { return r.ok ? r.text() : ''; })
-      .then(function (t) {
-        var server = (t || '').trim();
-        if (!server || server === SITE_BUILD) return;
-        if (sessionStorage.getItem('khatmaBuildReload') === server) return;
-        sessionStorage.setItem('khatmaBuildReload', server);
-        var u = new URL(location.href);
-        u.searchParams.set('_b', server);
-        location.replace(u.toString());
-      })
-      .catch(function () {});
-  } catch (e) {}
+  function checkNow() {
+    try {
+      fetch('build.txt?cb=' + Date.now(), { cache: 'no-store' })
+        .then(function (r) { return r.ok ? r.text() : ''; })
+        .then(function (t) {
+          var server = (t || '').trim();
+          if (!server || server === SITE_BUILD) return;
+          if (sessionStorage.getItem('khatmaBuildReload') === server) return;
+          /* Never yank the page while the mushaf reader is open —
+             retry on the next check instead. */
+          var rl = document.getElementById('reader-layer');
+          if (rl && rl.innerHTML) return;
+          sessionStorage.setItem('khatmaBuildReload', server);
+          var u = new URL(location.href);
+          u.searchParams.set('_b', server);
+          location.replace(u.toString());
+        })
+        .catch(function () {});
+    } catch (e) {}
+  }
+  checkNow();
+  /* A tab left open for hours must still pick up new builds on its
+     own (Mohamed, 2026-11-29: his open tab stayed on an old build
+     with no loading overlay at all). */
+  setInterval(checkNow, 60000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) checkNow(); });
 })();
 </script>
 <script>
@@ -1162,7 +1174,7 @@ async function openKhatma(code) {
   }
   if (!cached) showLoading('جارٍ فتح الختمة…');
   try {
-    const r = await api('getKhatma', { code }, { silent: !!cached });
+    const r = await api('getKhatma', { code });
     if (!cached) hideLoading();
     if (S.route.view !== 'khatma' || S.route.code !== code) return;
     if (!r.found) {
@@ -4410,7 +4422,7 @@ async function openHifzPlan(code, soft = false) {
   }
   if (!soft) showLoading('جارٍ فتح خطة الحفظ…');
   try {
-    const r = await api('getHifz', { kind: 'plan', code }, { silent: soft });
+    const r = await api('getHifz', { kind: 'plan', code });
     if (!soft) hideLoading();
     if (S.route.view !== 'hifzPlan' || HP.code !== code) return;
     if (!r.found) { renderHifzNotFound('خطة حفظ'); return; }
@@ -4497,7 +4509,7 @@ async function openHifzCircle(code, soft = false) {
   }
   if (!soft) showLoading('جارٍ فتح حلقة الحفظ…');
   try {
-    const r = await api('getHifz', { kind: 'circle', code }, { silent: soft });
+    const r = await api('getHifz', { kind: 'circle', code });
     if (!soft) hideLoading();
     if (S.route.view !== 'hifzCircle' || HC.code !== code) return;
     if (!r.found) { renderHifzNotFound('حلقة حفظ'); return; }
