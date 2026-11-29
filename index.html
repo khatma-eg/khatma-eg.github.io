@@ -456,12 +456,32 @@ ul { padding: 0; list-style: none; }
 
 /* ---------- Intro (splash) ---------- */
 .intro {
-  position: fixed; inset: 0; height: 100svh; z-index: 100; display: flex; align-items: center; justify-content: center;
-  background: var(--bg); padding: 1.5rem; cursor: pointer; overflow-y: auto;
+  position: fixed; inset: 0; height: 100svh; height: 100dvh; z-index: 100; display: flex; align-items: center; justify-content: center;
+  background: var(--bg); padding: 1.5rem; cursor: pointer; overflow: hidden;
   opacity: 1; transition: opacity 0.7s ease;
 }
 .intro.hide { opacity: 0; pointer-events: none; }
-.intro-inner { max-width: 34rem; text-align: center; animation: introIn 1.1s ease-out; position: relative; top: 0.75rem; margin: auto; padding-bottom: 1rem; }
+.intro-inner { max-width: 34rem; text-align: center; animation: introIn 1.1s ease-out; position: relative; margin: auto; padding-bottom: 0.5rem; }
+/* Short screens: shrink the splash so it always fits one screen —
+   a taller-than-viewport intro let the page behind peek out at the
+   bottom (Mohamed's screenshot, 2026-11-29). */
+@media (max-height: 760px) {
+  .intro { padding: 1rem; }
+  .intro .verses { font-size: 19px; line-height: 1.8; margin-top: 0.8rem; }
+  .intro .dua { font-size: 14.5px; line-height: 1.8; margin-top: 0.7rem; }
+  .intro .brand { margin-top: 0.8rem; }
+  .intro-play { margin-top: 0.8rem; }
+  .intro .tap-hint { margin-top: 0.6rem; }
+  .credit-line { margin-top: 0.7rem; }
+}
+@media (max-height: 620px) {
+  .intro .site-name { font-size: 30px; }
+  .intro .tagline { font-size: 13.5px; line-height: 1.7; margin-top: 0.35rem; }
+  .intro .verses { font-size: 17px; line-height: 1.7; margin-top: 0.6rem; }
+  .intro .dua { font-size: 13px; line-height: 1.7; margin-top: 0.55rem; }
+  .intro .brand { margin-top: 0.6rem; font-size: 13px; }
+  .intro-play { margin-top: 0.6rem; padding: 0.55rem 1.25rem; font-size: 15px; }
+}
 @keyframes introIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .intro-inner { animation: none; } }
 .intro .site-name { font-size: 38px; font-weight: 700; line-height: 1.3; color: var(--gold); }
@@ -654,7 +674,7 @@ ul { padding: 0; list-style: none; }
    ================================================================ */
 const API_URL = 'https://script.google.com/macros/s/AKfycbwZVLvvTJwtZeqvyiuQXjdwT9WZajSdgAZhaNO2WVWRGPx55gRSCXbReYcCcWkiC58gUQ/exec';
 const MUSHAF_IMG_BASE = 'https://cdn.jsdelivr.net/gh/GovarJabbar/Quran-PNG@master';
-const SITE_BUILD = '20261129-32';
+const SITE_BUILD = '20261129-33';
 /* Self-update guard: a phone may keep showing a cached copy of an
    older build (an old tab or a restored session — the old design
    appears until a manual refresh). Quietly ask the server for the
@@ -1694,6 +1714,7 @@ function dismissIntro() {
   introGone = true;
   clearTimeout(introAutoTimer);
   stopIntroAudio();
+  document.body.style.overflow = '';
   const el = document.getElementById('intro');
   if (el) { el.classList.add('hide'); setTimeout(() => el.remove(), 800); }
   maybeShowChoice();
@@ -1761,14 +1782,12 @@ function applySection() {
     el.remove();
     return;
   }
-  // Lock the splash height NOW, at show time. A fixed inset:0 layer
-  // otherwise tracks the layout viewport, which phone browsers resize
-  // when the URL bar shows/hides — the splash visibly shrank and
-  // re-centered on tap. The locked inline height ignores resizes;
-  // only a real orientation change re-locks it.
-  const lockIntroHeight = () => { el.style.height = window.innerHeight + 'px'; };
-  lockIntroHeight();
-  window.addEventListener('orientationchange', () => setTimeout(lockIntroHeight, 250));
+  // The splash covers the screen via 100dvh (tracks the phone's
+  // dynamic viewport as the URL bar shows/hides). The old JS height
+  // lock froze a too-small height and left a strip of the page
+  // behind visible at the bottom — removed. Instead, lock the body
+  // scroll while the splash is up so nothing behind can slide in.
+  document.body.style.overflow = 'hidden';
   const muteBtn = document.getElementById('intro-mute');
   muteBtn.addEventListener('click', e => {
     e.stopPropagation();
