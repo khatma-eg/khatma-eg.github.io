@@ -614,7 +614,7 @@ ul { padding: 0; list-style: none; }
     </button>
     <button type="button" class="choice-card" onclick="chooseSection('ruqyah')">
       <h2>الرقية الشرعية</h2>
-      <p>آيات الرقية من القرآن الكريم — الفاتحة وآية الكرسي والمعوذات، بصوت شيخك المفضل.</p>
+      <p>آيات الرقية بأقسامها — للعين والحسد والسحر والشفاء والهم والأطفال والبيت.</p>
       <span class="go">استمع للرقية ←</span>
     </button>
     <button type="button" class="choice-card wide" onclick="chooseSection('radio')">
@@ -643,7 +643,7 @@ ul { padding: 0; list-style: none; }
    ================================================================ */
 const API_URL = 'https://script.google.com/macros/s/AKfycbwZVLvvTJwtZeqvyiuQXjdwT9WZajSdgAZhaNO2WVWRGPx55gRSCXbReYcCcWkiC58gUQ/exec';
 const MUSHAF_IMG_BASE = 'https://cdn.jsdelivr.net/gh/GovarJabbar/Quran-PNG@master';
-const SITE_BUILD = '20261129-24';
+const SITE_BUILD = '20261129-25';
 /* Self-update guard: a phone may keep showing a cached copy of an
    older build (an old tab or a restored session — the old design
    appears until a manual refresh). Quietly ask the server for the
@@ -3354,7 +3354,92 @@ const RUQYAH_RANGES = [
   { s: 113, from: 1, to: 5, label: 'سورة الفلق' },
   { s: 114, from: 1, to: 6, label: 'سورة الناس' }
 ];
+/* Ruqyah categories (Mohamed, 2026-11-29): one playlist per need,
+   all built from the same well-known verses; the comprehensive
+   ruqyah above stays the default. */
+const RUQYAH_CATS = [
+  { key: 'shamila', name: 'الرقية الشاملة', ranges: RUQYAH_RANGES },
+  { key: 'ayn', name: 'رقية العين والحسد', ranges: [
+    { s: 1, from: 1, to: 7, label: 'سورة الفاتحة' },
+    { s: 2, from: 1, to: 5, label: 'أوائل سورة البقرة' },
+    { s: 2, from: 255, to: 255, label: 'آية الكرسي' },
+    { s: 2, from: 285, to: 286, label: 'أواخر سورة البقرة' },
+    { s: 12, from: 67, to: 67, label: 'آية الحفظ من العين — يوسف' },
+    { s: 18, from: 39, to: 39, label: 'ما شاء الله لا قوة إلا بالله — الكهف' },
+    { s: 68, from: 51, to: 52, label: 'آيات الحسد — القلم' },
+    { s: 112, from: 1, to: 4, label: 'سورة الإخلاص' },
+    { s: 113, from: 1, to: 5, label: 'سورة الفلق' },
+    { s: 114, from: 1, to: 6, label: 'سورة الناس' }
+  ] },
+  { key: 'sihr', name: 'رقية السحر', ranges: [
+    { s: 1, from: 1, to: 7, label: 'سورة الفاتحة' },
+    { s: 2, from: 255, to: 255, label: 'آية الكرسي' },
+    { s: 2, from: 285, to: 286, label: 'أواخر سورة البقرة' },
+    { s: 7, from: 117, to: 122, label: 'آيات إبطال السحر — الأعراف' },
+    { s: 10, from: 81, to: 82, label: 'آيات إبطال السحر — يونس' },
+    { s: 20, from: 69, to: 69, label: 'آية إبطال السحر — طه' },
+    { s: 112, from: 1, to: 4, label: 'سورة الإخلاص' },
+    { s: 113, from: 1, to: 5, label: 'سورة الفلق' },
+    { s: 114, from: 1, to: 6, label: 'سورة الناس' }
+  ] },
+  { key: 'mass', name: 'رقية المس', ranges: [
+    { s: 1, from: 1, to: 7, label: 'سورة الفاتحة' },
+    { s: 2, from: 255, to: 255, label: 'آية الكرسي' },
+    { s: 2, from: 285, to: 286, label: 'أواخر سورة البقرة' },
+    { s: 23, from: 97, to: 98, label: 'أعوذ بك من همزات الشياطين — المؤمنون' },
+    { s: 37, from: 1, to: 10, label: 'أوائل سورة الصافات' },
+    { s: 41, from: 36, to: 36, label: 'فاستعذ بالله — فصلت' },
+    { s: 72, from: 1, to: 9, label: 'أوائل سورة الجن' },
+    { s: 112, from: 1, to: 4, label: 'سورة الإخلاص' },
+    { s: 113, from: 1, to: 5, label: 'سورة الفلق' },
+    { s: 114, from: 1, to: 6, label: 'سورة الناس' }
+  ] },
+  { key: 'shifa', name: 'رقية الشفاء', ranges: [
+    { s: 1, from: 1, to: 7, label: 'سورة الفاتحة — الشافية' },
+    { s: 9, from: 14, to: 14, label: 'ويشف صدور قوم مؤمنين — التوبة' },
+    { s: 10, from: 57, to: 57, label: 'وشفاء لما في الصدور — يونس' },
+    { s: 16, from: 69, to: 69, label: 'فيه شفاء للناس — النحل' },
+    { s: 17, from: 82, to: 82, label: 'ما هو شفاء ورحمة — الإسراء' },
+    { s: 26, from: 80, to: 80, label: 'وإذا مرضت فهو يشفين — الشعراء' },
+    { s: 41, from: 44, to: 44, label: 'هدى وشفاء — فصلت' },
+    { s: 2, from: 255, to: 255, label: 'آية الكرسي' },
+    { s: 112, from: 1, to: 4, label: 'سورة الإخلاص' },
+    { s: 113, from: 1, to: 5, label: 'سورة الفلق' },
+    { s: 114, from: 1, to: 6, label: 'سورة الناس' }
+  ] },
+  { key: 'hamm', name: 'رقية الهم والحزن', ranges: [
+    { s: 1, from: 1, to: 7, label: 'سورة الفاتحة' },
+    { s: 2, from: 286, to: 286, label: 'لا يكلف الله نفساً إلا وسعها — البقرة' },
+    { s: 3, from: 173, to: 173, label: 'حسبنا الله ونعم الوكيل — آل عمران' },
+    { s: 9, from: 51, to: 51, label: 'قل لن يصيبنا إلا ما كتب الله لنا — التوبة' },
+    { s: 10, from: 107, to: 107, label: 'فلا كاشف له إلا هو — يونس' },
+    { s: 11, from: 56, to: 56, label: 'إني توكلت على الله — هود' },
+    { s: 21, from: 87, to: 87, label: 'دعوة ذي النون — الأنبياء' },
+    { s: 39, from: 53, to: 53, label: 'لا تقنطوا من رحمة الله — الزمر' },
+    { s: 94, from: 1, to: 8, label: 'سورة الشرح كاملة' },
+    { s: 112, from: 1, to: 4, label: 'سورة الإخلاص' },
+    { s: 113, from: 1, to: 5, label: 'سورة الفلق' },
+    { s: 114, from: 1, to: 6, label: 'سورة الناس' }
+  ] },
+  { key: 'atfal', name: 'رقية الأطفال', ranges: [
+    { s: 1, from: 1, to: 7, label: 'سورة الفاتحة' },
+    { s: 3, from: 36, to: 36, label: 'أعيذها بك وذريتها — آل عمران' },
+    { s: 2, from: 255, to: 255, label: 'آية الكرسي' },
+    { s: 2, from: 285, to: 286, label: 'أواخر سورة البقرة' },
+    { s: 112, from: 1, to: 4, label: 'سورة الإخلاص' },
+    { s: 113, from: 1, to: 5, label: 'سورة الفلق' },
+    { s: 114, from: 1, to: 6, label: 'سورة الناس' }
+  ] },
+  { key: 'bayt', name: 'رقية البيت — سورة البقرة كاملة', ranges: [
+    { s: 2, from: 1, to: 286, label: 'سورة البقرة كاملة' }
+  ] }
+];
+function ruqyahRanges() {
+  const c = RUQYAH_CATS.find(x => x.key === RQ.cat) || RUQYAH_CATS[0];
+  return c.ranges;
+}
 const RQ = {
+  cat: localStorage.getItem('khatma:ruqyahCat') || 'shamila',
   reciter: Number(localStorage.getItem('khatma:listenReciter')) || 7,
   flat: null, idx: -1, playing: false, loading: false, audio: null, cache: new Map()
 };
@@ -3364,7 +3449,9 @@ function renderRuqyahHome() {
   el.innerHTML = `
     <section class="card" aria-label="الرقية الشرعية">
       <h2 class="h-lg">الرقية الشرعية</h2>
-      <p class="sm dim" style="margin-top:0.25rem">آيات الرقية من القرآن الكريم: الفاتحة وآية الكرسي وأواخر البقرة وآيات إبطال السحر والمعوذات — استمع لها بنية الشفاء والحفظ.</p>
+      <p class="sm dim" style="margin-top:0.25rem">اختار نوع الرقية والمقرئ — واستمع لها بنية الشفاء والحفظ بإذن الله.</p>
+      <label class="lbl" for="q-cat" style="margin-top:0.75rem">نوع الرقية</label>
+      <select id="q-cat" class="inp" onchange="setRuqyahCat(this.value)">${RUQYAH_CATS.map(c => `<option value="${c.key}" ${RQ.cat === c.key ? 'selected' : ''}>${c.name}</option>`).join('')}</select>
       <label class="lbl" for="q-reciter" style="margin-top:0.75rem">المقرئ</label>
       <select id="q-reciter" class="inp" onchange="setRuqyahReciter(Number(this.value))">${RECITERS.map(r => `<option value="${r.id}" ${r.id === RQ.reciter ? 'selected' : ''}>${r.name}</option>`).join('')}</select>
       <button type="button" class="btn btn-acc btn-pad" style="margin-top:1rem;width:100%" onclick="loadRuqyah()">تشغيل الرقية</button>
@@ -3378,9 +3465,28 @@ function renderRuqyahHome() {
         <button type="button" class="play-btn" id="q-play" onclick="toggleRuqyah()" aria-label="تشغيل أو إيقاف مؤقت"></button>
         <button type="button" class="btn btn-ghost btn-pad" onclick="ruqyahNext()">التالي</button>
       </div>
-      <div class="listen-list">${RUQYAH_RANGES.map((g, gi) => `<button type="button" class="listen-ayah rq-row" id="rq-${gi}" onclick="playRuqyahRange(${gi})"><span class="la-num">${arNum(gi + 1)}</span><span style="font-size:16px;line-height:1.9">${g.label}</span></button>`).join('')}</div>
+      <div class="listen-list" id="q-ranges"></div>
     </section>`;
+  renderRuqyahRanges();
   renderRuqyahState();
+}
+function renderRuqyahRanges() {
+  const box = document.getElementById('q-ranges');
+  if (!box) return;
+  box.innerHTML = ruqyahRanges().map((g, gi) => `<button type="button" class="listen-ayah rq-row" id="rq-${gi}" onclick="playRuqyahRange(${gi})"><span class="la-num">${arNum(gi + 1)}</span><span style="font-size:16px;line-height:1.9">${g.label}</span></button>`).join('');
+}
+function setRuqyahCat(key) {
+  RQ.cat = key;
+  localStorage.setItem('khatma:ruqyahCat', key);
+  stopRuqyah();
+  RQ.flat = null;
+  RQ.idx = -1;
+  renderRuqyahRanges();
+  renderRuqyahState();
+  const now = document.getElementById('q-now');
+  if (now) now.textContent = '—';
+  const c = document.getElementById('q-count');
+  if (c) c.textContent = '';
 }
 function setRuqyahReciter(id) {
   RQ.reciter = id;
@@ -3404,9 +3510,10 @@ async function loadRuqyah() {
   RQ.loading = true;
   renderRuqyahState();
   try {
+    const ranges = ruqyahRanges();
     const flat = [];
-    for (let gi = 0; gi < RUQYAH_RANGES.length; gi++) {
-      const g = RUQYAH_RANGES[gi];
+    for (let gi = 0; gi < ranges.length; gi++) {
+      const g = ranges[gi];
       const key = `${g.s}:${RQ.reciter}`;
       if (!RQ.cache.has(key)) RQ.cache.set(key, await fetchSurahAyahs(g.s, RQ.reciter));
       RQ.cache.get(key).slice(g.from - 1, g.to).forEach(a => flat.push({ ...a, label: g.label, range: gi, surah: g.s }));
