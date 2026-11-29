@@ -654,7 +654,7 @@ ul { padding: 0; list-style: none; }
    ================================================================ */
 const API_URL = 'https://script.google.com/macros/s/AKfycbwZVLvvTJwtZeqvyiuQXjdwT9WZajSdgAZhaNO2WVWRGPx55gRSCXbReYcCcWkiC58gUQ/exec';
 const MUSHAF_IMG_BASE = 'https://cdn.jsdelivr.net/gh/GovarJabbar/Quran-PNG@master';
-const SITE_BUILD = '20261129-31';
+const SITE_BUILD = '20261129-32';
 /* Self-update guard: a phone may keep showing a cached copy of an
    older build (an old tab or a restored session — the old design
    appears until a manual refresh). Quietly ask the server for the
@@ -1378,6 +1378,12 @@ async function renderHome() {
   renderListenHome();
   renderRadioHome();
   renderRuqyahHome();
+  /* Render the hifz section NOW, not after the server jobs: it used
+     to wait for Promise.all, leaving the whole section blank (no
+     forms, no loading note) for seconds — Mohamed's screenshot,
+     2026-11-29. Its lists area shows «جارٍ التحميل…» while S.hifz
+     is still null, and the post-jobs render below refreshes it. */
+  renderHifzHome();
   /* Instant-open cache (Mohamed, 2026-11-28): paint the last data this
      device saw right away; the jobs below always refresh it from the
      server, so what is painted first is never the final word. */
@@ -1397,9 +1403,8 @@ async function renderHome() {
      that do not depend on each other. */
   const jobs = [loadSettings().catch(() => null)];
   trackVisit();
-  const firstLoad = S.khatmas == null && S.hifz == null;
   jobs.push(api('getStats').then(({ stats }) => { cacheSet('home:stats', stats); renderStats(stats); }).catch(() => null));
-  jobs.push(api('listKhatmas', { codes: myCodes('khatma') }, { silent: !firstLoad }).then(({ khatmas }) => {
+  jobs.push(api('listKhatmas', { codes: myCodes('khatma') }, { silent: S.khatmas != null }).then(({ khatmas }) => {
     S.khatmas = khatmas.map(k => {
       const full = adaptKhatma(k);
       if (full) khatmaCache.set(full.code, full);
@@ -1408,7 +1413,7 @@ async function renderHome() {
     cacheSet('home:khatmas', S.khatmas);
     S.listError = false;
   }).catch(() => { if (S.khatmas == null) S.listError = true; }));
-  jobs.push(api('listHifz', { planCodes: myCodes('plan'), circleCodes: myCodes('circle') }, { silent: !firstLoad })
+  jobs.push(api('listHifz', { planCodes: myCodes('plan'), circleCodes: myCodes('circle') }, { silent: S.hifz != null })
     .then(hz => { S.hifz = hz; cacheSet('home:hifz', hz); S.hifzError = false; })
     .catch(() => { if (S.hifz == null) S.hifzError = true; }));
   await Promise.all(jobs);
