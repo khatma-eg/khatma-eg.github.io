@@ -418,6 +418,27 @@ ul { padding: 0; list-style: none; }
 .mq-in { display: inline-block; white-space: nowrap; }
 .mq-in.mq { animation: mqslide var(--mqdur, 7s) ease-in-out infinite alternate; }
 @keyframes mqslide { from { transform: translateX(0); } to { transform: translateX(var(--mqx, 0)); } }
+/* ---------- Listen section + live radio (Mohamed, 2026-11-29) ---------- */
+.listen-controls { display: flex; align-items: center; justify-content: center; gap: 0.75rem; margin-top: 1rem; }
+.listen-list { margin-top: 1rem; max-height: 50vh; overflow-y: auto; display: flex; flex-direction: column; gap: 0.375rem; }
+.listen-ayah {
+  display: flex; gap: 0.625rem; align-items: flex-start; text-align: start; width: 100%;
+  background: var(--surface-alt); border: 1px solid var(--border); border-radius: 0.75rem;
+  padding: 0.625rem 0.75rem; cursor: pointer;
+}
+.listen-ayah.on { background: var(--gold-soft); border-color: var(--gold); }
+.la-num {
+  flex: none; background: var(--gold); color: #fff; border-radius: 999px; min-width: 1.6rem; height: 1.6rem;
+  display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; margin-top: 0.2rem;
+}
+.la-txt { font-size: 19px; line-height: 2; color: var(--text); }
+.live-badge {
+  display: inline-flex; align-items: center; gap: 0.4rem; background: #b91c1c; color: #fff;
+  font-size: 12px; font-weight: 800; border-radius: 999px; padding: 0.25rem 0.75rem;
+}
+.live-dot { width: 8px; height: 8px; border-radius: 50%; background: #fff; animation: livePulse 1.2s ease-in-out infinite; }
+@keyframes livePulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+.radio-card { text-align: center; }
 .hidden { display: none !important; }
 
 /* ---------- Intro (splash) ---------- */
@@ -492,7 +513,7 @@ ul { padding: 0; list-style: none; }
 .site-foot { text-align: center; color: var(--dim); font-size: 12.5px; letter-spacing: .02em; max-width: 42rem; margin: 0 auto; padding: 0 1rem 2rem; }
 .section-tab {
   flex: 1; border: 1px solid var(--border); background: var(--surface); border-radius: 999px;
-  padding: 0.75rem 1rem; font-size: 15px; font-weight: 800; color: var(--dim); cursor: pointer;
+  padding: 0.65rem 0.25rem; font-size: 13.5px; font-weight: 800; color: var(--dim); cursor: pointer; white-space: nowrap;
 }
 .section-tab.sel { border-color: var(--gold); background: var(--gold-soft); color: var(--text); }
 /* Big-mode chrome: a visible «إظهار الأشرطة» pill that is the ONLY
@@ -574,6 +595,16 @@ ul { padding: 0; list-style: none; }
       <p>خطة حفظ لنفسك أو حلقة جماعية — ورد يومي، تكرار للآيات، وتسميع ومراجعة مجدولة.</p>
       <span class="go">ابدأ الحفظ ←</span>
     </button>
+    <button type="button" class="choice-card" onclick="chooseSection('listen')">
+      <h2>استماع القرآن</h2>
+      <p>استمع لسورة كاملة بصوت شيخك المفضل — التلاوة تمشي آية آية لوحدها، من غير ما تقرا.</p>
+      <span class="go">استمع الآن ←</span>
+    </button>
+    <button type="button" class="choice-card" onclick="chooseSection('radio')">
+      <h2>إذاعة القرآن الكريم</h2>
+      <p>البث المباشر لإذاعة القرآن الكريم من القاهرة — تلاوات وبرامج على مدار الساعة.</p>
+      <span class="go">شغّل الإذاعة ←</span>
+    </button>
     <p class="credit-line">تصميم وإعداد: محمد طارق<br>صور المصحف من «مصحف المدينة المنورة» المطبوع</p>
   </div>
 </div>
@@ -594,7 +625,7 @@ ul { padding: 0; list-style: none; }
    ================================================================ */
 const API_URL = 'https://script.google.com/macros/s/AKfycbwZVLvvTJwtZeqvyiuQXjdwT9WZajSdgAZhaNO2WVWRGPx55gRSCXbReYcCcWkiC58gUQ/exec';
 const MUSHAF_IMG_BASE = 'https://cdn.jsdelivr.net/gh/GovarJabbar/Quran-PNG@master';
-const SITE_BUILD = '20261128-21';
+const SITE_BUILD = '20261129-22';
 /* Self-update guard: a phone may keep showing a cached copy of an
    older build (an old tab or a restored session — the old design
    appears until a manual refresh). Quietly ask the server for the
@@ -750,6 +781,17 @@ function currentReciter() {
 
 const juzCache = new Map();
 
+/* Most recitations return a path relative to audio.qurancdn.com, but
+   Husary and Tablawi return a protocol-relative absolute URL on the
+   everyayah mirror — prefixing those with the CDN host produced a
+   dead URL and silent audio (fixed 2026-11-28). */
+function absAudioUrl(u) {
+  const s = String(u || '');
+  if (s.startsWith('//')) return `https:${s}`;
+  if (s.startsWith('http')) return s;
+  return `https://audio.qurancdn.com/${s}`;
+}
+
 async function fetchWordTimings(juz, recitationId) {
   const map = new Map();
   const pendingLines = new Map();
@@ -804,20 +846,10 @@ async function fetchWordTimings(juz, recitationId) {
           if (timings[i] == null) { usable = false; break; }
         }
       }
-      /* Most recitations return a path relative to audio.qurancdn.com,
-         but Husary and Tablawi return a protocol-relative absolute URL
-         on the everyayah mirror — prefixing those with the CDN host
-         produced a dead URL and silent audio (fixed 2026-11-28). */
-      const rawAudio = String(v.audio.url);
-      const audioUrl = rawAudio.startsWith('//')
-        ? `https:${rawAudio}`
-        : rawAudio.startsWith('http')
-          ? rawAudio
-          : `https://audio.qurancdn.com/${rawAudio}`;
       map.set(v.verse_key, {
         words: usable ? words : null,
         timings: usable ? timings : null,
-        audio: audioUrl,
+        audio: absAudioUrl(v.audio.url),
         page: (typeof v.page_number === 'number' && v.page_number >= 1 && v.page_number <= 604) ? v.page_number : null
       });
     }
@@ -893,7 +925,7 @@ function mushafPageUrl(page) {
    runs every 15s and pauses while the tab is hidden. */
 const S = {
   route: { view: 'home' },
-  section: null, // 'khatma' | 'hifz' — picked on the post-intro choice screen
+  section: null, // 'khatma' | 'hifz' | 'listen' | 'radio' — picked on the post-intro choice screen
   settings: null,
   khatmas: null,
   listError: false,
@@ -1127,19 +1159,24 @@ function renderStats(stats) {
 
 async function renderHome() {
   const app = $('#app');
-  const isHifz = S.section === 'hifz';
+  const secMeta = {
+    khatma: { t: 'خَتْمَة', s: 'ختمة قرآن جماعية تُنظَّم في دقائق: أنشئ الختمة، شاركها بزرار واحد، وكل مشارك يحجز جزءه باسمه فقط — والمتابعة لحظة بلحظة حتى تكتمل.' },
+    hifz: { t: 'حفظ القرآن', s: 'احفظ القرآن آية آية: خطة لنفسك أو حلقة جماعية، ورد يومي، تكرار وتسميع ومراجعة مجدولة.' },
+    listen: { t: 'استماع القرآن', s: 'اختار السورة والشيخ اللي بتحبه، واستمع للتلاوة آية آية — في أي وقت ومكان.' },
+    radio: { t: 'إذاعة القرآن الكريم', s: 'البث المباشر لإذاعة القرآن الكريم من القاهرة — تلاوات وبرامج دينية على مدار الساعة.' }
+  }[S.section] || { t: 'خَتْمَة', s: 'ختمة قرآن جماعية تُنظَّم في دقائق: أنشئ الختمة، شاركها بزرار واحد، وكل مشارك يحجز جزءه باسمه فقط — والمتابعة لحظة بلحظة حتى تكتمل.' };
   app.innerHTML = `
   <div class="main">
     <header class="card pattern-bg home-head">
       <p class="font-quran bismillah">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</p>
-      <h1 class="font-quran">${isHifz ? 'حفظ القرآن' : 'خَتْمَة'}</h1>
-      <p class="sub">${isHifz
-        ? 'احفظ القرآن آية آية: خطة لنفسك أو حلقة جماعية، ورد يومي، تكرار وتسميع ومراجعة مجدولة.'
-        : 'ختمة قرآن جماعية تُنظَّم في دقائق: أنشئ الختمة، شاركها بزرار واحد، وكل مشارك يحجز جزءه باسمه فقط — والمتابعة لحظة بلحظة حتى تكتمل.'}</p>
+      <h1 class="font-quran">${secMeta.t}</h1>
+      <p class="sub">${secMeta.s}</p>
     </header>
     <div class="section-tabs" role="tablist" aria-label="اختر القسم">
       <button type="button" class="section-tab${S.section === 'khatma' ? ' sel' : ''}" onclick="chooseSection('khatma')">ختمة المصحف</button>
       <button type="button" class="section-tab${S.section === 'hifz' ? ' sel' : ''}" onclick="chooseSection('hifz')">حفظ قرآن</button>
+      <button type="button" class="section-tab${S.section === 'listen' ? ' sel' : ''}" onclick="chooseSection('listen')">استماع</button>
+      <button type="button" class="section-tab${S.section === 'radio' ? ' sel' : ''}" onclick="chooseSection('radio')">الإذاعة</button>
     </div>
     <div id="stats-strip"></div>
     <div id="khatma-home">
@@ -1159,8 +1196,12 @@ async function renderHome() {
     </section>
     </div>
     <div id="hifz-root" style="margin-top:1.75rem"></div>
+    <div id="listen-root" style="margin-top:1.75rem"></div>
+    <div id="radio-root" style="margin-top:1.75rem"></div>
   </div>`;
   applySection();
+  renderListenHome();
+  renderRadioHome();
   /* Instant-open cache (Mohamed, 2026-11-28): paint the last data this
      device saw right away; the jobs below always refresh it from the
      server, so what is painted first is never the final word. */
@@ -1505,7 +1546,9 @@ function maybeShowChoice() {
   }
 }
 function chooseSection(sec) {
-  S.section = sec === 'hifz' ? 'hifz' : 'khatma';
+  S.section = ['hifz', 'listen', 'radio'].includes(sec) ? sec : 'khatma';
+  stopListen();
+  stopRadio();
   document.body.style.overflow = '';
   const c = document.getElementById('choice-screen');
   if (c) { c.classList.add('hide'); setTimeout(() => c.classList.add('hidden'), 700); }
@@ -1513,12 +1556,15 @@ function chooseSection(sec) {
   scrollTopSoon();
 }
 function applySection() {
-  const kh = document.getElementById('khatma-home');
-  const hz = document.getElementById('hifz-root');
-  if (!kh || !hz) return;
-  if (S.section === 'hifz') { kh.style.display = 'none'; hz.style.display = ''; }
-  else if (S.section === 'khatma') { kh.style.display = ''; hz.style.display = 'none'; }
-  else { kh.style.display = ''; hz.style.display = ''; }
+  const roots = { khatma: 'khatma-home', hifz: 'hifz-root', listen: 'listen-root', radio: 'radio-root' };
+  /* No section picked (?go=1 landing): khatma + hifz both show, as
+     before; listen/radio stay one tap away on the tabs. */
+  const showBoth = !S.section;
+  for (const [sec, id] of Object.entries(roots)) {
+    const el = document.getElementById(id);
+    if (!el) continue;
+    el.style.display = (S.section === sec || (showBoth && (sec === 'khatma' || sec === 'hifz'))) ? '' : 'none';
+  }
 }
 (function initIntro() {
   const el = document.getElementById('intro');
@@ -2065,6 +2111,8 @@ function setReciter(id) {
 }
 
 function openReader(juz, opts = {}) {
+  stopListen();
+  stopRadio();
   if (R.engine) { R.engine.destroy(); R.engine = null; }
   Object.assign(R, {
     open: true, juz, part: opts.hifz ? null : (S.khatma?.parts.find(p => p.juz === juz) ?? null),
@@ -3036,6 +3084,210 @@ function statusText() {
     ? 'سيبدأ التشغيل من علامة وقوفك'
     : 'تلاوة متصلة بلا فواصل — والصفحة تقلب مع التلاوة';
 }
+/* ---------- Listen to a full surah (Mohamed, 2026-11-29) ----------
+   Pick a reciter + a surah and just listen: ayahs play one after
+   another from the same Quran.com audio the reader uses. Its own
+   <audio> element, kept apart from the reader engine; opening the
+   reader or switching sections stops it, and it stops the radio. */
+const SURAHS = ['الفاتحة','البقرة','آل عمران','النساء','المائدة','الأنعام','الأعراف','الأنفال','التوبة','يونس','هود','يوسف','الرعد','إبراهيم','الحجر','النحل','الإسراء','الكهف','مريم','طه','الأنبياء','الحج','المؤمنون','النور','الفرقان','الشعراء','النمل','القصص','العنكبوت','الروم','لقمان','السجدة','الأحزاب','سبأ','فاطر','يس','الصافات','ص','الزمر','غافر','فصلت','الشورى','الزخرف','الدخان','الجاثية','الأحقاف','محمد','الفتح','الحجرات','ق','الذاريات','الطور','النجم','القمر','الرحمن','الواقعة','الحديد','المجادلة','الحشر','الممتحنة','الصف','الجمعة','المنافقون','التغابن','الطلاق','التحريم','الملك','القلم','الحاقة','المعارج','نوح','الجن','المزمل','المدثر','القيامة','الإنسان','المرسلات','النبأ','النازعات','عبس','التكوير','الانفطار','المطففين','الانشقاق','البروج','الطارق','الأعلى','الغاشية','الفجر','البلد','الشمس','الليل','الضحى','الشرح','التين','العلق','القدر','البينة','الزلزلة','العاديات','القارعة','التكاثر','العصر','الهمزة','الفيل','قريش','الماعون','الكوثر','الكافرون','النصر','المسد','الإخلاص','الفلق','الناس'];
+const LS = {
+  surah: Number(localStorage.getItem('khatma:listenSurah')) || 1,
+  reciter: Number(localStorage.getItem('khatma:listenReciter')) || 7,
+  ayahs: null, idx: -1, playing: false, loading: false, audio: null
+};
+function listenReciterOptions() {
+  return RECITERS.map(r => `<option value="${r.id}" ${r.id === LS.reciter ? 'selected' : ''}>${r.name}</option>`).join('');
+}
+function renderListenHome() {
+  const el = document.getElementById('listen-root');
+  if (!el) return;
+  el.innerHTML = `
+    <section class="card" aria-label="استماع القرآن">
+      <h2 class="h-lg">استمع لسورة كاملة</h2>
+      <p class="sm dim" style="margin-top:0.25rem">اختار الشيخ والسورة، والتلاوة هتمشي آية آية لوحدها.</p>
+      <label class="lbl" for="l-reciter" style="margin-top:0.75rem">المقرئ</label>
+      <select id="l-reciter" class="inp" onchange="setListenReciter(Number(this.value))">${listenReciterOptions()}</select>
+      <label class="lbl" for="l-surah" style="margin-top:0.75rem">السورة</label>
+      <select id="l-surah" class="inp" onchange="setListenSurah(Number(this.value))">${SURAHS.map((n, i) => `<option value="${i + 1}" ${LS.surah === i + 1 ? 'selected' : ''}>${arNum(i + 1)} — سورة ${n}</option>`).join('')}</select>
+      <button type="button" class="btn btn-acc btn-pad" style="margin-top:1rem;width:100%" onclick="loadListenSurah(false)">تشغيل السورة</button>
+      <p id="l-err" class="err-text" style="margin-top:0.5rem"></p>
+    </section>
+    <section class="card hidden" id="l-player" style="margin-top:1.25rem" aria-label="مشغل الاستماع">
+      <h2 class="h-lg" id="l-now">—</h2>
+      <p class="sm dim" id="l-count" style="margin-top:0.25rem"></p>
+      <div class="listen-controls">
+        <button type="button" class="btn btn-ghost btn-pad" onclick="listenPrev()">السابق</button>
+        <button type="button" class="play-btn" id="l-play" onclick="toggleListen()" aria-label="تشغيل أو إيقاف مؤقت"></button>
+        <button type="button" class="btn btn-ghost btn-pad" onclick="listenNext()">التالي</button>
+      </div>
+      <div id="l-list" class="listen-list"></div>
+    </section>`;
+  renderListenState();
+}
+function setListenReciter(id) {
+  LS.reciter = id;
+  localStorage.setItem('khatma:listenReciter', String(id));
+  if (LS.ayahs) loadListenSurah(true);
+}
+function setListenSurah(n) {
+  LS.surah = n;
+  localStorage.setItem('khatma:listenSurah', String(n));
+}
+async function fetchSurahAyahs(surah, recId) {
+  const base = `https://api.quran.com/api/v4/verses/by_chapter/${surah}?audio=${recId}&words=false&fields=text_uthmani&per_page=50`;
+  const first = await (await fetch(`${base}&page=1`)).json();
+  let verses = first.verses || [];
+  const pages = (first.pagination && first.pagination.total_pages) || 1;
+  for (let p = 2; p <= pages; p++) {
+    const d = await (await fetch(`${base}&page=${p}`)).json();
+    verses = verses.concat(d.verses || []);
+  }
+  let texts = verses.map(v => v.text_uthmani || '');
+  if (!texts[0]) {
+    try {
+      const t = await (await fetch(`https://api.alquran.cloud/v1/surah/${surah}`)).json();
+      texts = (t.data.ayahs || []).map(a => a.text);
+    } catch (e) { /* the text list is decorative — audio still plays */ }
+  }
+  return verses.map((v, i) => ({ n: v.verse_number, text: texts[i] || '', audio: v.audio ? absAudioUrl(v.audio.url) : null }));
+}
+function listenEl() {
+  if (!LS.audio) {
+    LS.audio = new Audio();
+    LS.audio.addEventListener('ended', () => {
+      if (LS.ayahs && LS.idx < LS.ayahs.length - 1) playListenAt(LS.idx + 1);
+      else { LS.playing = false; renderListenState(); }
+    });
+    LS.audio.addEventListener('play', () => { LS.playing = true; renderListenState(); });
+    LS.audio.addEventListener('pause', () => { LS.playing = false; renderListenState(); });
+  }
+  return LS.audio;
+}
+async function loadListenSurah(keepIdx) {
+  const err = document.getElementById('l-err');
+  if (err) err.textContent = '';
+  const keep = keepIdx ? LS.idx : -1;
+  LS.loading = true;
+  renderListenState();
+  try {
+    LS.ayahs = await fetchSurahAyahs(LS.surah, LS.reciter);
+    renderListenPlayer();
+    playListenAt(keep >= 0 && keep < LS.ayahs.length ? keep : 0);
+  } catch (e) {
+    if (err) err.textContent = 'تعذّر تحميل السورة — تأكد من النت وحاول تاني';
+  }
+  LS.loading = false;
+  renderListenState();
+}
+function playListenAt(i) {
+  if (!LS.ayahs || i < 0 || i >= LS.ayahs.length) return;
+  stopRadio();
+  const ay = LS.ayahs[i];
+  if (!ay.audio) { if (i < LS.ayahs.length - 1) playListenAt(i + 1); return; }
+  LS.idx = i;
+  const a = listenEl();
+  a.src = ay.audio;
+  a.play().catch(() => {});
+  renderListenState();
+  const row = document.getElementById(`la-${i}`);
+  if (row) row.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+function toggleListen() {
+  if (!LS.ayahs) { loadListenSurah(false); return; }
+  const a = listenEl();
+  if (LS.playing) a.pause();
+  else if (LS.idx < 0) playListenAt(0);
+  else { stopRadio(); a.play().catch(() => {}); }
+}
+function listenNext() { if (LS.ayahs && LS.idx < LS.ayahs.length - 1) playListenAt(LS.idx + 1); }
+function listenPrev() { if (LS.ayahs && LS.idx > 0) playListenAt(LS.idx - 1); }
+function stopListen() {
+  if (LS.audio) LS.audio.pause();
+  LS.playing = false;
+}
+function renderListenPlayer() {
+  const p = document.getElementById('l-player');
+  if (!p || !LS.ayahs) return;
+  p.classList.remove('hidden');
+  document.getElementById('l-list').innerHTML = LS.ayahs.map((a, i) =>
+    `<button type="button" class="listen-ayah" id="la-${i}" onclick="playListenAt(${i})"><span class="la-num">${arNum(a.n)}</span><span class="font-quran la-txt">${esc(a.text)}</span></button>`).join('');
+  renderListenState();
+}
+function renderListenState() {
+  const now = document.getElementById('l-now');
+  if (!now) return;
+  if (LS.loading) now.textContent = 'جارٍ تحميل السورة…';
+  else if (LS.ayahs && LS.idx >= 0) {
+    now.textContent = `سورة ${SURAHS[LS.surah - 1]} — الآية ${arNum(LS.ayahs[LS.idx].n)}`;
+    const c = document.getElementById('l-count');
+    if (c) c.textContent = `الآية ${arNum(LS.idx + 1)} من ${arNum(LS.ayahs.length)} — بصوت ${currentListenReciterName()}`;
+  }
+  const pb = document.getElementById('l-play');
+  if (pb) pb.innerHTML = playIcon(LS.playing);
+  document.querySelectorAll('.listen-ayah').forEach((row, i) => row.classList.toggle('on', i === LS.idx));
+}
+function currentListenReciterName() {
+  const r = RECITERS.find(x => x.id === LS.reciter);
+  return r ? r.name : '';
+}
+
+/* ---------- Live radio: إذاعة القرآن الكريم من القاهرة ----------
+   The station's public stream (radiojar relay, the same one the
+   station's listener sites use). Play re-sets the src so the
+   listener joins the live edge; stop drops the src entirely so
+   no data keeps downloading in the background. */
+const RADIO_URL = 'https://stream.radiojar.com/8s5u5tpdtwzuv';
+const RD = { audio: null, on: false };
+function renderRadioHome() {
+  const el = document.getElementById('radio-root');
+  if (!el) return;
+  el.innerHTML = `
+    <section class="card radio-card" aria-label="إذاعة القرآن الكريم">
+      <span class="live-badge"><span class="live-dot"></span> بث مباشر</span>
+      <h2 class="h-lg" style="margin-top:0.75rem">إذاعة القرآن الكريم</h2>
+      <p class="sm dim" style="margin-top:0.25rem">من القاهرة — تلاوات وبرامج دينية على مدار الساعة.</p>
+      <button type="button" class="btn btn-acc btn-pad" id="rd-btn" style="margin-top:1rem;width:100%" onclick="toggleRadio()">تشغيل البث</button>
+      <p class="sm" id="rd-status" style="margin-top:0.75rem"></p>
+    </section>`;
+}
+function radioEl() {
+  if (!RD.audio) {
+    RD.audio = new Audio();
+    RD.audio.preload = 'none';
+    RD.audio.addEventListener('playing', () => renderRadioState('البث شغال الآن — استمتع بالتلاوة'));
+    RD.audio.addEventListener('waiting', () => renderRadioState('جارٍ الاتصال بالبث…'));
+    RD.audio.addEventListener('error', () => {
+      if (!RD.on) return;
+      RD.on = false;
+      renderRadioState('تعذّر تشغيل البث — تأكد من النت وحاول تاني');
+    });
+  }
+  return RD.audio;
+}
+function toggleRadio() {
+  if (RD.on) { stopRadio(); return; }
+  stopListen();
+  const a = radioEl();
+  RD.on = true;
+  a.src = RADIO_URL;
+  a.play().catch(() => { RD.on = false; renderRadioState('تعذّر تشغيل البث — حاول تاني'); });
+  renderRadioState('جارٍ الاتصال بالبث…');
+}
+function stopRadio() {
+  if (!RD.audio) { RD.on = false; return; }
+  RD.on = false;
+  RD.audio.pause();
+  RD.audio.removeAttribute('src');
+  RD.audio.load();
+  renderRadioState('');
+}
+function renderRadioState(msg) {
+  const b = document.getElementById('rd-btn');
+  if (b) b.textContent = RD.on ? 'إيقاف البث' : 'تشغيل البث';
+  const s = document.getElementById('rd-status');
+  if (s && msg !== undefined) s.textContent = msg;
+}
+
 /* Sets the big status line; if the text is wider than its slot it
    gets the marquee slide instead of being cut off (Mohamed). */
 function setMarqueeText(el, text) {
