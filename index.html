@@ -654,7 +654,7 @@ ul { padding: 0; list-style: none; }
    ================================================================ */
 const API_URL = 'https://script.google.com/macros/s/AKfycbwZVLvvTJwtZeqvyiuQXjdwT9WZajSdgAZhaNO2WVWRGPx55gRSCXbReYcCcWkiC58gUQ/exec';
 const MUSHAF_IMG_BASE = 'https://cdn.jsdelivr.net/gh/GovarJabbar/Quran-PNG@master';
-const SITE_BUILD = '20261129-29';
+const SITE_BUILD = '20261129-30';
 /* Self-update guard: a phone may keep showing a cached copy of an
    older build (an old tab or a restored session — the old design
    appears until a manual refresh). Quietly ask the server for the
@@ -2599,7 +2599,9 @@ function turnToPage(page) {
     return;
   }
   renderReaderPage();
+  const ldTicket = ldBegin('جارٍ تحميل صفحة المصحف…');
   ensurePageImg(clamped).then(ok => {
+    ldEnd(ldTicket);
     if (!R.open || R.curPage !== clamped) return;
     if (ok) {
       R.displayPage = clamped;
@@ -2623,7 +2625,9 @@ function retryPageImg() {
   pageImgCache.delete(page);
   R.imgError = false;
   renderReaderPage();
+  const ldTicket = ldBegin('جارٍ تحميل صفحة المصحف…');
   ensurePageImg(page).then(ok => {
+    ldEnd(ldTicket);
     if (!R.open) return;
     if (ok) { renderReaderPage(); prefetchNextPage(); }
     else { R.imgError = true; renderReaderPage(); }
@@ -2633,7 +2637,9 @@ function retryPending() {
   const target = R.curPage;
   R.pendingError = false;
   renderReaderPage();
+  const ldTicket = ldBegin('جارٍ تحميل صفحة المصحف…');
   ensurePageImg(target).then(ok => {
+    ldEnd(ldTicket);
     if (!R.open || R.curPage !== target) return;
     if (ok) {
       R.displayPage = target;
