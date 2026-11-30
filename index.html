@@ -724,7 +724,7 @@ ul { padding: 0; list-style: none; }
    ================================================================ */
 const API_URL = 'https://script.google.com/macros/s/AKfycbwZVLvvTJwtZeqvyiuQXjdwT9WZajSdgAZhaNO2WVWRGPx55gRSCXbReYcCcWkiC58gUQ/exec';
 const MUSHAF_IMG_BASE = 'https://cdn.jsdelivr.net/gh/GovarJabbar/Quran-PNG@master';
-const SITE_BUILD = '20261130-45';
+const SITE_BUILD = '20261130-46';
 /* Self-update guard: a phone may keep showing a cached copy of an
    older build (an old tab or a restored session — the old design
    appears until a manual refresh). Quietly ask the server for the
@@ -5155,7 +5155,7 @@ function hifzToggleTasmii() {
    revealed and a correction card shows what was said vs the correct
    word. It never judges voice, pronunciation or tajwid — only the
    words themselves. */
-const TS = { active: false, rec: null, surah: 0, ayah: 0, wi: 0, err: null, heard: '', done: false };
+const TS = { active: false, rec: null, surah: 0, ayah: 0, wi: 0, err: null, heard: '', done: false, stream: null, list: null, P: 0, q: 0, finalTok: [], interimTok: [], finalsSeen: 0, gapPending: false, anyMatch: false, dup: 0, sessionStartP: 0 };
 function normAr(w) {
   return (w || '')
     .replace(/[ً-ٟۖ-ۭ]/g, '')
@@ -5230,15 +5230,61 @@ function tasmeeStart() {
   if (!list.length) { TS.err = { kind: 'nodata' }; renderTasmee(); renderReaderChrome(); return; }
   const first = list.find(e => !hz.revealed.has(e.idx)) || list[0];
   TS.surah = first.a.surah; TS.ayah = first.a.ayah; TS.wi = 0;
+  tasmeeBuildStream();
+  const startItem = TS.stream.find(s => s.idx === first.idx);
+  TS.P = startItem ? TS.stream.indexOf(startItem) : 0;
+  TS.sessionStartP = TS.P; TS.q = 0; TS.finalTok = []; TS.interimTok = []; TS.finalsSeen = 0; TS.gapPending = false; TS.anyMatch = false; TS.dup = 0;
+  tasmeeSyncPos();
   TS.active = true;
   tasmeeRecStart();
   if (first.a.page != null && R.displayPage != null && first.a.page !== R.displayPage) turnToPage(first.a.page);
   renderTasmee();
   renderReaderChrome();
 }
+/* ---------- Matcher v2: continuous alignment (build -46) ----------
+   Mohamed's report on -45: reciting a whole ayah, or flowing across
+   ayahs in one breath, kept breaking the correction. The old matcher
+   judged each FINAL chunk in isolation with zero tolerance, while
+   Chrome's Arabic ASR merges words, splits them, echoes a word at
+   chunk seams, and — worst — eats words whenever the recognizer
+   silently restarts mid-recitation. V2 keeps ONE expected word stream
+   for the whole wird and aligns the heard stream (finals + interims,
+   so ayahs reveal live as they are completed) against it:
+   exact / merged-pair / split-pair / repeated-word are absorbed;
+   a mistake is only called when the words AFTER it confirm it (the
+   stream resumes at the next expected word or the one after) — a
+   wrong word (esp. an ayah ending) or a skipped word stops him with
+   the correction card, exactly as he asked. After a recognizer
+   restart, one silent resync is allowed so ASR-eaten words do not
+   become false accusations. Words only — never voice or tajwid. */
+function tasmeeTokens(text) {
+  return (text || '').split(/\s+/).map(normAr).filter(Boolean);
+}
+function tasmeeBuildStream() {
+  const list = tasmeeList();
+  const stream = [];
+  list.forEach((entry, li) => {
+    const words = tasmeeWordsOf(entry.a);
+    const raws = tasmeeRawWordsOf(entry.a);
+    words.forEach((w, wi) => stream.push({ w, raw: raws[wi] || w, li, idx: entry.idx, surah: entry.a.surah, ayah: entry.a.ayah, wi, last: wi === words.length - 1, text: entry.a.text || '' }));
+  });
+  TS.list = list;
+  TS.stream = stream;
+}
+function tasmeeSyncPos() {
+  if (!TS.stream || !TS.stream.length) return;
+  const it = TS.stream[Math.min(TS.P, TS.stream.length - 1)];
+  if (it) { TS.surah = it.surah; TS.ayah = it.ayah; TS.wi = it.wi; }
+}
+function tasmeeEqConcat(h, e1, e2) {
+  const forms = new Set();
+  tasmeeForms(e1).forEach(f1 => tasmeeForms(e2).forEach(f2 => forms.add(f1 + f2)));
+  return forms.has(h) || forms.has(tasmeeStripClitic(h));
+}
 function tasmeeRecStart() {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR || !TS.active) return;
+  TS.finalsSeen = 0;
   const rec = new SR();
   rec.lang = 'ar-SA';
   rec.continuous = true;
@@ -5246,12 +5292,21 @@ function tasmeeRecStart() {
   rec.maxAlternatives = 1;
   rec.onresult = e => {
     if (!TS.active || TS.err) return;
-    for (let i = e.resultIndex; i < e.results.length; i++) {
+    let finals = 0;
+    let interimText = '';
+    for (let i = 0; i < e.results.length; i++) {
       const r = e.results[i];
       const t = (r && r[0] && r[0].transcript) || '';
-      if (r.isFinal) tasmeeOnFinal(t);
-      else { TS.heard = t; const h = document.getElementById('r-tasmee-heard'); if (h) h.textContent = t; }
-      if (TS.err || !TS.active) break;
+      if (r.isFinal) { finals++; if (finals > TS.finalsSeen) TS.finalTok.push(...tasmeeTokens(t)); }
+      else interimText = t;
+    }
+    TS.finalsSeen = finals;
+    TS.interimTok = tasmeeTokens(interimText);
+    if (interimText) TS.heard = interimText;
+    tasmeeAlign();
+    if (TS.active && !TS.err && !interimText) {
+      const h = document.getElementById('r-tasmee-heard');
+      if (h) h.textContent = TS.heard || '';
     }
   };
   rec.onerror = e => {
@@ -5263,61 +5318,100 @@ function tasmeeRecStart() {
     }
   };
   rec.onend = () => {
-    if (TS.active && !TS.err) window.setTimeout(() => { if (TS.active && !TS.err && TS.rec === rec) { try { rec.start(); } catch {} } }, 350);
+    if (TS.active && !TS.err) window.setTimeout(() => { if (TS.active && !TS.err && TS.rec === rec) { TS.finalsSeen = 0; TS.gapPending = true; try { rec.start(); } catch {} } }, 350);
   };
   TS.rec = rec;
   try { rec.start(); } catch {}
 }
-function tasmeeOnFinal(text) {
-  if (!TS.active || TS.err) return;
-  let spoken = (text || '').split(/\s+/).map(normAr).filter(Boolean);
+function tasmeeAlign() {
+  if (!TS.active || TS.err || !TS.stream) return;
+  const heard = TS.finalTok.concat(TS.interimTok);
+  if (heard.length < TS.q) TS.q = heard.length;
+  /* Align finals fully; from the interim take everything except the
+     last, still-unstable token. */
+  const limit = TS.finalTok.length + Math.max(0, TS.interimTok.length - 1);
+  let moved = false;
   let guard = 0;
-  while (spoken.length && guard++ < 300) {
-    const { list, pos } = tasmeePos();
-    if (pos < 0) return;
-    const entry = list[pos];
-    const words = tasmeeWordsOf(entry.a);
-    if (TS.wi >= words.length) { tasmeeAyahDone(list, pos); if (TS.done) return; continue; }
-    const exp = words[TS.wi];
-    const w = spoken[0];
-    if (tasmeeWordEq(w, exp)) { spoken.shift(); TS.wi++; continue; }
-    if (spoken.length > 1 && tasmeeWordEq(spoken[0] + spoken[1], exp)) { spoken.splice(0, 2); TS.wi++; continue; }
-    if (TS.wi + 1 < words.length && tasmeeWordEq(w, words[TS.wi + 1])) { tasmeeCorrection(entry, TS.wi, null); return; }
-    tasmeeCorrection(entry, TS.wi, w);
-    return;
-  }
-  /* The recitation may END exactly on an ayah boundary — complete any
-     ayah whose words are all matched even with nothing spoken left. */
-  let guard2 = 0;
-  while (!TS.err && !TS.done && guard2++ < 50) {
-    const { list, pos } = tasmeePos();
-    if (pos < 0) break;
-    if (TS.wi >= tasmeeWordsOf(list[pos].a).length) { tasmeeAyahDone(list, pos); continue; }
+  const conf = (tok, item) => tok !== undefined && !!item && tasmeeWordEq(tok, item.w);
+  while (TS.q < limit && TS.P < TS.stream.length && guard++ < 400) {
+    const E = TS.stream[TS.P];
+    const N = TS.stream[TS.P + 1];
+    const N2 = TS.stream[TS.P + 2];
+    const H = heard[TS.q];
+    const H1 = heard[TS.q + 1];
+    const H2 = heard[TS.q + 2];
+    if (tasmeeWordEq(H, E.w)) {
+      TS.P++; TS.q++; TS.anyMatch = true; TS.gapPending = false; TS.dup = 0; moved = true;
+      if (E.last) tasmeeStreamAyahDone(E);
+      if (TS.done || TS.err) return;
+      continue;
+    }
+    if (N && tasmeeEqConcat(H, E.w, N.w)) {
+      TS.P += 2; TS.q++; TS.anyMatch = true; TS.gapPending = false; TS.dup = 0; moved = true;
+      if (N.last) tasmeeStreamAyahDone(N);
+      if (TS.done || TS.err) return;
+      continue;
+    }
+    if (H1 !== undefined && tasmeeWordEq(H + H1, E.w)) {
+      TS.P++; TS.q += 2; TS.anyMatch = true; TS.gapPending = false; TS.dup = 0; moved = true;
+      if (E.last) tasmeeStreamAyahDone(E);
+      if (TS.done || TS.err) return;
+      continue;
+    }
+    const PV = TS.stream[TS.P - 1];
+    if (PV && TS.dup < 2 && tasmeeWordEq(H, PV.w)) { TS.q++; TS.dup++; continue; }
+    if (!TS.anyMatch && TS.P === TS.sessionStartP) {
+      let jumped = false;
+      for (let j = 1; j <= 3 && TS.q + j < heard.length; j++) {
+        if (tasmeeWordEq(heard[TS.q + j], E.w)) { TS.q += j; jumped = true; break; }
+      }
+      if (jumped) continue;
+    }
+    /* Stall. Confirmed patterns only — anything else waits for more
+       words instead of accusing him mid-breath. */
+    if (conf(H, N) && (H1 === undefined || conf(H1, N2))) {
+      /* The next expected word was skipped (or eaten by a restart). */
+      if (TS.gapPending) { TS.P++; TS.gapPending = false; continue; }
+      tasmeeCorrection(E, null); return;
+    }
+    if (conf(H1, N) && (H2 === undefined || conf(H2, N2))) {
+      /* A wrong word where E belongs, then the stream resumes. */
+      tasmeeCorrection(E, H); return;
+    }
+    if (conf(H1, E) && (H2 === undefined || conf(H2, N))) {
+      /* An extra word inserted before E. */
+      tasmeeCorrection(E, H); return;
+    }
+    if (conf(H, N2) && conf(H1, TS.stream[TS.P + 3])) {
+      /* Two words skipped (or eaten by a restart). */
+      if (TS.gapPending) { TS.P += 2; TS.gapPending = false; continue; }
+      tasmeeCorrection(E, null); return;
+    }
     break;
   }
-  if (!TS.err) renderTasmee();
+  tasmeeSyncPos();
+  if (moved) renderTasmee();
 }
-function tasmeeAyahDone(list, pos) {
+function tasmeeStreamAyahDone(item) {
   const hz = R.hifz;
-  const entry = list[pos];
-  if (hz && !hz.revealed.has(entry.idx)) { hz.revealed.add(entry.idx); renderReaderOverlay(); }
-  const next = list[pos + 1];
-  if (!next) {
+  if (hz && !hz.revealed.has(item.idx)) { hz.revealed.add(item.idx); renderReaderOverlay(); }
+  if (TS.P >= TS.stream.length) {
     tasmeeHaltRec();
     TS.done = true;
     try { navigator.vibrate && navigator.vibrate(60); } catch {}
     renderTasmee(); renderReaderChrome();
     return;
   }
-  TS.surah = next.a.surah; TS.ayah = next.a.ayah; TS.wi = 0;
-  if (next.a.page != null && R.displayPage != null && next.a.page !== R.displayPage) turnToPage(next.a.page);
+  const next = TS.stream[TS.P];
+  const list = TS.list || tasmeeList();
+  const entry = list[next.li];
+  if (entry && entry.a.page != null && R.displayPage != null && entry.a.page !== R.displayPage) turnToPage(entry.a.page);
 }
-function tasmeeCorrection(entry, wiIdx, heard) {
+function tasmeeCorrection(item, heardTok) {
   tasmeeHaltRec();
   const hz = R.hifz;
-  if (hz && !hz.revealed.has(entry.idx)) { hz.revealed.add(entry.idx); renderReaderOverlay(); }
-  const exp = tasmeeRawWordsOf(entry.a)[wiIdx] || '';
-  TS.err = { kind: 'wrong', surah: entry.a.surah, ayah: entry.a.ayah, exp, heard, text: entry.a.text || '', idx: entry.idx };
+  if (hz && !hz.revealed.has(item.idx)) { hz.revealed.add(item.idx); renderReaderOverlay(); }
+  TS.err = { kind: 'wrong', surah: item.surah, ayah: item.ayah, exp: item.raw, heard: heardTok, text: item.text, idx: item.idx };
   try { navigator.vibrate && navigator.vibrate([90, 50, 90]); } catch {}
   renderTasmee();
   renderReaderChrome();
@@ -5325,18 +5419,24 @@ function tasmeeCorrection(entry, wiIdx, heard) {
 function tasmeeResume(mode) {
   const err = TS.err;
   if (!err || err.kind !== 'wrong') return;
-  const { list, pos } = tasmeePos();
+  tasmeeBuildStream();
   TS.err = null;
+  let target = null;
   if (mode === 'again') {
     const hz = R.hifz;
     if (hz) { hz.revealed.delete(err.idx); renderReaderOverlay(); }
-    TS.surah = err.surah; TS.ayah = err.ayah; TS.wi = 0;
+    target = TS.stream.find(s => s.idx === err.idx) || null;
   } else {
-    const next = pos >= 0 ? list[pos + 1] : null;
-    if (!next) { TS.done = true; renderTasmee(); renderReaderChrome(); return; }
-    TS.surah = next.a.surah; TS.ayah = next.a.ayah; TS.wi = 0;
-    if (next.a.page != null && R.displayPage != null && next.a.page !== R.displayPage) turnToPage(next.a.page);
+    const at = TS.stream.findIndex(s => s.idx === err.idx);
+    target = at >= 0 ? (TS.stream.slice(at + 1).find(s => s.idx !== err.idx) || null) : null;
   }
+  if (!target) { TS.done = true; renderTasmee(); renderReaderChrome(); return; }
+  TS.P = TS.stream.indexOf(target);
+  TS.sessionStartP = TS.P; TS.q = 0; TS.finalTok = []; TS.interimTok = []; TS.finalsSeen = 0; TS.gapPending = false; TS.anyMatch = false; TS.dup = 0;
+  tasmeeSyncPos();
+  const list = TS.list || tasmeeList();
+  const entry = list[target.li];
+  if (entry && entry.a.page != null && R.displayPage != null && entry.a.page !== R.displayPage) turnToPage(entry.a.page);
   TS.active = true;
   tasmeeRecStart();
   renderTasmee();
