@@ -724,7 +724,7 @@ ul { padding: 0; list-style: none; }
    ================================================================ */
 const API_URL = 'https://script.google.com/macros/s/AKfycbwZVLvvTJwtZeqvyiuQXjdwT9WZajSdgAZhaNO2WVWRGPx55gRSCXbReYcCcWkiC58gUQ/exec';
 const MUSHAF_IMG_BASE = 'https://cdn.jsdelivr.net/gh/GovarJabbar/Quran-PNG@master';
-const SITE_BUILD = '20261130-48';
+const SITE_BUILD = '20261130-49';
 /* Self-update guard: a phone may keep showing a cached copy of an
    older build (an old tab or a restored session — the old design
    appears until a manual refresh). Quietly ask the server for the
@@ -5158,7 +5158,7 @@ function hifzToggleTasmii() {
    revealed and a correction card shows what was said vs the correct
    word. It never judges voice, pronunciation or tajwid — only the
    words themselves. */
-const TS = { active: false, rec: null, surah: 0, ayah: 0, wi: 0, err: null, heard: '', done: false, stream: null, list: null, P: 0, q: 0, finalTok: [], interimTok: [], finalsSeen: 0, gapPending: false, anyMatch: false, dup: 0, sessionStartP: 0, lastOk: null, suspect: null, suspectTimer: null, heardFinalRaw: '', heardInterimRaw: '' };
+const TS = { active: false, rec: null, surah: 0, ayah: 0, wi: 0, err: null, heard: '', done: false, stream: null, list: null, P: 0, q: 0, finalTok: [], interimTok: [], finalsSeen: 0, gapPending: false, anyMatch: false, dup: 0, sessionStartP: 0, lastOk: null, suspect: null, suspectTimer: null, heardFinalRaw: '', heardInterimRaw: '', audioEl: null };
 function normAr(w) {
   return (w || '')
     .replace(/[ً-ٟۖ-ۭ]/g, '')
@@ -5237,6 +5237,7 @@ function tasmeeSuspectTick() {
 }
 function tasmeeStop() {
   tasmeeHaltRec();
+  tasmeeStopCorrectAudio();
   TS.lastOk = null;
   TS.err = null;
   TS.done = false;
@@ -5551,10 +5552,31 @@ function tasmeeCorrection(item, heardTok) {
   try { navigator.vibrate && navigator.vibrate([90, 50, 90]); } catch {}
   renderTasmee();
   renderReaderChrome();
+  tasmeePlayCorrect();
+}
+/* On a correction, play the ayah as the chosen reciter reads it, so
+   Mohamed hears the right words in the reciter's voice (his request,
+   2026-11-30). Recognition is already halted at this point, so the
+   playback cannot feed back into the matcher. */
+function tasmeePlayCorrect() {
+  if (!TS.err || TS.err.kind !== 'wrong') return;
+  const list = TS.list || tasmeeList();
+  const entry = (list || []).find(e => e.idx === TS.err.idx);
+  const url = entry && entry.a ? entry.a.audio : null;
+  if (!url) return;
+  try {
+    if (!TS.audioEl) TS.audioEl = new Audio();
+    TS.audioEl.src = url;
+    TS.audioEl.play().catch(() => {});
+  } catch {}
+}
+function tasmeeStopCorrectAudio() {
+  if (TS.audioEl) { try { TS.audioEl.pause(); } catch {} }
 }
 function tasmeeResume(mode) {
   const err = TS.err;
   if (!err || err.kind !== 'wrong') return;
+  tasmeeStopCorrectAudio();
   tasmeeBuildStream();
   TS.err = null;
   let target = null;
@@ -5608,6 +5630,7 @@ function renderTasmee() {
       <p class="font-quran" style="margin-top:0.5rem;font-size:16px;line-height:2">﴿${esc(e.text)}﴾</p>
       <div class="tb-btns">
         <button type="button" class="tb-main" onclick="tasmeeResume('again')">أعيد الآية دي</button>
+        <button type="button" class="tb-alt" onclick="tasmeePlayCorrect()">🔊 اسمع الصح</button>
         <button type="button" class="tb-alt" onclick="tasmeeResume('next')">الآية اللي بعدها</button>
         <button type="button" class="tb-alt" onclick="tasmeeStop()">اقفل</button>
       </div>`;
