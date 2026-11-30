@@ -390,6 +390,22 @@ ul { padding: 0; list-style: none; }
   z-index: 30; display: flex; align-items: center; gap: 0.5rem;
   border-radius: 1rem; background: rgba(0,0,0,0.7); padding: 0.5rem 0.75rem; color: #fff;
 }
+/* Live tasmee' banner: listening status + correction card. Lives
+   inside .reader in BOTH modes, anchored above the bottom bar like
+   the hifz broken-audio notice, and never fades with the big-mode
+   chrome — a correction stays until the reader acts on it. */
+.tasmee-banner {
+  position: absolute; left: 0.75rem; right: 0.75rem; z-index: 46;
+  bottom: calc(5.25rem + env(safe-area-inset-bottom, 0px));
+  border-radius: 1rem; padding: 0.75rem; color: #fff;
+  background: rgba(9, 46, 30, 0.95); border: 1px solid var(--gold);
+  box-shadow: 0 10px 30px rgba(0,0,0,0.35);
+}
+.tasmee-banner.err { background: rgba(74, 16, 16, 0.96); border-color: #e5a13d; }
+.tasmee-banner .tb-btns { display: flex; gap: 0.5rem; margin-top: 0.625rem; flex-wrap: wrap; }
+.tasmee-banner .tb-btns button { flex: 1 1 auto; min-height: 2.75rem; border-radius: 999px; font-weight: 800; font-size: 14px; padding: 0.5rem 0.75rem; }
+.tb-main { background: var(--gold); color: #231a04; }
+.tb-alt { background: rgba(255,255,255,0.16); color: #fff; }
 .big-bottombar {
   position: absolute; left: 0; right: 0; bottom: 0; z-index: 30;
   display: flex; align-items: center; gap: 0.5rem;
@@ -708,7 +724,7 @@ ul { padding: 0; list-style: none; }
    ================================================================ */
 const API_URL = 'https://script.google.com/macros/s/AKfycbwZVLvvTJwtZeqvyiuQXjdwT9WZajSdgAZhaNO2WVWRGPx55gRSCXbReYcCcWkiC58gUQ/exec';
 const MUSHAF_IMG_BASE = 'https://cdn.jsdelivr.net/gh/GovarJabbar/Quran-PNG@master';
-const SITE_BUILD = '20261130-44';
+const SITE_BUILD = '20261130-45';
 /* Self-update guard: a phone may keep showing a cached copy of an
    older build (an old tab or a restored session — the old design
    appears until a manual refresh). Quietly ask the server for the
@@ -2507,6 +2523,7 @@ function openReader(juz, opts = {}) {
   });
 }
 function closeReader() {
+  tasmeeStop();
   hideLoading(true);
   if (R.engine) { R.engine.destroy(); R.engine = null; }
   R.open = false;
@@ -2604,6 +2621,11 @@ function toggleBigChrome() {
 }
 document.addEventListener('pointerdown', e => {
   if (R.open && R.big && e.target && e.target.closest && e.target.closest('#reader-layer')) {
+    /* Tasmii': a tap on a covered ayah reveals it — it must NOT also
+       summon the floating top bars over the page (Mohamed, 2026-11-30:
+       in big mode the bars popped over the ayahs he had just revealed;
+       in small mode the header is in-flow, so nothing overlapped). */
+    if (R.hifz && R.hifz.tasmii && e.target.closest('[data-ai]')) return;
     const rd = document.querySelector('#reader-layer .reader');
     if (rd && rd.classList.contains('chrome-hidden')) bigChromeWokeAt = Date.now();
     showBigChrome();
@@ -4160,6 +4182,7 @@ function renderReader() {
     </div>
     ${big ? '' : `<footer class="r-foot"><div class="r-inner" id="r-footer-inner"></div></footer>`}
     ${big ? `<div class="big-bottombar"><span class="pill-slot" id="r-pill-prev"></span><div class="big-done" id="r-bigdone"></div><span class="pill-slot" id="r-pill-next"></span></div>` : ''}
+    <div class="tasmee-banner" id="r-tasmee" style="display:none"></div>
   </div>`;
   renderReaderPage();
   renderReaderChrome();
@@ -5103,6 +5126,7 @@ function hifzBarHtml(big) {
     <span class="sm" style="font-weight:700">تكرار الآية:</span>
     <span class="rep-group">${reps.map(([v, l]) => `<button type="button" class="rep-btn ${hz.repeat === v ? 'sel' : ''}" aria-pressed="${hz.repeat === v}" onclick="hifzSetRepeat(${v})">${l}</button>`).join('')}</span>
     <button type="button" class="rep-btn ${hz.tasmii ? 'sel' : ''}" aria-pressed="${hz.tasmii}" onclick="hifzToggleTasmii()">${hz.tasmii ? 'التسميع شغّال — النص مغطّى' : 'التسميع: غطِّ النص وسمّع'}</button>
+    ${hz.tasmii ? `<button type="button" class="rep-btn ${TS.active ? 'sel' : ''}" aria-pressed="${TS.active}" onclick="tasmeeToggle()">${TS.active ? '⏹️ وقّف السماع' : '🎙️ سمّع — الموقع يسمعك ويصحّحك'}</button>` : ''}
     <button type="button" class="btn btn-acc" style="padding:0.5rem 1rem;font-size:14px;margin-inline-start:auto" ${hz.busy ? 'disabled' : ''} onclick="hifzMarkDone()">${hz.busy ? 'جارٍ الحفظ…' : 'حفظت الورد ده ✓'}</button>
   </div>
   <p class="xs" style="margin-top:0.375rem;${big ? 'color:#e8e2cf' : 'color:var(--dim)'}">وردك: ${esc(hifzPortionLabel(hz))} — كرّر كل آية لحد ما تثبت، وبوضع التسميع النص بيتغطّى ودوس على أي آية عشان تكشفها.</p>
@@ -5119,8 +5143,255 @@ function hifzToggleTasmii() {
   if (!hz) return;
   hz.tasmii = !hz.tasmii;
   if (hz.tasmii) hz.revealed = new Set();
+  if (!hz.tasmii) tasmeeStop();
   renderReaderChrome();
   renderReaderOverlay();
+}
+/* ---------- Live tasmee' correction (Mohamed, 2026-11-30) ----------
+   In hifz tasmii' mode the site LISTENS (Web Speech API) while the
+   reader recites from memory, and checks the words against the real
+   ayah text — word by word, endings included («سميع بصير» vs «سميع
+   عليم»). A wrong word stops the session at once: the ayah is
+   revealed and a correction card shows what was said vs the correct
+   word. It never judges voice, pronunciation or tajwid — only the
+   words themselves. */
+const TS = { active: false, rec: null, surah: 0, ayah: 0, wi: 0, err: null, heard: '', done: false };
+function normAr(w) {
+  return (w || '')
+    .replace(/[ً-ٟۖ-ۭ]/g, '')
+    .replace(/ـ/g, '')
+    .replace(/[إأآٱ]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .replace(/ة/g, 'ه')
+    .replace(/ؤ/g, 'و')
+    .replace(/ئ/g, 'ي')
+    .replace(/[^ء-يٰa-zA-Z0-9 ]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+function tasmeeWordsOf(a) {
+  const srcW = (a.words && a.words.length) ? a.words : (a.text || '').split(/\s+/);
+  return srcW.map(normAr).filter(Boolean);
+}
+function tasmeeList() {
+  const hz = R.hifz;
+  if (!hz || !R.data) return [];
+  const out = [];
+  R.data.ayahs.forEach((a, idx) => {
+    if (hz.portion.segments.some(s => a.surah === s.surah && a.ayah >= s.fromAyah && a.ayah <= s.toAyah)) out.push({ a, idx });
+  });
+  return out;
+}
+function tasmeePos() {
+  const list = tasmeeList();
+  return { list, pos: list.findIndex(e => e.a.surah === TS.surah && e.a.ayah === TS.ayah) };
+}
+function tasmeeRawWordsOf(a) {
+  return (a.words && a.words.length) ? a.words : (a.text || '').split(/\s+/);
+}
+/* The dagger alif (ٰ) is a pronounced long «ا» that standard spelling
+   writes in most words (العالمين) but drops in a few (الرحمن) — accept
+   both forms of an expected word. */
+function tasmeeForms(exp) {
+  const withA = exp.replace(/ٰ/g, 'ا');
+  const without = exp.replace(/ٰ/g, '');
+  return withA === without ? [withA] : [withA, without];
+}
+function tasmeeWordEq(w, exp) {
+  return tasmeeForms(exp).some(f => w === f || tasmeeStripClitic(w) === f || w === tasmeeStripClitic(f) || tasmeeStripClitic(w) === tasmeeStripClitic(f));
+}
+function tasmeeStripClitic(w) {
+  return (w.length > 2 && 'وفبلك'.indexOf(w.charAt(0)) >= 0) ? w.slice(1) : w;
+}
+function tasmeeHaltRec() {
+  TS.active = false;
+  if (TS.rec) { try { TS.rec.onend = null; TS.rec.stop(); } catch {} TS.rec = null; }
+}
+function tasmeeStop() {
+  tasmeeHaltRec();
+  TS.err = null;
+  TS.done = false;
+  TS.heard = '';
+  renderTasmee();
+  if (R.open) renderReaderChrome();
+}
+function tasmeeToggle() {
+  if (TS.active) { tasmeeStop(); return; }
+  tasmeeStart();
+}
+function tasmeeStart() {
+  const hz = R.hifz;
+  if (!hz || !hz.tasmii) return;
+  TS.err = null; TS.done = false; TS.heard = '';
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { TS.err = { kind: 'unsupported' }; renderTasmee(); renderReaderChrome(); return; }
+  if (R.playing && R.engine) R.engine.setPlaying(false);
+  const list = tasmeeList();
+  if (!list.length) { TS.err = { kind: 'nodata' }; renderTasmee(); renderReaderChrome(); return; }
+  const first = list.find(e => !hz.revealed.has(e.idx)) || list[0];
+  TS.surah = first.a.surah; TS.ayah = first.a.ayah; TS.wi = 0;
+  TS.active = true;
+  tasmeeRecStart();
+  if (first.a.page != null && R.displayPage != null && first.a.page !== R.displayPage) turnToPage(first.a.page);
+  renderTasmee();
+  renderReaderChrome();
+}
+function tasmeeRecStart() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR || !TS.active) return;
+  const rec = new SR();
+  rec.lang = 'ar-SA';
+  rec.continuous = true;
+  rec.interimResults = true;
+  rec.maxAlternatives = 1;
+  rec.onresult = e => {
+    if (!TS.active || TS.err) return;
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const r = e.results[i];
+      const t = (r && r[0] && r[0].transcript) || '';
+      if (r.isFinal) tasmeeOnFinal(t);
+      else { TS.heard = t; const h = document.getElementById('r-tasmee-heard'); if (h) h.textContent = t; }
+      if (TS.err || !TS.active) break;
+    }
+  };
+  rec.onerror = e => {
+    if (!TS.active) return;
+    if (e && (e.error === 'not-allowed' || e.error === 'service-not-allowed')) {
+      tasmeeHaltRec();
+      TS.err = { kind: 'denied' };
+      renderTasmee(); renderReaderChrome();
+    }
+  };
+  rec.onend = () => {
+    if (TS.active && !TS.err) window.setTimeout(() => { if (TS.active && !TS.err && TS.rec === rec) { try { rec.start(); } catch {} } }, 350);
+  };
+  TS.rec = rec;
+  try { rec.start(); } catch {}
+}
+function tasmeeOnFinal(text) {
+  if (!TS.active || TS.err) return;
+  let spoken = (text || '').split(/\s+/).map(normAr).filter(Boolean);
+  let guard = 0;
+  while (spoken.length && guard++ < 300) {
+    const { list, pos } = tasmeePos();
+    if (pos < 0) return;
+    const entry = list[pos];
+    const words = tasmeeWordsOf(entry.a);
+    if (TS.wi >= words.length) { tasmeeAyahDone(list, pos); if (TS.done) return; continue; }
+    const exp = words[TS.wi];
+    const w = spoken[0];
+    if (tasmeeWordEq(w, exp)) { spoken.shift(); TS.wi++; continue; }
+    if (spoken.length > 1 && tasmeeWordEq(spoken[0] + spoken[1], exp)) { spoken.splice(0, 2); TS.wi++; continue; }
+    if (TS.wi + 1 < words.length && tasmeeWordEq(w, words[TS.wi + 1])) { tasmeeCorrection(entry, TS.wi, null); return; }
+    tasmeeCorrection(entry, TS.wi, w);
+    return;
+  }
+  /* The recitation may END exactly on an ayah boundary — complete any
+     ayah whose words are all matched even with nothing spoken left. */
+  let guard2 = 0;
+  while (!TS.err && !TS.done && guard2++ < 50) {
+    const { list, pos } = tasmeePos();
+    if (pos < 0) break;
+    if (TS.wi >= tasmeeWordsOf(list[pos].a).length) { tasmeeAyahDone(list, pos); continue; }
+    break;
+  }
+  if (!TS.err) renderTasmee();
+}
+function tasmeeAyahDone(list, pos) {
+  const hz = R.hifz;
+  const entry = list[pos];
+  if (hz && !hz.revealed.has(entry.idx)) { hz.revealed.add(entry.idx); renderReaderOverlay(); }
+  const next = list[pos + 1];
+  if (!next) {
+    tasmeeHaltRec();
+    TS.done = true;
+    try { navigator.vibrate && navigator.vibrate(60); } catch {}
+    renderTasmee(); renderReaderChrome();
+    return;
+  }
+  TS.surah = next.a.surah; TS.ayah = next.a.ayah; TS.wi = 0;
+  if (next.a.page != null && R.displayPage != null && next.a.page !== R.displayPage) turnToPage(next.a.page);
+}
+function tasmeeCorrection(entry, wiIdx, heard) {
+  tasmeeHaltRec();
+  const hz = R.hifz;
+  if (hz && !hz.revealed.has(entry.idx)) { hz.revealed.add(entry.idx); renderReaderOverlay(); }
+  const exp = tasmeeRawWordsOf(entry.a)[wiIdx] || '';
+  TS.err = { kind: 'wrong', surah: entry.a.surah, ayah: entry.a.ayah, exp, heard, text: entry.a.text || '', idx: entry.idx };
+  try { navigator.vibrate && navigator.vibrate([90, 50, 90]); } catch {}
+  renderTasmee();
+  renderReaderChrome();
+}
+function tasmeeResume(mode) {
+  const err = TS.err;
+  if (!err || err.kind !== 'wrong') return;
+  const { list, pos } = tasmeePos();
+  TS.err = null;
+  if (mode === 'again') {
+    const hz = R.hifz;
+    if (hz) { hz.revealed.delete(err.idx); renderReaderOverlay(); }
+    TS.surah = err.surah; TS.ayah = err.ayah; TS.wi = 0;
+  } else {
+    const next = pos >= 0 ? list[pos + 1] : null;
+    if (!next) { TS.done = true; renderTasmee(); renderReaderChrome(); return; }
+    TS.surah = next.a.surah; TS.ayah = next.a.ayah; TS.wi = 0;
+    if (next.a.page != null && R.displayPage != null && next.a.page !== R.displayPage) turnToPage(next.a.page);
+  }
+  TS.active = true;
+  tasmeeRecStart();
+  renderTasmee();
+  renderReaderChrome();
+}
+function renderTasmee() {
+  const el = document.getElementById('r-tasmee');
+  if (!el) return;
+  const hz = R.hifz;
+  if (!hz || !hz.tasmii) { el.style.display = 'none'; el.innerHTML = ''; return; }
+  if (TS.err && TS.err.kind === 'unsupported') {
+    el.className = 'tasmee-banner err'; el.style.display = '';
+    el.innerHTML = `<p style="font-weight:800">المتصفح ده مش بيدعم السماع الصوتي</p><p class="xs" style="margin-top:0.25rem;line-height:1.7">افتح الموقع من متصفح كروم عشان خاصية التسميع الصوتي تشتغل.</p><div class="tb-btns"><button type="button" class="tb-alt" onclick="tasmeeStop()">اقفل</button></div>`;
+    return;
+  }
+  if (TS.err && TS.err.kind === 'denied') {
+    el.className = 'tasmee-banner err'; el.style.display = '';
+    el.innerHTML = `<p style="font-weight:800">محتاج إذن الميكروفون</p><p class="xs" style="margin-top:0.25rem;line-height:1.7">اسمح للموقع باستخدام الميكروفون من إعدادات المتصفح، وبعدين دوس «سمّع» تاني.</p><div class="tb-btns"><button type="button" class="tb-alt" onclick="tasmeeStop()">اقفل</button></div>`;
+    return;
+  }
+  if (TS.err && TS.err.kind === 'nodata') {
+    el.className = 'tasmee-banner err'; el.style.display = '';
+    el.innerHTML = `<p style="font-weight:800">الآيات لسه بتتحمّل</p><p class="xs" style="margin-top:0.25rem">استنى ثواني ودوس «سمّع» تاني.</p><div class="tb-btns"><button type="button" class="tb-alt" onclick="tasmeeStop()">اقفل</button></div>`;
+    return;
+  }
+  if (TS.err && TS.err.kind === 'wrong') {
+    const e = TS.err;
+    el.className = 'tasmee-banner err'; el.style.display = '';
+    el.innerHTML = `
+      <p style="font-weight:800;font-size:15px">✋ وقّف — في غلطة في الآية ${arNum(e.ayah)} من السورة رقم ${arNum(e.surah)}</p>
+      ${e.heard ? `<p class="sm" style="margin-top:0.375rem">إنت قلت: «${esc(e.heard)}» — والصح: «${esc(e.exp)}»</p>` : `<p class="sm" style="margin-top:0.375rem">عدّيت كلمة — الصح: «${esc(e.exp)}»</p>`}
+      <p class="font-quran" style="margin-top:0.5rem;font-size:16px;line-height:2">﴿${esc(e.text)}﴾</p>
+      <div class="tb-btns">
+        <button type="button" class="tb-main" onclick="tasmeeResume('again')">أعيد الآية دي</button>
+        <button type="button" class="tb-alt" onclick="tasmeeResume('next')">الآية اللي بعدها</button>
+        <button type="button" class="tb-alt" onclick="tasmeeStop()">اقفل</button>
+      </div>`;
+    return;
+  }
+  if (TS.done) {
+    el.className = 'tasmee-banner'; el.style.display = '';
+    el.innerHTML = `<p style="font-weight:800">✅ خلّصت وردك كله صح — تقبّل الله منك</p><div class="tb-btns"><button type="button" class="tb-alt" onclick="tasmeeStop()">اقفل</button></div>`;
+    return;
+  }
+  if (TS.active) {
+    const { list, pos } = tasmeePos();
+    const cur = pos >= 0 ? list[pos].a : null;
+    el.className = 'tasmee-banner'; el.style.display = '';
+    el.innerHTML = `<p style="font-weight:800">🎙️ بسمعك… ${cur ? `الآية ${arNum(cur.ayah)} من السورة رقم ${arNum(cur.surah)}` : ''}</p>
+      <p class="xs" id="r-tasmee-heard" style="margin-top:0.25rem;opacity:0.85">${esc(TS.heard || '')}</p>
+      <div class="tb-btns"><button type="button" class="tb-alt" onclick="tasmeeStop()">وقّف السماع</button></div>`;
+    return;
+  }
+  el.style.display = 'none';
+  el.innerHTML = '';
 }
 async function hifzMarkDone() {
   const hz = R.hifz;
