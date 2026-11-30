@@ -610,9 +610,10 @@ ul { padding: 0; list-style: none; }
   <div class="intro-inner">
     <h1 class="font-quran site-name">خَتْمَة</h1>
     <p class="tagline">اجمع أهلك وأحبابك واختموا القرآن سوا، واهدوا ثواب الختمة لروح غالي عليكم — صدقة جارية توصله نور ورحمة</p>
-    <p class="font-quran verses"><span class="orn">﴿</span>يَا أَيَّتُهَا النَّفْسُ الْمُطْمَئِنَّةُ ۝ ارْجِعِي إِلَىٰ رَبِّكِ رَاضِيَةً مَّرْضِيَّةً ۝ فَادْخُلِي فِي عِبَادِي ۝ وَادْخُلِي جَنَّتِي<span class="orn">﴾</span></p>
-    <p class="src">سورة الفجر — الآيات ٢٧ – ٣٠</p>
-    <p class="font-quran dua">اللَّهُمَّ اغْفِرْ لِمَوْتَانَا وَمَوْتَى الْمُسْلِمِينَ، وَارْحَمْهُمْ رَحْمَةً وَاسِعَةً، وَاجْعَلِ الْقُرْآنَ الْعَظِيمَ نُورًا لَهُمْ فِي قُبُورِهِمْ وَأَنِيسًا لَهُمْ فِي وَحْشَتِهِمْ، وَشَفِيعًا لَهُمْ يَوْمَ الْقِيَامَةِ</p>
+    <p id="intro-theme" style="display:inline-block;margin-top:1rem;border:1px solid var(--gold);border-radius:999px;padding:0.2rem 0.9rem;color:var(--gold);font-weight:700;font-size:13px">ذكر اليوم • للنفس المطمئنة</p>
+    <p class="font-quran verses" id="intro-verses"><span class="orn">﴿</span>يَا أَيَّتُهَا النَّفْسُ الْمُطْمَئِنَّةُ ۝ ارْجِعِي إِلَىٰ رَبِّكِ رَاضِيَةً مَّرْضِيَّةً ۝ فَادْخُلِي فِي عِبَادِي ۝ وَادْخُلِي جَنَّتِي<span class="orn">﴾</span></p>
+    <p class="src" id="intro-src">سورة الفجر — الآيات ٢٧ – ٣٠</p>
+    <p class="font-quran dua" id="intro-dua">اللَّهُمَّ اغْفِرْ لِمَوْتَانَا وَمَوْتَى الْمُسْلِمِينَ، وَارْحَمْهُمْ رَحْمَةً وَاسِعَةً، وَاجْعَلِ الْقُرْآنَ الْعَظِيمَ نُورًا لَهُمْ فِي قُبُورِهِمْ وَأَنِيسًا لَهُمْ فِي وَحْشَتِهِمْ، وَشَفِيعًا لَهُمْ يَوْمَ الْقِيَامَةِ</p>
     <p class="brand">صدقة جارية — تقبّل الله منّا ومنكم</p>
     <button id="intro-play" class="intro-play" type="button">
       <svg viewBox="0 0 24 24" style="height:1.2rem;width:1.2rem" fill="currentColor" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z" /><path d="M15.5 8.5a5 5 0 0 1 0 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /><path d="M18.4 5.6a9 9 0 0 1 0 12.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
@@ -675,7 +676,7 @@ ul { padding: 0; list-style: none; }
    ================================================================ */
 const API_URL = 'https://script.google.com/macros/s/AKfycbwZVLvvTJwtZeqvyiuQXjdwT9WZajSdgAZhaNO2WVWRGPx55gRSCXbReYcCcWkiC58gUQ/exec';
 const MUSHAF_IMG_BASE = 'https://cdn.jsdelivr.net/gh/GovarJabbar/Quran-PNG@master';
-const SITE_BUILD = '20261130-38';
+const SITE_BUILD = '20261130-39';
 /* Self-update guard: a phone may keep showing a cached copy of an
    older build (an old tab or a restored session — the old design
    appears until a manual refresh). Quietly ask the server for the
@@ -1649,7 +1650,52 @@ async function cfSubmit() {
    dims and relabels inside its init-locked box. (Hiding it reflowed
    the centered column and made the splash look like a second,
    smaller intro.) */
-const INTRO_FILES = [27, 28, 29, 30].map(n => `https://audio.qurancdn.com/Alafasy/mp3/089${String(n).padStart(3, '0')}.mp3`);
+let INTRO_FILES = [27, 28, 29, 30].map(n => `https://audio.qurancdn.com/Alafasy/mp3/089${String(n).padStart(3, '0')}.mp3`);
+/* Rotating intro (Mohamed, 2026-11-30): every day the splash shows a
+   different verse passage — each with its purpose (الهدف) and a
+   matching du'a — so opening the site is itself a daily reminder.
+   The pick is by day number, so everyone sees the same «ذكر اليوم».
+   Verse texts are verbatim Uthmani (AlQuran Cloud), audio is
+   Alafasy per-ayah from the same CDN the splash always used. */
+const INTRO_VERSES = [
+  { theme: 'للنفس المطمئنة — إهداءً لأرواح موتانا', src: 'سورة الفجر — الآيات ٢٧ – ٣٠', surah: 89, ayahs: [27, 28, 29, 30],
+    text: 'يَٰٓأَيَّتُهَا ٱلنَّفْسُ ٱلْمُطْمَئِنَّةُ ۝ ٱرْجِعِىٓ إِلَىٰ رَبِّكِ رَاضِيَةًۭ مَّرْضِيَّةًۭ ۝ فَٱدْخُلِى فِى عِبَٰدِى ۝ وَٱدْخُلِى جَنَّتِى',
+    dua: 'اللَّهُمَّ اغْفِرْ لِمَوْتَانَا وَمَوْتَى الْمُسْلِمِينَ، وَارْحَمْهُمْ رَحْمَةً وَاسِعَةً، وَاجْعَلِ الْقُرْآنَ الْعَظِيمَ نُورًا لَهُمْ فِي قُبُورِهِمْ وَأَنِيسًا لَهُمْ فِي وَحْشَتِهِمْ، وَشَفِيعًا لَهُمْ يَوْمَ الْقِيَامَةِ' },
+  { theme: 'للفرج بعد الضيق', src: 'سورة الشرح — الآيتان ٥ – ٦', surah: 94, ayahs: [5, 6],
+    text: 'فَإِنَّ مَعَ ٱلْعُسْرِ يُسْرًا ۝ إِنَّ مَعَ ٱلْعُسْرِ يُسْرًۭا',
+    dua: 'اللَّهُمَّ فَرِّجْ هَمَّنَا، وَاشْرَحْ صُدُورَنَا، وَيَسِّرْ أُمُورَنَا، وَاجْعَلْ لَنَا مِنْ كُلِّ ضِيقٍ مَخْرَجًا' },
+  { theme: 'لطمأنينة القلب', src: 'سورة الرعد — الآية ٢٨', surah: 13, ayahs: [28],
+    text: 'ٱلَّذِينَ ءَامَنُوا۟ وَتَطْمَئِنُّ قُلُوبُهُم بِذِكْرِ ٱللَّهِ ۗ أَلَا بِذِكْرِ ٱللَّهِ تَطْمَئِنُّ ٱلْقُلُوبُ',
+    dua: 'اللَّهُمَّ اجْعَلْ قُلُوبَنَا مُطْمَئِنَّةً بِذِكْرِكَ، وَآنِسْ وَحْشَتَنَا بِقُرْبِكَ، وَلَا تَحْرِمْنَا لَذَّةَ مُنَاجَاتِكَ' },
+  { theme: 'للذكر والشكر', src: 'سورة البقرة — الآية ١٥٢', surah: 2, ayahs: [152],
+    text: 'فَٱذْكُرُونِىٓ أَذْكُرْكُمْ وَٱشْكُرُوا۟ لِى وَلَا تَكْفُرُونِ',
+    dua: 'اللَّهُمَّ أَعِنَّا عَلَى ذِكْرِكَ وَشُكْرِكَ وَحُسْنِ عِبَادَتِكَ' },
+  { theme: 'للتوكل على الله', src: 'سورة الطلاق — الآية ٣', surah: 65, ayahs: [3],
+    text: 'وَيَرْزُقْهُ مِنْ حَيْثُ لَا يَحْتَسِبُ ۚ وَمَن يَتَوَكَّلْ عَلَى ٱللَّهِ فَهُوَ حَسْبُهُۥٓ ۚ إِنَّ ٱللَّهَ بَٰلِغُ أَمْرِهِۦ ۚ قَدْ جَعَلَ ٱللَّهُ لِكُلِّ شَىْءٍۢ قَدْرًۭا',
+    dua: 'اللَّهُمَّ إِنَّا تَوَكَّلْنَا عَلَيْكَ فَاكْفِنَا مَا أَهَمَّنَا، وَارْزُقْنَا مِنْ حَيْثُ لَا نَحْتَسِبُ' },
+  { theme: 'لقرب الله وإجابة الدعاء', src: 'سورة البقرة — الآية ١٨٦', surah: 2, ayahs: [186],
+    text: 'وَإِذَا سَأَلَكَ عِبَادِى عَنِّى فَإِنِّى قَرِيبٌ ۖ أُجِيبُ دَعْوَةَ ٱلدَّاعِ إِذَا دَعَانِ ۖ فَلْيَسْتَجِيبُوا۟ لِى وَلْيُؤْمِنُوا۟ بِى لَعَلَّهُمْ يَرْشُدُونَ',
+    dua: 'اللَّهُمَّ يَا قَرِيبُ يَا مُجِيبُ، اسْتَجِبْ دُعَاءَنَا، وَاقْضِ حَاجَاتِنَا، وَفَرِّجْ كُرُوبَنَا' },
+  { theme: 'للرجاء في رحمة الله', src: 'سورة الزمر — الآية ٥٣', surah: 39, ayahs: [53],
+    text: 'قُلْ يَٰعِبَادِىَ ٱلَّذِينَ أَسْرَفُوا۟ عَلَىٰٓ أَنفُسِهِمْ لَا تَقْنَطُوا۟ مِن رَّحْمَةِ ٱللَّهِ ۚ إِنَّ ٱللَّهَ يَغْفِرُ ٱلذُّنُوبَ جَمِيعًا ۚ إِنَّهُۥ هُوَ ٱلْغَفُورُ ٱلرَّحِيمُ',
+    dua: 'اللَّهُمَّ اغْفِرْ ذُنُوبَنَا جَمِيعًا، وَارْحَمْنَا رَحْمَةً تُغْنِينَا بِهَا عَنْ رَحْمَةِ مَنْ سِوَاكَ' },
+  { theme: 'للأنس بالله وحسن الظن به', src: 'سورة الضحى — الآيات ٣ – ٥', surah: 93, ayahs: [3, 4, 5],
+    text: 'مَا وَدَّعَكَ رَبُّكَ وَمَا قَلَىٰ ۝ وَلَلْءَاخِرَةُ خَيْرٌۭ لَّكَ مِنَ ٱلْأُولَىٰ ۝ وَلَسَوْفَ يُعْطِيكَ رَبُّكَ فَتَرْضَىٰٓ',
+    dua: 'اللَّهُمَّ آنِسْ وَحْشَتَنَا، وَارْضِنَا بِمَا قَسَمْتَ لَنَا، وَاجْعَلِ الْآخِرَةَ خَيْرًا لَنَا مِنَ الْأُولَى' }
+];
+function applyIntroVerse() {
+  const v = INTRO_VERSES[Math.floor(Date.now() / 86400000) % INTRO_VERSES.length];
+  const themeEl = document.getElementById('intro-theme');
+  if (themeEl) themeEl.textContent = 'ذكر اليوم • ' + v.theme;
+  const vs = document.getElementById('intro-verses');
+  if (vs) vs.innerHTML = `<span class="orn">﴿</span>${v.text}<span class="orn">﴾</span>`;
+  const srcEl = document.getElementById('intro-src');
+  if (srcEl) srcEl.textContent = v.src;
+  const duaEl = document.getElementById('intro-dua');
+  if (duaEl) duaEl.textContent = v.dua;
+  INTRO_FILES = v.ayahs.map(a => `https://audio.qurancdn.com/Alafasy/mp3/${String(v.surah).padStart(3, '0')}${String(a).padStart(3, '0')}.mp3`);
+}
+applyIntroVerse();
 let introGone = false;       // splash dismissed — terminal, never comes back
 let introEl = null;          // the one and only <audio> element
 let introIdx = 0;            // which ayah file is currently loaded
