@@ -668,9 +668,14 @@ ul { padding: 0; list-style: none; }
       <span class="go">استمع للرقية ←</span>
     </button>
     <button type="button" class="choice-card" onclick="chooseSection('adhkar')">
-      <h2>الأذكار والسبحة</h2>
-      <p>أذكار الصباح والمساء بعدّاداتها من حصن المسلم، وسبحة إلكترونية لذكر الله في أي وقت.</p>
+      <h2>الأذكار</h2>
+      <p>أذكار الصباح والمساء بعدّاداتها، من «حصن المسلم» بالنص الكامل.</p>
       <span class="go">اذكر الله ←</span>
+    </button>
+    <button type="button" class="choice-card" onclick="chooseSection('sebha')">
+      <h2>السبحة الإلكترونية</h2>
+      <p>سبّح واذكر الله في أي وقت — اختار الذكر والعدد، ودوس مع كل تسبيحة.</p>
+      <span class="go">سبّح الآن ←</span>
     </button>
     <button type="button" class="choice-card wide" onclick="chooseSection('radio')">
       <h2>إذاعة القرآن الكريم</h2>
@@ -701,7 +706,7 @@ ul { padding: 0; list-style: none; }
    ================================================================ */
 const API_URL = 'https://script.google.com/macros/s/AKfycbwZVLvvTJwtZeqvyiuQXjdwT9WZajSdgAZhaNO2WVWRGPx55gRSCXbReYcCcWkiC58gUQ/exec';
 const MUSHAF_IMG_BASE = 'https://cdn.jsdelivr.net/gh/GovarJabbar/Quran-PNG@master';
-const SITE_BUILD = '20261130-41';
+const SITE_BUILD = '20261130-42';
 /* Self-update guard: a phone may keep showing a cached copy of an
    older build (an old tab or a restored session — the old design
    appears until a manual refresh). Quietly ask the server for the
@@ -1385,6 +1390,8 @@ async function renderHome() {
     hifz: { t: 'حفظ القرآن', s: 'احفظ القرآن آية آية: خطة لنفسك أو حلقة جماعية، ورد يومي، تكرار وتسميع ومراجعة مجدولة.' },
     listen: { t: 'استماع القرآن', s: 'اختار السورة والشيخ اللي بتحبه، واستمع للتلاوة آية آية — في أي وقت ومكان.' },
     ruqyah: { t: 'الرقية الشرعية', s: 'آيات الرقية الشرعية من القرآن الكريم — استمع لها بنية الشفاء والحفظ بإذن الله.' },
+    adhkar: { t: 'الأذكار', s: 'أذكار الصباح والمساء من «حصن المسلم» — دوس على الذكر مع كل مرة تقوله لحد ما تخلّص عدده.' },
+    sebha: { t: 'السبحة الإلكترونية', s: 'سبّح واذكر الله في أي وقت: اختار الذكر والعدد المستهدف، ودوس على الدايرة مع كل تسبيحة.' },
     radio: { t: 'إذاعة القرآن الكريم', s: 'البث المباشر لإذاعة القرآن الكريم من القاهرة — تلاوات وبرامج دينية على مدار الساعة.' }
   }[S.section] || { t: 'خَتْمَة', s: 'ختمة قرآن جماعية تُنظَّم في دقائق: أنشئ الختمة، شاركها بزرار واحد، وكل مشارك يحجز جزءه باسمه فقط — والمتابعة لحظة بلحظة حتى تكتمل.' };
   app.innerHTML = `
@@ -1406,6 +1413,7 @@ async function renderHome() {
       <button type="button" class="section-tab${S.section === 'listen' ? ' sel' : ''}" onclick="chooseSection('listen')">استماع</button>
       <button type="button" class="section-tab${S.section === 'ruqyah' ? ' sel' : ''}" onclick="chooseSection('ruqyah')">الرقية</button>
       <button type="button" class="section-tab${S.section === 'adhkar' ? ' sel' : ''}" onclick="chooseSection('adhkar')">الأذكار</button>
+      <button type="button" class="section-tab${S.section === 'sebha' ? ' sel' : ''}" onclick="chooseSection('sebha')">السبحة</button>
       <button type="button" class="section-tab${S.section === 'radio' ? ' sel' : ''}" onclick="chooseSection('radio')">الإذاعة</button>
     </div>
     <div id="stats-strip"></div>
@@ -1430,6 +1438,7 @@ async function renderHome() {
     <div id="radio-root" style="margin-top:1.75rem"></div>
     <div id="ruqyah-root" style="margin-top:1.75rem"></div>
     <div id="adhkar-root" style="margin-top:1.75rem"></div>
+    <div id="sebha-root" style="margin-top:1.75rem"></div>
     <div id="pwa-slot"></div>
   </div>`;
   applySection();
@@ -1438,6 +1447,7 @@ async function renderHome() {
   renderRadioHome();
   renderRuqyahHome();
   renderAdhkarHome();
+  renderSebhaHome();
   renderPwaCard();
   /* Render the hifz section NOW, not after the server jobs: it used
      to wait for Promise.all, leaving the whole section blank (no
@@ -1854,7 +1864,7 @@ function maybeShowChoice() {
   }
 }
 function chooseSection(sec) {
-  S.section = ['hifz', 'listen', 'radio', 'ruqyah', 'adhkar'].includes(sec) ? sec : 'khatma';
+  S.section = ['hifz', 'listen', 'radio', 'ruqyah', 'adhkar', 'sebha'].includes(sec) ? sec : 'khatma';
   stopListen();
   stopRadio();
   stopRuqyah();
@@ -1865,7 +1875,7 @@ function chooseSection(sec) {
   scrollTopSoon();
 }
 function applySection() {
-  const roots = { khatma: 'khatma-home', hifz: 'hifz-root', listen: 'listen-root', radio: 'radio-root', ruqyah: 'ruqyah-root', adhkar: 'adhkar-root' };
+  const roots = { khatma: 'khatma-home', hifz: 'hifz-root', listen: 'listen-root', radio: 'radio-root', ruqyah: 'ruqyah-root', adhkar: 'adhkar-root', sebha: 'sebha-root' };
   /* No section picked (?go=1 landing): khatma + hifz both show, as
      before; listen/radio stay one tap away on the tabs. */
   const showBoth = !S.section;
@@ -4227,7 +4237,13 @@ function renderAdhkarHome() {
     </div>
     <button type="button" class="btn btn-pad" style="margin-top:0.9rem" onclick="azReset()">ابدأ الأذكار من الأول</button>
   </section>
-  <section class="card" style="margin-top:1.25rem" aria-label="السبحة الإلكترونية">
+`;
+}
+function renderSebhaHome() {
+  const root = document.getElementById('sebha-root');
+  if (!root) return;
+  root.innerHTML = `
+  <section class="card" aria-label="السبحة الإلكترونية">
     <h2 class="h-lg">السبحة الإلكترونية</h2>
     <p class="sm dim" style="margin-top:0.25rem">اختار الذكر والعدد، ودوس على الدايرة مع كل تسبيحة.</p>
     <div style="display:flex;flex-wrap:wrap;gap:0.4rem;margin-top:0.8rem" id="sb-dhikrs">
@@ -4257,9 +4273,9 @@ const SB = { dhikr: 0, count: 0, target: 100 };
   } catch {}
 })();
 function sbSave() { try { localStorage.setItem('sebha:' + azDayKey(), JSON.stringify({ d: SB.dhikr, c: SB.count, t: SB.target })); } catch {} }
-function sbSetDhikr(i) { SB.dhikr = i; SB.count = 0; sbSave(); renderAdhkarHome(); }
-function sbSetTarget(n) { SB.target = n; sbSave(); renderAdhkarHome(); }
-function sbReset() { SB.count = 0; sbSave(); renderAdhkarHome(); }
+function sbSetDhikr(i) { SB.dhikr = i; SB.count = 0; sbSave(); renderSebhaHome(); }
+function sbSetTarget(n) { SB.target = n; sbSave(); renderSebhaHome(); }
+function sbReset() { SB.count = 0; sbSave(); renderSebhaHome(); }
 function sbTap() {
   SB.count += 1;
   sbSave();
