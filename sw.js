@@ -2,7 +2,7 @@
    and works as an installed app. API calls (Apps Script, Quran
    APIs) are NEVER cached: always live network. Mushaf page images
    are cached cache-first (they never change). */
-const CACHE = 'khatma-shell-v47';
+const CACHE = 'khatma-shell-v48';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (e) => {

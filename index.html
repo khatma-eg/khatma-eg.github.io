@@ -724,7 +724,7 @@ ul { padding: 0; list-style: none; }
    ================================================================ */
 const API_URL = 'https://script.google.com/macros/s/AKfycbwZVLvvTJwtZeqvyiuQXjdwT9WZajSdgAZhaNO2WVWRGPx55gRSCXbReYcCcWkiC58gUQ/exec';
 const MUSHAF_IMG_BASE = 'https://cdn.jsdelivr.net/gh/GovarJabbar/Quran-PNG@master';
-const SITE_BUILD = '20261130-47';
+const SITE_BUILD = '20261130-48';
 /* Self-update guard: a phone may keep showing a cached copy of an
    older build (an old tab or a restored session — the old design
    appears until a manual refresh). Quietly ask the server for the
@@ -2739,22 +2739,25 @@ function overlayHtml() {
      Because they are built here in overlayHtml(), they re-apply by
      themselves on every page turn and progress re-render. */
   if (R.hifz && R.hifz.tasmii) {
+    const rw = R.hifz.revealedWords || {};
     for (const s of segs) {
       if (R.hifz.revealed.has(s.idx)) continue;
-      s.rects.forEach((r, ri) => {
-        if (ri === 0) {
-          /* First rect of the ayah: leave its FIRST WORD uncovered
-             as a hint — the cover starts one word into the segment,
-             which uncovers the first word's slice at the segment's
-             right (reading-order) side, so the reader knows where
-             the ayah begins and where to tap. A single-word rect
-             gets no cover at all (its only word IS the hint). */
-          const from2 = r.from + 1 / r.total;
-          if (from2 >= r.to) return;
-          out.push(`<div class="tasmii-cover" style="${rectStyle(page, { ...r, from: from2 })}"></div>`);
-        } else {
-          out.push(`<div class="tasmii-cover" style="${rectStyle(page, r)}"></div>`);
-        }
+      /* Word-level reveal (Mohamed, build -48): he asked that every
+         word he recites correctly shows AT ONCE — not only when the
+         whole ayah is done. visibleWords = the words the live
+         matcher has confirmed for this ayah, with a floor of 1: the
+         first word always stays visible as a hint, exactly as
+         before. Each rect covers only the slice beyond its visible
+         words. */
+      const visible = Math.max(1, rw[s.idx] || 0);
+      let wStart = 0;
+      s.rects.forEach(r => {
+        const visInRect = Math.min(r.total, Math.max(0, visible - wStart));
+        wStart += r.total;
+        if (visInRect >= r.total) return;
+        const from2 = r.from + visInRect / r.total;
+        if (from2 >= r.to) return;
+        out.push(`<div class="tasmii-cover" style="${rectStyle(page, { ...r, from: from2 })}"></div>`);
       });
     }
   }
@@ -5110,7 +5113,7 @@ function startHifzWird(src) {
     portion: { segments: w.segments.map(s => ({ surah: s.surah, fromAyah: s.fromAyah, toAyah: s.toAyah })) },
     startSurah: first.surah, startAyah: first.fromAyah,
     endSurah: last.surah, endAyah: last.toAyah,
-    repeat: 1, tasmii: false, revealed: new Set(),
+    repeat: 1, tasmii: false, revealed: new Set(), revealedWords: {},
     busy: false, error: '', hpIdx: null, hpCount: 1, fromIdx: null, toIdx: null
   };
   const j1 = juzOf(hz.startSurah, hz.startAyah);
@@ -5142,7 +5145,7 @@ function hifzToggleTasmii() {
   const hz = R.hifz;
   if (!hz) return;
   hz.tasmii = !hz.tasmii;
-  if (hz.tasmii) hz.revealed = new Set();
+  if (hz.tasmii) { hz.revealed = new Set(); hz.revealedWords = {}; }
   if (!hz.tasmii) tasmeeStop();
   renderReaderChrome();
   renderReaderOverlay();
@@ -5155,7 +5158,7 @@ function hifzToggleTasmii() {
    revealed and a correction card shows what was said vs the correct
    word. It never judges voice, pronunciation or tajwid — only the
    words themselves. */
-const TS = { active: false, rec: null, surah: 0, ayah: 0, wi: 0, err: null, heard: '', done: false, stream: null, list: null, P: 0, q: 0, finalTok: [], interimTok: [], finalsSeen: 0, gapPending: false, anyMatch: false, dup: 0, sessionStartP: 0, lastOk: null };
+const TS = { active: false, rec: null, surah: 0, ayah: 0, wi: 0, err: null, heard: '', done: false, stream: null, list: null, P: 0, q: 0, finalTok: [], interimTok: [], finalsSeen: 0, gapPending: false, anyMatch: false, dup: 0, sessionStartP: 0, lastOk: null, suspect: null, suspectTimer: null, heardFinalRaw: '', heardInterimRaw: '' };
 function normAr(w) {
   return (w || '')
     .replace(/[ً-ٟۖ-ۭ]/g, '')
@@ -5205,7 +5208,32 @@ function tasmeeStripClitic(w) {
 }
 function tasmeeHaltRec() {
   TS.active = false;
+  TS.suspect = null;
+  if (TS.suspectTimer) { clearInterval(TS.suspectTimer); TS.suspectTimer = null; }
   if (TS.rec) { try { TS.rec.onend = null; TS.rec.stop(); } catch {} TS.rec = null; }
+}
+/* What he is saying, as the recognizer hears it — shown live in the
+   banner so he SEES the site is listening (build -48: he said he
+   kept repeating himself because he felt unheard). Last ~10 words
+   of everything heard so far, finals + the live interim. */
+function tasmeeHeardText() {
+  const all = ((TS.heardFinalRaw || '') + ' ' + (TS.heardInterimRaw || '')).split(/\s+/).filter(Boolean);
+  return all.slice(-10).join(' ');
+}
+/* A wrong word used to be called only when the words AFTER it
+   confirmed it — so when he said a wrong word and then stopped or
+   repeated it, nothing ever fired and he felt the site was not
+   listening (Mohamed, build -48). Now an unmatched head token that
+   stays unmatched for 1.5s is called as the mistake it is: the
+   correction card shows what he said vs the correct word. */
+function tasmeeSuspectTick() {
+  if (!TS.active || TS.err || !TS.suspect) return;
+  if (TS.P !== TS.suspect.P || TS.q !== TS.suspect.q) { TS.suspect = null; return; }
+  if (Date.now() - TS.suspect.since < 1500) return;
+  const E = TS.stream && TS.stream[TS.P];
+  const tok = TS.suspect.tok;
+  TS.suspect = null;
+  if (E) tasmeeCorrection(E, tok);
 }
 function tasmeeStop() {
   tasmeeHaltRec();
@@ -5235,6 +5263,7 @@ function tasmeeStart() {
   const startItem = TS.stream.find(s => s.idx === first.idx);
   TS.P = startItem ? TS.stream.indexOf(startItem) : 0;
   TS.sessionStartP = TS.P; TS.q = 0; TS.finalTok = []; TS.interimTok = []; TS.finalsSeen = 0; TS.gapPending = false; TS.anyMatch = false; TS.dup = 0;
+  TS.suspect = null; TS.heardFinalRaw = ''; TS.heardInterimRaw = '';
   tasmeeSyncPos();
   TS.active = true;
   tasmeeRecStart();
@@ -5285,6 +5314,8 @@ function tasmeeEqConcat(h, e1, e2) {
 function tasmeeRecStart() {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR || !TS.active) return;
+  if (TS.suspectTimer) clearInterval(TS.suspectTimer);
+  TS.suspectTimer = setInterval(tasmeeSuspectTick, 400);
   TS.finalsSeen = 0;
   const rec = new SR();
   rec.lang = 'ar-SA';
@@ -5308,17 +5339,18 @@ function tasmeeRecStart() {
        is new. */
     const replaced = finalChunks.length < TS.finalsSeen || (typeof e.resultIndex === 'number' && e.resultIndex < TS.finalsSeen);
     if (replaced) {
-      finalChunks.forEach(t => TS.finalTok.push(...tasmeeTokens(t)));
+      finalChunks.forEach(t => { TS.finalTok.push(...tasmeeTokens(t)); TS.heardFinalRaw += ' ' + t; });
     } else {
-      for (let k = TS.finalsSeen; k < finalChunks.length; k++) TS.finalTok.push(...tasmeeTokens(finalChunks[k]));
+      for (let k = TS.finalsSeen; k < finalChunks.length; k++) { TS.finalTok.push(...tasmeeTokens(finalChunks[k])); TS.heardFinalRaw += ' ' + finalChunks[k]; }
     }
     TS.finalsSeen = finalChunks.length;
     TS.interimTok = tasmeeTokens(interimText);
+    TS.heardInterimRaw = interimText || '';
     if (interimText) TS.heard = interimText;
     tasmeeAlign();
-    if (TS.active && !TS.err && !interimText) {
+    if (TS.active && !TS.err) {
       const h = document.getElementById('r-tasmee-heard');
-      if (h) h.textContent = TS.heard || '';
+      if (h) h.textContent = tasmeeHeardText();
     }
   };
   rec.onerror = e => {
@@ -5372,6 +5404,7 @@ function tasmeeAlign() {
   /* Align finals fully; from the interim take everything except the
      last, still-unstable token. */
   const limit = TS.finalTok.length + Math.max(0, TS.interimTok.length - 1);
+  const p0 = TS.P, q0 = TS.q;
   let moved = false;
   let guard = 0;
   const conf = (tok, item) => tok !== undefined && !!item && tasmeeWordEq(tok, item.w);
@@ -5458,9 +5491,39 @@ function tasmeeAlign() {
       if (TS.gapPending) { TS.P += 2; TS.gapPending = false; continue; }
       tasmeeCorrection(E, null); return;
     }
+    /* Stall with an unmatched heard token at the head: arm the
+       suspect timer (build -48). It fires the correction if the
+       token is still unmatched 1.5s from now — so a wrong word is
+       called even when he stops or repeats it, instead of silence.
+       Not armed right after a recognizer restart (gapPending: the
+       gap may be ASR-eaten words, not his mistake), and not for
+       session-opening extras at an ayah head before anything has
+       matched yet (bismillah / ta'awwudh variants). */
+    if (!TS.gapPending && (E.wi > 0 || TS.anyMatch) && (!TS.suspect || TS.suspect.P !== TS.P || TS.suspect.q !== TS.q)) {
+      TS.suspect = { P: TS.P, q: TS.q, tok: H, since: Date.now() };
+    }
     break;
   }
   tasmeeSyncPos();
+  if (TS.P !== p0 || TS.q !== q0) {
+    /* Progress clears a suspect armed at an OLD position — but a
+       suspect armed at THIS call's final stall position (same P/q)
+       must survive for its timer. */
+    if (TS.suspect && (TS.suspect.P !== TS.P || TS.suspect.q !== TS.q)) TS.suspect = null;
+    /* Word-level reveal (build -48): every stream word the matcher
+       has passed is confirmed — show those words in their ayahs at
+       once, not only when the whole ayah completes. */
+    const hz = R.hifz;
+    if (hz && TS.stream) {
+      if (!hz.revealedWords) hz.revealedWords = {};
+      let dirty = false;
+      for (let i = 0; i < TS.P && i < TS.stream.length; i++) {
+        const it = TS.stream[i];
+        if ((hz.revealedWords[it.idx] || 0) < it.wi + 1) { hz.revealedWords[it.idx] = it.wi + 1; dirty = true; }
+      }
+      if (dirty && R.open) renderReaderOverlay();
+    }
+  }
   if (moved) renderTasmee();
 }
 function tasmeeStreamAyahDone(item) {
@@ -5497,7 +5560,7 @@ function tasmeeResume(mode) {
   let target = null;
   if (mode === 'again') {
     const hz = R.hifz;
-    if (hz) { hz.revealed.delete(err.idx); renderReaderOverlay(); }
+    if (hz) { hz.revealed.delete(err.idx); if (hz.revealedWords) hz.revealedWords[err.idx] = 0; renderReaderOverlay(); }
     target = TS.stream.find(s => s.idx === err.idx) || null;
   } else {
     const at = TS.stream.findIndex(s => s.idx === err.idx);
@@ -5506,6 +5569,7 @@ function tasmeeResume(mode) {
   if (!target) { TS.done = true; renderTasmee(); renderReaderChrome(); return; }
   TS.P = TS.stream.indexOf(target);
   TS.sessionStartP = TS.P; TS.q = 0; TS.finalTok = []; TS.interimTok = []; TS.finalsSeen = 0; TS.gapPending = false; TS.anyMatch = false; TS.dup = 0;
+  TS.suspect = null; TS.heardFinalRaw = ''; TS.heardInterimRaw = '';
   tasmeeSyncPos();
   const list = TS.list || tasmeeList();
   const entry = list[target.li];
@@ -5559,7 +5623,7 @@ function renderTasmee() {
     const cur = pos >= 0 ? list[pos].a : null;
     el.className = 'tasmee-banner'; el.style.display = '';
     el.innerHTML = `${TS.lastOk ? `<p style="font-weight:800;color:#7ee2a8">✅ صح — خلّصت الآية ${arNum(TS.lastOk.ayah)} صح، كمّل</p>` : ''}<p style="font-weight:800">🎙️ بسمعك… ${cur ? `الآية ${arNum(cur.ayah)} من السورة رقم ${arNum(cur.surah)}` : ''}</p>
-      <p class="xs" id="r-tasmee-heard" style="margin-top:0.25rem;opacity:0.85">${esc(TS.heard || '')}</p>
+      <p class="xs" id="r-tasmee-heard" style="margin-top:0.25rem;opacity:0.85">${esc(tasmeeHeardText())}</p>
       <div class="tb-btns"><button type="button" class="tb-alt" onclick="tasmeeStop()">وقّف السماع</button></div>`;
     return;
   }
