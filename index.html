@@ -280,6 +280,14 @@ ul { padding: 0; list-style: none; }
 /* ---------- Reader ---------- */
 /* Global loading overlay with an animated percentage (Mohamed, 2026-11-29) */
 #load-overlay { position: fixed; inset: 0; z-index: 120; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,0.5); padding: 1rem; }
+/* Floating «تنزيل التطبيق» badge (Mohamed, 2026-11-30): always visible
+   like a watermark until the app is installed, then never again.
+   z-index 45 keeps it under the reader (50) and modals (60). */
+#install-badge { position: fixed; bottom: calc(1rem + env(safe-area-inset-bottom, 0px)); inset-inline-start: 1rem; z-index: 45; display: none; align-items: center; gap: 0.45rem; background: rgba(11,31,22,0.93); color: #f3e9cf; border: 1.5px solid #c9a227; border-radius: 999px; padding: 0.6rem 1.15rem; font-weight: 800; font-size: 15px; font-family: inherit; box-shadow: 0 6px 20px rgba(0,0,0,0.45); cursor: pointer; }
+#install-badge.show { display: inline-flex; }
+#install-help { position: fixed; inset: 0; z-index: 70; display: none; align-items: flex-end; justify-content: center; background: rgba(0,0,0,0.5); padding: 1rem; }
+#install-help.show { display: flex; }
+#install-help .ih-card { background: var(--card, #12291d); border: 1.5px solid #c9a227; border-radius: 18px; padding: 1.1rem 1.2rem; max-width: 26rem; width: 100%; text-align: center; }
 #load-overlay.show { display: flex; }
 .load-card { background: var(--surface); border: 1px solid var(--gold); border-radius: 1.25rem; padding: 1.4rem 1.6rem 1.2rem; text-align: center; min-width: 240px; box-shadow: 0 18px 50px rgba(0,0,0,0.35); }
 .load-ring { width: 46px; height: 46px; margin: 0 auto; border-radius: 50%; border: 4px solid var(--gold-soft); border-top-color: var(--accent); animation: loadspin 0.9s linear infinite; }
@@ -724,7 +732,7 @@ ul { padding: 0; list-style: none; }
    ================================================================ */
 const API_URL = 'https://script.google.com/macros/s/AKfycbwZVLvvTJwtZeqvyiuQXjdwT9WZajSdgAZhaNO2WVWRGPx55gRSCXbReYcCcWkiC58gUQ/exec';
 const MUSHAF_IMG_BASE = 'https://cdn.jsdelivr.net/gh/GovarJabbar/Quran-PNG@master';
-const SITE_BUILD = '20261130-49';
+const SITE_BUILD = '20261130-50';
 /* Self-update guard: a phone may keep showing a cached copy of an
    older build (an old tab or a restored session — the old design
    appears until a manual refresh). Quietly ask the server for the
@@ -4433,23 +4441,57 @@ if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
 }
 function renderPwaCard() {
+  /* The old in-page card is retired: the install surface is now the
+     floating «تنزيل التطبيق» badge (Mohamed, 2026-11-30). Keep the
+     slot empty and let every old call site refresh the badge. */
   const slot = document.getElementById('pwa-slot');
-  if (!slot) return;
-  let dismissed = false, installed = false;
-  try { dismissed = localStorage.getItem('pwa:dismissed') === '1'; installed = localStorage.getItem('pwa:installed') === '1'; } catch {}
-  const standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
-  if (dismissed || installed || standalone) { slot.innerHTML = ''; return; }
-  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
-  if (!pwaPrompt && !isIOS) { slot.innerHTML = ''; return; }
-  slot.innerHTML = `
-  <section class="card" style="margin-top:1.25rem;text-align:center" aria-label="تثبيت ختمة كتطبيق">
-    <h2 class="h-lg">ثبّت «ختمة» على تليفونك</h2>
-    <p class="sm dim" style="margin-top:0.3rem;line-height:1.8">${(isIOS && !pwaPrompt)
-      ? 'من متصفح سفاري: دوس زرار المشاركة اللي تحت، وبعدين «إضافة إلى الشاشة الرئيسية» — هيبقى عندك زي التطبيقات بالظبط.'
-      : 'الموقع بقى تطبيق — ثبّته على الشاشة الرئيسية وافتحه بضغطة واحدة من غير متصفح.'}</p>
-    ${pwaPrompt ? '<button type="button" class="btn btn-acc btn-pad" style="margin-top:0.7rem" onclick="pwaInstall()">تثبيت التطبيق</button>' : ''}
-    <button type="button" class="btn btn-pad" style="margin-top:0.7rem" onclick="pwaDismiss()">مش دلوقتي</button>
-  </section>`;
+  if (slot) slot.innerHTML = '';
+  renderInstallBadge();
+}
+function pwaIsInstalled() {
+  let installed = false;
+  try { installed = localStorage.getItem('pwa:installed') === '1'; } catch {}
+  return installed || window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+}
+function renderInstallBadge() {
+  let b = document.getElementById('install-badge');
+  if (pwaIsInstalled()) { if (b) b.remove(); pwaHideInstallHelp(); return; }
+  if (!b) {
+    b = document.createElement('button');
+    b.id = 'install-badge';
+    b.type = 'button';
+    b.textContent = '📲 تنزيل التطبيق';
+    b.setAttribute('aria-label', 'تنزيل التطبيق');
+    b.onclick = pwaBadgeClick;
+    document.body.appendChild(b);
+  }
+  b.classList.add('show');
+}
+async function pwaBadgeClick() {
+  if (pwaPrompt) { await pwaInstall(); renderInstallBadge(); return; }
+  pwaShowInstallHelp();
+}
+function pwaShowInstallHelp() {
+  let h = document.getElementById('install-help');
+  if (!h) {
+    h = document.createElement('div');
+    h.id = 'install-help';
+    const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    h.innerHTML = `<div class="ih-card">
+      <p style="font-weight:800;font-size:16px">تنزيل «ختمة» كتطبيق</p>
+      <p class="sm" style="margin-top:0.5rem;line-height:1.9">${isIOS
+        ? 'من متصفح سفاري: دوس زرار المشاركة اللي تحت، وبعدين «إضافة إلى الشاشة الرئيسية» — هيبقى عندك على الشاشة زي التطبيقات بالظبط.'
+        : 'من قائمة المتصفح (النقاط التلاتة اللي فوق): اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية» — هيبقى عندك على الشاشة زي التطبيقات بالظبط.'}</p>
+      <button type="button" class="btn btn-acc btn-pad" style="margin-top:0.8rem" onclick="pwaHideInstallHelp()">تمام</button>
+    </div>`;
+    h.addEventListener('click', (e) => { if (e.target === h) pwaHideInstallHelp(); });
+    document.body.appendChild(h);
+  }
+  h.classList.add('show');
+}
+function pwaHideInstallHelp() {
+  const h = document.getElementById('install-help');
+  if (h) h.classList.remove('show');
 }
 async function pwaInstall() {
   if (!pwaPrompt) return;
