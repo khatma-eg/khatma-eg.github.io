@@ -600,6 +600,25 @@ ul { padding: 0; list-style: none; }
 .member-row { display: flex; align-items: center; gap: 0.75rem; border: 1px solid var(--border); background: var(--surface); border-radius: 1rem; padding: 0.75rem; width: 100%; text-align: start; }
 .member-row.me { border-color: var(--gold); background: var(--gold-soft); }
 </style>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0b1f16">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ختمة">
+<style>
+.az-dhikr { display: block; width: 100%; text-align: right; background: var(--surface2, rgba(255,255,255,0.04)); border: 1px solid var(--border); border-radius: 0.9rem; padding: 0.8rem 0.9rem; color: var(--text); cursor: pointer; }
+.az-dhikr:active { transform: scale(0.99); }
+.az-dhikr.az-done { opacity: 0.55; border-color: var(--gold); }
+.az-rem { display: inline-block; margin-top: 0.5rem; font-size: 12px; font-weight: 800; color: var(--gold); border: 1px solid var(--gold); border-radius: 999px; padding: 0.1rem 0.6rem; }
+.chip { border: 1px solid var(--border); background: var(--surface2, rgba(255,255,255,0.04)); color: var(--text); border-radius: 999px; padding: 0.35rem 0.8rem; font-size: 13px; font-weight: 700; cursor: pointer; }
+.chip.sel { background: var(--gold); color: #12241a; border-color: var(--gold); }
+.sb-circle { width: 11.5rem; height: 11.5rem; border-radius: 50%; border: 3px solid var(--gold); background: radial-gradient(circle at 50% 35%, rgba(212,175,55,0.14), rgba(212,175,55,0.03)); color: var(--text); cursor: pointer; padding: 1rem; }
+.sb-circle:active { transform: scale(0.97); }
+.tf-layer { position: fixed; inset: 0; z-index: 130; background: rgba(0,0,0,0.6); display: flex; align-items: flex-end; justify-content: center; }
+.tf-sheet { background: var(--surface, #10231a); border: 1px solid var(--gold); border-bottom: none; border-radius: 1.2rem 1.2rem 0 0; width: 100%; max-width: 34rem; max-height: 82dvh; overflow-y: auto; padding: 1.1rem 1.1rem 1.4rem; }
+</style>
 </head>
 <body>
 <div id="intro" class="intro pattern-bg" role="button" aria-label="مقدمة الموقع — المس في أي مكان للمتابعة">
@@ -648,6 +667,11 @@ ul { padding: 0; list-style: none; }
       <p>آيات الرقية بأقسامها — للعين والحسد والسحر والشفاء والهم والأطفال والبيت.</p>
       <span class="go">استمع للرقية ←</span>
     </button>
+    <button type="button" class="choice-card" onclick="chooseSection('adhkar')">
+      <h2>الأذكار والسبحة</h2>
+      <p>أذكار الصباح والمساء بعدّاداتها من حصن المسلم، وسبحة إلكترونية لذكر الله في أي وقت.</p>
+      <span class="go">اذكر الله ←</span>
+    </button>
     <button type="button" class="choice-card wide" onclick="chooseSection('radio')">
       <h2>إذاعة القرآن الكريم</h2>
       <p>البث المباشر لإذاعة القرآن الكريم من القاهرة — تلاوات وبرامج على مدار الساعة.</p>
@@ -664,6 +688,7 @@ ul { padding: 0; list-style: none; }
 <div id="reader-layer"></div>
 <div id="dua-layer"></div>
 <div id="cert-layer"></div>
+<div id="tafsir-layer"></div>
 <script>
 'use strict';
 /* ================================================================
@@ -676,7 +701,7 @@ ul { padding: 0; list-style: none; }
    ================================================================ */
 const API_URL = 'https://script.google.com/macros/s/AKfycbwZVLvvTJwtZeqvyiuQXjdwT9WZajSdgAZhaNO2WVWRGPx55gRSCXbReYcCcWkiC58gUQ/exec';
 const MUSHAF_IMG_BASE = 'https://cdn.jsdelivr.net/gh/GovarJabbar/Quran-PNG@master';
-const SITE_BUILD = '20261130-40';
+const SITE_BUILD = '20261130-41';
 /* Self-update guard: a phone may keep showing a cached copy of an
    older build (an old tab or a restored session — the old design
    appears until a manual refresh). Quietly ask the server for the
@@ -834,6 +859,7 @@ function adaptKhatma(k) {
     feeEgp: k.feeEgp,
     feePaid: k.feePaid === true,
     createdAt: k.createdAt || '',
+    deadline: k.deadline || '',
     parts: (k.parts || []).map(adaptPart),
     doneCount: Number(k.doneCount || 0),
     progress: Number(k.progress || 0)
@@ -1227,7 +1253,7 @@ async function openKhatma(code) {
 }
 
 /* ================= Home ================= */
-const CF = { kind: 'memorial', gender: 'male', photoData: '', photoName: '', busy: false, error: '' };
+const CF = { kind: 'memorial', gender: 'male', photoData: '', photoName: '', busy: false, error: '', days: 0 };
 
 function cacheGet(key) {
   try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : null; } catch (e) { return null; }
@@ -1379,6 +1405,7 @@ async function renderHome() {
       <button type="button" class="section-tab${S.section === 'hifz' ? ' sel' : ''}" onclick="chooseSection('hifz')">حفظ قرآن</button>
       <button type="button" class="section-tab${S.section === 'listen' ? ' sel' : ''}" onclick="chooseSection('listen')">استماع</button>
       <button type="button" class="section-tab${S.section === 'ruqyah' ? ' sel' : ''}" onclick="chooseSection('ruqyah')">الرقية</button>
+      <button type="button" class="section-tab${S.section === 'adhkar' ? ' sel' : ''}" onclick="chooseSection('adhkar')">الأذكار</button>
       <button type="button" class="section-tab${S.section === 'radio' ? ' sel' : ''}" onclick="chooseSection('radio')">الإذاعة</button>
     </div>
     <div id="stats-strip"></div>
@@ -1402,12 +1429,16 @@ async function renderHome() {
     <div id="listen-root" style="margin-top:1.75rem"></div>
     <div id="radio-root" style="margin-top:1.75rem"></div>
     <div id="ruqyah-root" style="margin-top:1.75rem"></div>
+    <div id="adhkar-root" style="margin-top:1.75rem"></div>
+    <div id="pwa-slot"></div>
   </div>`;
   applySection();
   initPrayerCard();
   renderListenHome();
   renderRadioHome();
   renderRuqyahHome();
+  renderAdhkarHome();
+  renderPwaCard();
   /* Render the hifz section NOW, not after the server jobs: it used
      to wait for Promise.all, leaving the whole section blank (no
      forms, no loading note) for seconds — Mohamed's screenshot,
@@ -1557,6 +1588,16 @@ function renderCreateForm() {
       <label for="cf-title" class="lbl">عنوان الختمة (اختياري)</label>
       <input id="cf-title" value="${esc(CF.title ?? '')}" oninput="CF.title=this.value" placeholder="مثال: ختمة رمضان — ختمة العائلة" class="inp" />
     </div>`}
+    <div style="margin-top:1rem">
+      <label class="sm" style="font-weight:700" for="cf-days">مهلة إتمام الختمة (اختياري)</label>
+      <select id="cf-days" class="inp" style="margin-top:0.4rem" onchange="cfSetDays(Number(this.value))">
+        <option value="0" ${CF.days === 0 ? 'selected' : ''}>بدون مهلة — مفتوحة</option>
+        <option value="7" ${CF.days === 7 ? 'selected' : ''}>أسبوع</option>
+        <option value="14" ${CF.days === 14 ? 'selected' : ''}>أسبوعان</option>
+        <option value="30" ${CF.days === 30 ? 'selected' : ''}>شهر</option>
+      </select>
+      <p class="xs dim" style="margin-top:0.3rem">بعد ما المهلة تخلص، الأجزاء المحجوزة ولسه ما اتقرتش بتتحرر وتبقى متاحة لغيرهم يكملوها.</p>
+    </div>
     ${feeApplies ? `<p class="note-gold" style="margin-top:1rem">رسوم ختمة الذكرى ${arNum(st.feeEgp)} جنيه — الختمة بتتنشئ عادي دلوقتي، والدفع بيتم باتفاقك مع صاحب الموقع، وهو بيأكد الاستلام بنفسه بعد الدفع.</p>` : ''}
     ${CF.error ? `<p class="err-text" style="margin-top:0.75rem">${esc(CF.error)}</p>` : ''}
     <button type="button" class="btn btn-acc btn-block" style="margin-top:1.25rem" ${CF.busy ? 'disabled' : ''} onclick="cfSubmit()">
@@ -1565,6 +1606,7 @@ function renderCreateForm() {
   </section>`;
 }
 function cfSetKind(kind) { CF.kind = kind; CF.error = ''; renderCreateForm(); }
+function cfSetDays(v) { CF.days = Number(v) || 0; }
 function cfSetGender(g) { CF.gender = g; renderCreateForm(); }
 
 function cfPickPhoto(input) {
@@ -1597,6 +1639,7 @@ async function cfSubmit() {
   CF.busy = true;
   renderCreateForm();
   const payload = { type: CF.kind };
+  if (CF.days > 0) payload.days = CF.days;
   if (CF.kind === 'memorial') {
     payload.deceasedName = CF.name.trim();
     payload.gender = CF.gender;
@@ -1811,7 +1854,7 @@ function maybeShowChoice() {
   }
 }
 function chooseSection(sec) {
-  S.section = ['hifz', 'listen', 'radio', 'ruqyah'].includes(sec) ? sec : 'khatma';
+  S.section = ['hifz', 'listen', 'radio', 'ruqyah', 'adhkar'].includes(sec) ? sec : 'khatma';
   stopListen();
   stopRadio();
   stopRuqyah();
@@ -1822,7 +1865,7 @@ function chooseSection(sec) {
   scrollTopSoon();
 }
 function applySection() {
-  const roots = { khatma: 'khatma-home', hifz: 'hifz-root', listen: 'listen-root', radio: 'radio-root', ruqyah: 'ruqyah-root' };
+  const roots = { khatma: 'khatma-home', hifz: 'hifz-root', listen: 'listen-root', radio: 'radio-root', ruqyah: 'ruqyah-root', adhkar: 'adhkar-root' };
   /* No section picked (?go=1 landing): khatma + hifz both show, as
      before; listen/radio stay one tap away on the tabs. */
   const showBoth = !S.section;
@@ -1979,6 +2022,18 @@ function renderKhatma() {
   updateKhatmaRegions();
 }
 
+function deadlineHtml(k) {
+  if (!k.deadline) return '';
+  const end = new Date(k.deadline).getTime();
+  if (isNaN(end)) return '';
+  const done = k.parts.filter(p => p.status === 'done').length;
+  if (done >= 30) return '';
+  const dateStr = new Date(k.deadline).toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' });
+  const ms = end - Date.now();
+  if (ms <= 0) return `<p class="note-gold" style="margin-top:0.75rem;text-align:center">انتهت مهلة الختمة (${esc(dateStr)}) — الأجزاء المحجوزة اللي ما اتقرتش اتحرّرت وبقت متاحة لغيرهم يكملوها</p>`;
+  const days = Math.ceil(ms / 86400000);
+  return `<p class="note-gold" style="margin-top:0.75rem;text-align:center">مهلة الختمة: باقي ${arNum(days)} يوم — تنتهي ${esc(dateStr)}</p>`;
+}
 function updateKhatmaRegions() {
   const k = S.khatma;
   if (!k) return;
@@ -1996,7 +2051,8 @@ function updateKhatmaRegions() {
         <div class="li"><span class="dot" style="background:var(--gold)"></span><dt class="dim">محجوز يُقرأ الآن</dt><dd style="font-weight:700">${arNum(reserved)} جزءاً</dd></div>
         <div class="li"><span class="dot" style="border:1px solid var(--dim)"></span><dt class="dim">متاح للحجز</dt><dd style="font-weight:700">${arNum(avail)} جزءاً</dd></div>
       </dl>
-    </div>`;
+    </div>
+    ${deadlineHtml(k)}`;
   }
   const fee = $('#k-fee');
   if (fee) {
@@ -4068,6 +4124,7 @@ function renderReader() {
       <button type="button" class="play-btn" id="r-bigplay" onclick="readerTogglePlay()" aria-label="تشغيل أو إيقاف التلاوة"></button>
       <p class="truncate" id="r-bigstatus" style="min-width:0;flex:1;text-align:center;font-size:12px;font-weight:700"></p>
       <select class="reciter-sel-big" aria-label="اختيار صوت المقرئ" onchange="setReciter(Number(this.value))">${reciterOptionsHtml(true)}</select>
+      <button type="button" class="icon-btn" style="width:auto;padding:0 0.55rem;font-size:12.5px;font-weight:800" onclick="openTafsir()" aria-label="تفسير الآية الحالية">التفسير</button>
       <span id="r-big-restart"></span>
       <button type="button" class="icon-btn" onclick="hideBigChrome()" aria-label="إخفاء الأشرطة">
         <svg viewBox="0 0 24 24" style="height:1.25rem;width:1.25rem" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" /><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" /><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24" /><line x1="1" y1="1" x2="23" y2="23" /></svg>
@@ -4097,6 +4154,234 @@ function renderReader() {
   applyBigFullscreen();
   if (R.big) showBigChrome(); else window.clearTimeout(bigChromeTimer);
 }
+
+const ADHKAR_MORNING = [{"t": "اللّهُ لاَ إِلَـهَ إِلاَّ هُوَ الْحَيُّ الْقَيُّومُ لاَ تَأْخُذُهُ سِنَةٌ وَلاَ نَوْمٌ لَّهُ مَا فِي السَّمَاوَاتِ وَمَا فِي الأَرْضِ مَن ذَا الَّذِي يَشْفَعُ عِنْدَهُ إِلاَّ بِإِذْنِهِ يَعْلَمُ مَا بَيْنَ أَيْدِيهِمْ وَمَا خَلْفَهُمْ وَلاَ يُحِيطُونَ بِشَيْءٍ مِّنْ عِلْمِهِ إِلاَّ بِمَا شَاء وَسِعَ كُرْسِيُّهُ السَّمَاوَاتِ وَالأَرْضَ وَلاَ يَؤُودُهُ حِفْظُهُمَا وَهُوَ الْعَلِيُّ الْعَظِيمُ", "n": 1}, {"t": "بسم الله الرحمن الرحيم قُلْ هُوَ اللَّهُ أَحَدٌ ۝ اللَّهُ الصَّمَدُ ۝ لَمْ يَلِدْ وَلَمْ يُولَدْ ۝ وَلَمْ يَكُن لَّهُ كُفُواً أَحَدٌ بسم الله الرحمن الرحيم قُلْ أَعُوذُ بِرَبِّ الْفَلَقِ ۝ مِن شَرِّ مَا خَلَقَ ۝ وَمِن شَرِّ غَاسِقٍ إِذَا وَقَبَ ۝ وَمِن شَرِّ النَّفَّاثَاتِ فِي الْعُقَدِ ۝ وَمِن شَرِّ حَاسِدٍ إِذَا حَسَدَ بسم الله الرحمن الرحيم قُلْ أَعُوذُ بِرَبِّ النَّاسِ ۝ مَلِكِ النَّاسِ ۝ إِلَهِ النَّاسِ ۝ مِن شَرِّ الْوَسْوَاسِ الْخَنَّاسِ ۝ الَّذِي يُوَسْوِسُ فِي صُدُورِ النَّاسِ ۝ مِنَ الْجِنَّةِ وَالنَّاسِ", "n": 3}, {"t": "أصبحنا وأصبح الملك لله، والحمد لله، لا إله إلا الله وحده لا شريك له، له الملك وله الحمد وهو على كل شيء قدير، ربِّ أسألك خير ما في هذا اليوم وخير ما بعده وأعوذ بك من شر ما في هذا اليوم وشر ما بعده ربِّ أعوذ بك من الكسل وسوء الكبر، ربَّ أعوذ بك من عذابٍ في النار وعذاب في القبر", "n": 1}, {"t": "اللهم بك أصبحنا وبك أمسينا وبك نحيا وبك نموت وإليك النشور", "n": 1}, {"t": "اللهم أنت ربي لا إله إلا أنت خَلَقتني وأنا عَبْدُك وأنا على عهدك ووعدك ما استطعت أعوذ بك من شر ما صنعت أبوء لك بنعمتك علي وأبوء بذنبي فاغفر لي فإنه لا يغفر الذنوب إلا أنت", "n": 1}, {"t": "اللهم إني أصبحت أشهدك وأشهد حملة عرشك، وملائكتك وجميع خلقك، أنك أنت الله لا إله إلا أنت وحدك لا شريك لك، وأن محمداً عبدك ورسولك", "n": 4}, {"t": "اللهم ما أصبح بي من نعمة أو بأحد من خلقك فمنك وحدك لا شريك لك، فلك الحمد ولك الشكر", "n": 1}, {"t": "اللهم عافني في بَدَني، اللهم عافني في سمعي، اللهم عافني في بصري، لا إله إلا أنت.اللهم إني أعوذ بك من الكفر، والفقر، اللهم إني أعوذ بك من عذاب القبر لا إله إلا أنت", "n": 3}, {"t": "حسبي الله لا إله إلا هو عليه توكلت وهو رب العرش العظيم", "n": 7}, {"t": "اللهم إني أسألك العفو والعافية في الدنيا والآخرة، اللهم إني أسألك العفو والعافية في ديني ودنياي وأهلي ومالي،اللهم استر عوراتي وآمن روعاتي، اللهم احفظني من بين يديَّ ومن خلفي وعن يميني وعن شمالي ومن فوقي وأعوذ بعظمتك أن أغتال من تحتي", "n": 1}, {"t": "اللهم عَالِمَ الغيب والشَّهادة، فاطر السموات والأرض، رب كل شيء ومليكه، أشهد أن لا إله إلا أنت أعوذ بك من شر نفسي ومن شر الشيطان وشركه وأن اقترف على نفسي سوءًا أو أجُره إلى مسلم", "n": 1}, {"t": "بسم الله الذي لا يضرُّ مع اسمه شيء في الأرض ولا في السماء وهو السميع العليم", "n": 3}, {"t": "رضيت بالله رباً، وبالإسلام ديناً وبمحمد صلى الله عليه وسلم نبياً", "n": 3}, {"t": "يا حي يا قيوم برحمتك أستغيث أصلح لي شأني كُله ولا تَكِلْني إلى نفسي طرفة عين", "n": 1}, {"t": "أصبحنا وأصبح الملك لله رب العالمين، اللهم إني أسألك خير هذا اليوم: فتحه، ونصره،ونوره،وبركته، وهداه، وأعوذ بك من شر ما فيه وشر ما بعده", "n": 1}, {"t": "أصبحنا على فطرة الإسلام وعلى كلمة الإخلاص، وعلى دين نبيَّنا محمد صلى الله عليه وسلم وعلى ملَّة أبينا إبراهيم حنيفاً مسلماً وما كان من المشركين", "n": 1}, {"t": "سبحان الله وبحمده", "n": 100}, {"t": "لا إله إلا الله وحده لا شريك له،له الملك وله الحمد وهو على كل شيء قدير", "n": 10}, {"t": "لا إله إلا الله وحده لا شريك له،له الملك وله الحمد وهو على كل شيء قدير", "n": 100}, {"t": "سبحان الله وبحمده عدد خلقهِ ورِضَا نفسِهِ وزِنُة عَرشِهِ ومِداد كلماته", "n": 3}, {"t": "اللهم إني أسألك علماً نافعاً، ورزقاً طيباً، وعملاً متقبلاً", "n": 1}, {"t": "أستغفر الله وأتوب إليه", "n": 100}, {"t": "اللهم صل وسلم على نبينا محمد", "n": 10}];
+const ADHKAR_EVENING = [{"t": "اللّهُ لاَ إِلَـهَ إِلاَّ هُوَ الْحَيُّ الْقَيُّومُ لاَ تَأْخُذُهُ سِنَةٌ وَلاَ نَوْمٌ لَّهُ مَا فِي السَّمَاوَاتِ وَمَا فِي الأَرْضِ مَن ذَا الَّذِي يَشْفَعُ عِنْدَهُ إِلاَّ بِإِذْنِهِ يَعْلَمُ مَا بَيْنَ أَيْدِيهِمْ وَمَا خَلْفَهُمْ وَلاَ يُحِيطُونَ بِشَيْءٍ مِّنْ عِلْمِهِ إِلاَّ بِمَا شَاء وَسِعَ كُرْسِيُّهُ السَّمَاوَاتِ وَالأَرْضَ وَلاَ يَؤُودُهُ حِفْظُهُمَا وَهُوَ الْعَلِيُّ الْعَظِيمُ", "n": 1}, {"t": "بسم الله الرحمن الرحيم قُلْ هُوَ اللَّهُ أَحَدٌ ۝ اللَّهُ الصَّمَدُ ۝ لَمْ يَلِدْ وَلَمْ يُولَدْ ۝ وَلَمْ يَكُن لَّهُ كُفُواً أَحَدٌ بسم الله الرحمن الرحيم قُلْ أَعُوذُ بِرَبِّ الْفَلَقِ ۝ مِن شَرِّ مَا خَلَقَ ۝ وَمِن شَرِّ غَاسِقٍ إِذَا وَقَبَ ۝ وَمِن شَرِّ النَّفَّاثَاتِ فِي الْعُقَدِ ۝ وَمِن شَرِّ حَاسِدٍ إِذَا حَسَدَ بسم الله الرحمن الرحيم قُلْ أَعُوذُ بِرَبِّ النَّاسِ ۝ مَلِكِ النَّاسِ ۝ إِلَهِ النَّاسِ ۝ مِن شَرِّ الْوَسْوَاسِ الْخَنَّاسِ ۝ الَّذِي يُوَسْوِسُ فِي صُدُورِ النَّاسِ ۝ مِنَ الْجِنَّةِ وَالنَّاسِ", "n": 3}, {"t": "أمسينا وأمسى الملك لله، والحمد لله، لا إله إلا الله وحده لا شريك له، له الملك وله الحمد وهو على كل شيء قدير، ربِّ أسألك خير ما في هذه الليلة وخير ما بعدها، وأعوذ بك من شر ما في هذه الليلة وشر ما بعدها، ربِّ أعوذ بك من الكسل وسوء الكبر، ربَّ أعوذ بك من عذابٍ في النار وعذاب في القبر", "n": 1}, {"t": "اللهم بك أمسينا، وبك أصبحنا، وبك نحيا وبك نموت، وإليك المصير", "n": 1}, {"t": "اللهم أنت ربي لا إله إلا أنت خَلَقتني وأنا عَبْدُك وأنا على عهدك ووعدك ما استطعت أعوذ بك من شر ما صنعت أبوء لك بنعمتك علي وأبوء بذنبي فاغفر لي فإنه لا يغفر الذنوب إلا أنت", "n": 1}, {"t": "اللهم إني أمسيت أشهدك وأشهد حملة عرشك، وملائكتك وجميع خلقك، أنك أنت الله لا إله إلا أنت وحدك لا شريك لك، وأن محمداً عبدك ورسولك", "n": 4}, {"t": "اللهم ما أمسى بي من نعمة أو بأحد من خلقك فمنك وحدك لا شريك لك، فلك الحمد ولك الشكر", "n": 1}, {"t": "اللهم عافني في بَدَني، اللهم عافني في سمعي، اللهم عافني في بصري، لا إله إلا أنت.اللهم إني أعوذ بك من الكفر، والفقر، اللهم إني أعوذ بك من عذاب القبر لا إله إلا أنت", "n": 3}, {"t": "حسبي الله لا إله إلا هو عليه توكلت وهو رب العرش العظيم", "n": 7}, {"t": "اللهم إني أسألك العفو والعافية في الدنيا والآخرة، اللهم إني أسألك العفو والعافية في ديني ودنياي وأهلي ومالي،اللهم استر عوراتي وآمن روعاتي، اللهم احفظني من بين يديَّ ومن خلفي وعن يميني وعن شمالي ومن فوقي وأعوذ بعظمتك أن أغتال من تحتي", "n": 1}, {"t": "اللهم عَالِمَ الغيب والشَّهادة، فاطر السموات والأرض، رب كل شيء ومليكه، أشهد أن لا إله إلا أنت أعوذ بك من شر نفسي ومن شر الشيطان وشركه وأن اقترف على نفسي سوءًا أو أجُره إلى مسلم", "n": 1}, {"t": "بسم الله الذي لا يضرُّ مع اسمه شيء في الأرض ولا في السماء وهو السميع العليم", "n": 3}, {"t": "رضيت بالله رباً، وبالإسلام ديناً وبمحمد صلى الله عليه وسلم نبياً", "n": 3}, {"t": "يا حي يا قيوم برحمتك أستغيث أصلح لي شأني كُله ولا تَكِلْني إلى نفسي طرفة عين", "n": 1}, {"t": "أمسينا وأمسى الملك لله رب العالمين، اللهم إني أسألك خير هذه الليلة: فتحها، ونصرها، ونورها، وبركتها، وهداها، وأعوذ بك من شر ما فيها وشر ما بعدها", "n": 1}, {"t": "أمسينا على فطرة الإسلام وعلى كلمة الإخلاص، وعلى دين نبيّنا محمد صلى الله عليه وسلم وعلى ملّة أبينا إبراهيم حنيفاً مسلماً وما كان من المشركين", "n": 1}, {"t": "سبحان الله وبحمده", "n": 100}, {"t": "لا إله إلا الله وحده لا شريك له،له الملك وله الحمد وهو على كل شيء قدير", "n": 10}, {"t": "أستغفر الله وأتوب إليه", "n": 100}, {"t": "اللهم صل وسلم على نبينا محمد", "n": 10}, {"t": "أعوذ بكلمات الله التامات من شر ما خلق", "n": 3}];
+/* ================= ADHKAR + SEBHA (Mohamed, 2026-11-30) =================
+   Morning/evening adhkar from Hisn al-Muslim (chapter «أذكار الصباح
+   والمساء», verbatim texts, the book's own counts and evening
+   wordings) with tap counters, plus an electronic sebha. Progress
+   is per-device in localStorage and resets every day. */
+const AZ = { mode: 'morning' };
+function azDayKey() { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+function azData() { return AZ.mode === 'morning' ? ADHKAR_MORNING : ADHKAR_EVENING; }
+function azLoad() {
+  const data = azData();
+  try {
+    const saved = JSON.parse(localStorage.getItem('azkar:' + azDayKey() + ':' + AZ.mode) || 'null');
+    if (Array.isArray(saved) && saved.length === data.length) return saved.slice();
+  } catch {}
+  return data.map(d => d.n);
+}
+function azSave(rem) { try { localStorage.setItem('azkar:' + azDayKey() + ':' + AZ.mode, JSON.stringify(rem)); } catch {} }
+function azSetMode(m) { AZ.mode = m; renderAdhkarHome(); }
+function azTap(i) {
+  const rem = azLoad();
+  if (rem[i] <= 0) return;
+  rem[i] -= 1;
+  azSave(rem);
+  if (navigator.vibrate) { try { navigator.vibrate(rem[i] === 0 ? 45 : 10); } catch {} }
+  azPaint(rem);
+}
+function azReset() { azSave(azData().map(d => d.n)); renderAdhkarHome(); }
+function azPaint(rem) {
+  const data = azData();
+  let done = 0;
+  rem.forEach((r, i) => {
+    const card = document.getElementById('az-card-' + i);
+    const badge = document.getElementById('az-rem-' + i);
+    if (r === 0) done += 1;
+    if (badge) badge.textContent = r === 0 ? 'أتممته — تقبل الله' : ('المتبقي: ' + arNum(r) + ' من ' + arNum(data[i].n));
+    if (card) card.classList.toggle('az-done', r === 0);
+  });
+  const t = document.getElementById('az-prog-text');
+  if (t) t.textContent = 'أنجزت ' + arNum(done) + ' من ' + arNum(data.length) + ' ذكراً';
+  const f = document.getElementById('az-prog-fill');
+  if (f) f.style.width = Math.round(done / data.length * 100) + '%';
+  const b = document.getElementById('az-done-banner');
+  if (b) b.style.display = done === data.length ? '' : 'none';
+}
+function renderAdhkarHome() {
+  const root = document.getElementById('adhkar-root');
+  if (!root) return;
+  const data = azData();
+  const rem = azLoad();
+  const done = rem.filter(r => r === 0).length;
+  root.innerHTML = `
+  <section class="card" aria-label="أذكار الصباح والمساء">
+    <h2 class="h-lg">أذكار ${AZ.mode === 'morning' ? 'الصباح' : 'المساء'}</h2>
+    <p class="sm dim" style="margin-top:0.25rem">من «حصن المسلم» — دوس على الذكر مع كل مرة تقوله، والعدّاد بيقل لحد ما تخلّص عدده.</p>
+    <div style="display:flex;gap:0.5rem;margin-top:0.9rem">
+      <button type="button" class="btn ${AZ.mode === 'morning' ? 'btn-acc' : ''} btn-pad" style="flex:1" onclick="azSetMode('morning')">أذكار الصباح</button>
+      <button type="button" class="btn ${AZ.mode === 'evening' ? 'btn-acc' : ''} btn-pad" style="flex:1" onclick="azSetMode('evening')">أذكار المساء</button>
+    </div>
+    <p id="az-prog-text" style="margin-top:0.9rem;font-weight:800">أنجزت ${arNum(done)} من ${arNum(data.length)} ذكراً</p>
+    <div class="mini-progress gold" style="margin-top:0.4rem"><i id="az-prog-fill" style="width:${Math.round(done / data.length * 100)}%"></i></div>
+    <p id="az-done-banner" class="note-gold" style="margin-top:0.75rem;${done === data.length ? '' : 'display:none'}">تقبّل الله منك — أتممت أذكار ${AZ.mode === 'morning' ? 'الصباح' : 'المساء'} كلها</p>
+    <div style="margin-top:0.75rem;display:grid;gap:0.6rem">
+      ${data.map((d, i) => `
+      <button type="button" id="az-card-${i}" class="az-dhikr${rem[i] === 0 ? ' az-done' : ''}" onclick="azTap(${i})">
+        <span class="font-quran" style="display:block;font-size:16.5px;line-height:2">${esc(d.t)}</span>
+        <span id="az-rem-${i}" class="az-rem">${rem[i] === 0 ? 'أتممته — تقبل الله' : ('المتبقي: ' + arNum(rem[i]) + ' من ' + arNum(d.n))}</span>
+      </button>`).join('')}
+    </div>
+    <button type="button" class="btn btn-pad" style="margin-top:0.9rem" onclick="azReset()">ابدأ الأذكار من الأول</button>
+  </section>
+  <section class="card" style="margin-top:1.25rem" aria-label="السبحة الإلكترونية">
+    <h2 class="h-lg">السبحة الإلكترونية</h2>
+    <p class="sm dim" style="margin-top:0.25rem">اختار الذكر والعدد، ودوس على الدايرة مع كل تسبيحة.</p>
+    <div style="display:flex;flex-wrap:wrap;gap:0.4rem;margin-top:0.8rem" id="sb-dhikrs">
+      ${SEBHA_DHIKRS.map((d, i) => `<button type="button" class="chip${SB.dhikr === i ? ' sel' : ''}" onclick="sbSetDhikr(${i})">${d}</button>`).join('')}
+    </div>
+    <div style="display:flex;gap:0.4rem;margin-top:0.6rem;align-items:center">
+      <span class="sm dim">الهدف:</span>
+      ${[33, 100, 500, 1000].map(n => `<button type="button" class="chip${SB.target === n ? ' sel' : ''}" onclick="sbSetTarget(${n})">${arNum(n)}</button>`).join('')}
+    </div>
+    <div style="text-align:center;margin-top:1rem">
+      <button type="button" class="sb-circle" onclick="sbTap()" aria-label="سبّح">
+        <span class="font-quran" style="display:block;font-size:19px;line-height:1.7;padding:0 1rem">${SEBHA_DHIKRS[SB.dhikr]}</span>
+        <span id="sb-count" style="display:block;font-size:34px;font-weight:800;color:var(--gold);font-variant-numeric:tabular-nums">${arNum(SB.count)}</span>
+        <span class="sm dim">دوس للتسبيح</span>
+      </button>
+      <p id="sb-note" class="note-gold" style="margin-top:0.75rem;${SB.count >= SB.target && SB.count > 0 ? '' : 'display:none'}">تقبّل الله — أتممت ${arNum(SB.target)} مرة</p>
+      <div style="margin-top:0.6rem"><button type="button" class="btn btn-pad" onclick="sbReset()">صفّر العدّاد</button></div>
+    </div>
+  </section>`;
+}
+const SEBHA_DHIKRS = ['سُبْحَانَ اللَّهِ', 'الْحَمْدُ لِلَّهِ', 'اللَّهُ أَكْبَرُ', 'لَا إِلَهَ إِلَّا اللَّهُ', 'أَسْتَغْفِرُ اللَّهَ', 'اللَّهُمَّ صَلِّ عَلَى مُحَمَّدٍ', 'سُبْحَانَ اللَّهِ وَبِحَمْدِهِ', 'لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ'];
+const SB = { dhikr: 0, count: 0, target: 100 };
+(function sbInit() {
+  try {
+    const s = JSON.parse(localStorage.getItem('sebha:' + azDayKey()) || 'null');
+    if (s) { SB.dhikr = Math.min(Number(s.d) || 0, SEBHA_DHIKRS.length - 1); SB.count = Number(s.c) || 0; SB.target = Number(s.t) || 100; }
+  } catch {}
+})();
+function sbSave() { try { localStorage.setItem('sebha:' + azDayKey(), JSON.stringify({ d: SB.dhikr, c: SB.count, t: SB.target })); } catch {} }
+function sbSetDhikr(i) { SB.dhikr = i; SB.count = 0; sbSave(); renderAdhkarHome(); }
+function sbSetTarget(n) { SB.target = n; sbSave(); renderAdhkarHome(); }
+function sbReset() { SB.count = 0; sbSave(); renderAdhkarHome(); }
+function sbTap() {
+  SB.count += 1;
+  sbSave();
+  if (navigator.vibrate) { try { navigator.vibrate(SB.count === SB.target ? 90 : 8); } catch {} }
+  const c = document.getElementById('sb-count');
+  if (c) c.textContent = arNum(SB.count);
+  const note = document.getElementById('sb-note');
+  if (note) note.style.display = SB.count >= SB.target ? '' : 'none';
+}
+
+
+/* ================= TAFSIR (Mohamed, 2026-11-30) =================
+   A «التفسير» button in the reader shows the current ayah with its
+   meaning from التفسير الميسّر (Quran.com tafsir resource 16),
+   fetched per ayah and cached in memory for the session. */
+const TF = { idx: -1, cache: new Map(), busy: false };
+function tfAyah() { return R.data?.ayahs[TF.idx] || null; }
+function openTafsir() {
+  if (!R.open || !R.data?.ayahs?.length) return;
+  let idx = (R.playIdx >= 0) ? R.playIdx : R.data.ayahs.findIndex(a => a.page === R.curPage);
+  TF.idx = idx >= 0 ? idx : 0;
+  renderTafsir();
+  loadTafsir();
+}
+async function loadTafsir() {
+  const a = tfAyah();
+  if (!a) return;
+  const key = a.surah + ':' + a.ayah;
+  if (TF.cache.has(key)) { renderTafsir(); return; }
+  TF.busy = true; renderTafsir();
+  try {
+    const r = await fetch('https://api.quran.com/api/v4/tafsirs/16/by_ayah/' + key);
+    const j = await r.json();
+    const txt = (j?.tafsir?.text || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+    TF.cache.set(key, txt || 'لم يصل التفسير — جرّب مرة أخرى');
+  } catch { TF.cache.set(key, 'تعذّر تحميل التفسير — اتأكد من النت وجرّب مرة أخرى'); }
+  TF.busy = false;
+  renderTafsir();
+}
+function tfNav(d) {
+  const n = TF.idx + d;
+  if (n < 0 || n >= (R.data?.ayahs.length || 0)) return;
+  TF.idx = n;
+  renderTafsir();
+  loadTafsir();
+}
+function tfHost() {
+  /* The sheet must live INSIDE #reader-layer while the reader is
+     open: the reader runs in true fullscreen, and anything outside
+     the fullscreen element is hidden behind it no matter the
+     z-index. The host div migrates between body and reader-layer. */
+  let host = document.getElementById('tafsir-host');
+  if (!host) {
+    host = document.createElement('div');
+    host.id = 'tafsir-host';
+    document.body.appendChild(host);
+  }
+  const rl = document.getElementById('reader-layer');
+  const parent = (R.open && rl) ? rl : document.body;
+  if (host.parentElement !== parent) parent.appendChild(host);
+  return host;
+}
+function closeTafsir() { const l = document.getElementById('tafsir-host'); if (l) l.innerHTML = ''; }
+function renderTafsir() {
+  const layer = tfHost();
+  const a = tfAyah();
+  if (!layer || !a) return;
+  const key = a.surah + ':' + a.ayah;
+  const txt = TF.cache.get(key);
+  layer.innerHTML = `
+  <div class="tf-layer" onclick="if (event.target === this) closeTafsir()">
+    <div class="tf-sheet" role="dialog" aria-label="تفسير الآية">
+      <p style="text-align:center;font-weight:800;color:var(--gold)">تفسير الآية — التفسير الميسّر</p>
+      <p class="sm dim" style="text-align:center;margin-top:0.2rem">سورة ${esc(a.surahName || '')} — الآية ${arNum(a.ayah)}</p>
+      <p class="font-quran" style="margin-top:0.8rem;font-size:18px;line-height:2;text-align:center">﴿${esc(a.text || '')}﴾</p>
+      <p style="margin-top:0.9rem;line-height:2;font-size:15.5px">${(TF.busy && !txt) ? 'جارٍ تحميل التفسير…' : esc(txt || 'جارٍ تحميل التفسير…')}</p>
+      <div style="display:flex;gap:0.5rem;margin-top:1rem">
+        <button type="button" class="btn btn-pad" style="flex:1" onclick="tfNav(-1)" ${TF.idx <= 0 ? 'disabled' : ''}>الآية السابقة</button>
+        <button type="button" class="btn btn-pad" style="flex:1" onclick="tfNav(1)" ${TF.idx >= (R.data.ayahs.length - 1) ? 'disabled' : ''}>الآية التالية</button>
+      </div>
+      <button type="button" class="btn btn-acc btn-block" style="margin-top:0.6rem" onclick="closeTafsir()">إغلاق</button>
+    </div>
+  </div>`;
+}
+
+
+/* ================= PWA (Mohamed, 2026-11-30) =================
+   Installable app: manifest + service worker (sw.js). The install
+   card appears only when the browser offers an install prompt, or
+   on iOS (which needs manual steps); dismissing it is remembered. */
+let pwaPrompt = null;
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); pwaPrompt = e; renderPwaCard(); });
+window.addEventListener('appinstalled', () => { pwaPrompt = null; try { localStorage.setItem('pwa:installed', '1'); } catch {} renderPwaCard(); });
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
+}
+function renderPwaCard() {
+  const slot = document.getElementById('pwa-slot');
+  if (!slot) return;
+  let dismissed = false, installed = false;
+  try { dismissed = localStorage.getItem('pwa:dismissed') === '1'; installed = localStorage.getItem('pwa:installed') === '1'; } catch {}
+  const standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  if (dismissed || installed || standalone) { slot.innerHTML = ''; return; }
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  if (!pwaPrompt && !isIOS) { slot.innerHTML = ''; return; }
+  slot.innerHTML = `
+  <section class="card" style="margin-top:1.25rem;text-align:center" aria-label="تثبيت ختمة كتطبيق">
+    <h2 class="h-lg">ثبّت «ختمة» على تليفونك</h2>
+    <p class="sm dim" style="margin-top:0.3rem;line-height:1.8">${(isIOS && !pwaPrompt)
+      ? 'من متصفح سفاري: دوس زرار المشاركة اللي تحت، وبعدين «إضافة إلى الشاشة الرئيسية» — هيبقى عندك زي التطبيقات بالظبط.'
+      : 'الموقع بقى تطبيق — ثبّته على الشاشة الرئيسية وافتحه بضغطة واحدة من غير متصفح.'}</p>
+    ${pwaPrompt ? '<button type="button" class="btn btn-acc btn-pad" style="margin-top:0.7rem" onclick="pwaInstall()">تثبيت التطبيق</button>' : ''}
+    <button type="button" class="btn btn-pad" style="margin-top:0.7rem" onclick="pwaDismiss()">مش دلوقتي</button>
+  </section>`;
+}
+async function pwaInstall() {
+  if (!pwaPrompt) return;
+  try { await pwaPrompt.prompt(); await pwaPrompt.userChoice; } catch {}
+  pwaPrompt = null;
+  renderPwaCard();
+}
+function pwaDismiss() { try { localStorage.setItem('pwa:dismissed', '1'); } catch {} renderPwaCard(); }
 
 /* ================= HIFZ — memorization plans & circles =================
    A personal plan (خطة) or a group circle (حلقة) picks a target —
