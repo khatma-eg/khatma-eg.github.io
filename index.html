@@ -546,14 +546,15 @@ ul { padding: 0; list-style: none; }
 .choice-grid .choice-card.wide { grid-column: 1 / -1; }
 /* Section tabs at the top of the home — the same two sections,
    so the visitor can flip without reloading. */
-.section-tabs { display: flex; gap: 0.5rem; margin-top: 1.25rem; }
+* { -webkit-tap-highlight-color: transparent; }
+.section-tabs { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1.25rem; }
 .stats-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; margin-top: 1.25rem; }
 .stats-strip .stat { background: var(--surface); border: 1px solid var(--border); border-radius: 0.75rem; padding: 0.6rem 0.25rem; text-align: center; }
 .stats-strip .stat b { display: block; font-size: 22px; color: var(--gold); line-height: 1.2; }
 .stats-strip .stat span { font-size: 12px; color: var(--dim); }
 .site-foot { text-align: center; color: var(--dim); font-size: 12.5px; letter-spacing: .02em; max-width: 42rem; margin: 0 auto; padding: 0 1rem 2rem; }
 .section-tab {
-  flex: 1; border: 1px solid var(--border); background: var(--surface); border-radius: 999px;
+  flex: 1 1 22%; border: 1px solid var(--border); background: var(--surface); border-radius: 999px;
   padding: 0.65rem 0.1rem; font-size: 12.5px; font-weight: 800; color: var(--dim); cursor: pointer; white-space: nowrap;
 }
 .section-tab.sel { border-color: var(--gold); background: var(--gold-soft); color: var(--text); }
@@ -614,8 +615,9 @@ ul { padding: 0; list-style: none; }
 .az-rem { display: inline-block; margin-top: 0.5rem; font-size: 12px; font-weight: 800; color: var(--gold); border: 1px solid var(--gold); border-radius: 999px; padding: 0.1rem 0.6rem; }
 .chip { border: 1px solid var(--border); background: var(--surface2, rgba(255,255,255,0.04)); color: var(--text); border-radius: 999px; padding: 0.35rem 0.8rem; font-size: 13px; font-weight: 700; cursor: pointer; }
 .chip.sel { background: var(--gold); color: #12241a; border-color: var(--gold); }
-.sb-circle { width: 11.5rem; height: 11.5rem; border-radius: 50%; border: 3px solid var(--gold); background: radial-gradient(circle at 50% 35%, rgba(212,175,55,0.14), rgba(212,175,55,0.03)); color: var(--text); cursor: pointer; padding: 1rem; }
+.sb-circle { width: 11.5rem; height: 11.5rem; border-radius: 50%; border: 3px solid var(--gold); background: radial-gradient(circle at 50% 35%, rgba(212,175,55,0.14), rgba(212,175,55,0.03)); color: var(--text); cursor: pointer; padding: 1rem; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; touch-action: manipulation; outline: none; }
 .sb-circle:active { transform: scale(0.97); }
+.sb-circle:focus, .sb-circle:focus-visible { outline: none; }
 .tf-layer { position: fixed; inset: 0; z-index: 130; background: rgba(0,0,0,0.6); display: flex; align-items: flex-end; justify-content: center; }
 .tf-sheet { background: var(--surface, #10231a); border: 1px solid var(--gold); border-bottom: none; border-radius: 1.2rem 1.2rem 0 0; width: 100%; max-width: 34rem; max-height: 82dvh; overflow-y: auto; padding: 1.1rem 1.1rem 1.4rem; }
 </style>
@@ -706,7 +708,7 @@ ul { padding: 0; list-style: none; }
    ================================================================ */
 const API_URL = 'https://script.google.com/macros/s/AKfycbwZVLvvTJwtZeqvyiuQXjdwT9WZajSdgAZhaNO2WVWRGPx55gRSCXbReYcCcWkiC58gUQ/exec';
 const MUSHAF_IMG_BASE = 'https://cdn.jsdelivr.net/gh/GovarJabbar/Quran-PNG@master';
-const SITE_BUILD = '20261130-42';
+const SITE_BUILD = '20261130-43';
 /* Self-update guard: a phone may keep showing a cached copy of an
    older build (an old tab or a restored session — the old design
    appears until a manual refresh). Quietly ask the server for the
@@ -4260,25 +4262,44 @@ function renderSebhaHome() {
         <span class="sm dim">دوس للتسبيح</span>
       </button>
       <p id="sb-note" class="note-gold" style="margin-top:0.75rem;${SB.count >= SB.target && SB.count > 0 ? '' : 'display:none'}">تقبّل الله — أتممت ${arNum(SB.target)} مرة</p>
-      <div style="margin-top:0.6rem"><button type="button" class="btn btn-pad" onclick="sbReset()">صفّر العدّاد</button></div>
+      <div style="margin-top:0.6rem;display:flex;gap:0.5rem;justify-content:center"><button type="button" class="btn btn-pad" onclick="sbReset()">صفّر العدّاد</button><button type="button" class="btn btn-pad" onclick="sbToggleVoice()">الصوت: ${SB.voice ? 'شغّال' : 'مكتوم'}</button></div>
     </div>
   </section>`;
 }
 const SEBHA_DHIKRS = ['سُبْحَانَ اللَّهِ', 'الْحَمْدُ لِلَّهِ', 'اللَّهُ أَكْبَرُ', 'لَا إِلَهَ إِلَّا اللَّهُ', 'أَسْتَغْفِرُ اللَّهَ', 'اللَّهُمَّ صَلِّ عَلَى مُحَمَّدٍ', 'سُبْحَانَ اللَّهِ وَبِحَمْدِهِ', 'لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ'];
-const SB = { dhikr: 0, count: 0, target: 100 };
+/* Unvocalized spellings for the speech engine (tashkeel confuses TTS). */
+const SEBHA_PLAIN = ['سبحان الله', 'الحمد لله', 'الله أكبر', 'لا إله إلا الله', 'أستغفر الله', 'اللهم صل على محمد', 'سبحان الله وبحمده', 'لا حول ولا قوة إلا بالله'];
+const SB = { dhikr: 0, count: 0, target: 100, voice: true };
 (function sbInit() {
   try {
     const s = JSON.parse(localStorage.getItem('sebha:' + azDayKey()) || 'null');
-    if (s) { SB.dhikr = Math.min(Number(s.d) || 0, SEBHA_DHIKRS.length - 1); SB.count = Number(s.c) || 0; SB.target = Number(s.t) || 100; }
+    if (s) { SB.dhikr = Math.min(Number(s.d) || 0, SEBHA_DHIKRS.length - 1); SB.count = Number(s.c) || 0; SB.target = Number(s.t) || 100; if (s.v === 0) SB.voice = false; }
   } catch {}
 })();
-function sbSave() { try { localStorage.setItem('sebha:' + azDayKey(), JSON.stringify({ d: SB.dhikr, c: SB.count, t: SB.target })); } catch {} }
+function sbSave() { try { localStorage.setItem('sebha:' + azDayKey(), JSON.stringify({ d: SB.dhikr, c: SB.count, t: SB.target, v: SB.voice ? 1 : 0 })); } catch {} }
+/* Voice (Mohamed, 2026-11-30): every tap on the circle says the
+   current dhikr aloud via the phone's own Arabic speech voice.
+   Cancel first so fast taps restart the phrase instead of queueing. */
+function sbSpeak() {
+  if (!SB.voice || !('speechSynthesis' in window)) return;
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(SEBHA_PLAIN[SB.dhikr]);
+    u.lang = 'ar-SA';
+    const v = speechSynthesis.getVoices().find(x => x.lang && x.lang.toLowerCase().indexOf('ar') === 0);
+    if (v) u.voice = v;
+    u.rate = 0.92;
+    speechSynthesis.speak(u);
+  } catch {}
+}
+function sbToggleVoice() { SB.voice = !SB.voice; sbSave(); renderSebhaHome(); if (SB.voice) sbSpeak(); }
 function sbSetDhikr(i) { SB.dhikr = i; SB.count = 0; sbSave(); renderSebhaHome(); }
 function sbSetTarget(n) { SB.target = n; sbSave(); renderSebhaHome(); }
 function sbReset() { SB.count = 0; sbSave(); renderSebhaHome(); }
 function sbTap() {
   SB.count += 1;
   sbSave();
+  sbSpeak();
   if (navigator.vibrate) { try { navigator.vibrate(SB.count === SB.target ? 90 : 8); } catch {} }
   const c = document.getElementById('sb-count');
   if (c) c.textContent = arNum(SB.count);
