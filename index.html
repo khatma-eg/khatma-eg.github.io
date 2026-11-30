@@ -662,6 +662,7 @@ ul { padding: 0; list-style: none; }
 <div id="layer"></div>
 <div id="reader-layer"></div>
 <div id="dua-layer"></div>
+<div id="cert-layer"></div>
 <script>
 'use strict';
 /* ================================================================
@@ -674,7 +675,7 @@ ul { padding: 0; list-style: none; }
    ================================================================ */
 const API_URL = 'https://script.google.com/macros/s/AKfycbwZVLvvTJwtZeqvyiuQXjdwT9WZajSdgAZhaNO2WVWRGPx55gRSCXbReYcCcWkiC58gUQ/exec';
 const MUSHAF_IMG_BASE = 'https://cdn.jsdelivr.net/gh/GovarJabbar/Quran-PNG@master';
-const SITE_BUILD = '20261129-33';
+const SITE_BUILD = '20261130-35';
 /* Self-update guard: a phone may keep showing a cached copy of an
    older build (an old tab or a restored session — the old design
    appears until a manual refresh). Quietly ask the server for the
@@ -1346,6 +1347,7 @@ function renderStats(stats) {
     box(stats.doneParts, 'جزء اتقرا') +
     box(stats.participants, 'مشارك بيقرا') +
     box(stats.memorizers, 'بيحفظوا قرآن') +
+    `<div class="stat" style="grid-column:1/-1"><b>${stats.radioNow == null ? '—' : arNum(stats.radioNow)}</b><span>بيسمعوا الإذاعة الآن</span></div>` +
     '</div>';
 }
 
@@ -1365,6 +1367,12 @@ async function renderHome() {
       <h1 class="font-quran">${secMeta.t}</h1>
       <p class="sub">${secMeta.s}</p>
     </header>
+    <section id="prayer-card" class="card" style="margin-top:1.25rem;padding:1rem" aria-label="مواقيت الصلاة">
+      <p id="prayer-date" class="sm" style="text-align:center;font-weight:700;color:var(--gold)"></p>
+      <div id="prayer-times" style="display:grid;grid-template-columns:repeat(6,1fr);gap:0.375rem;margin-top:0.75rem"></div>
+      <p id="prayer-next" style="text-align:center;margin-top:0.75rem;font-weight:800">جارٍ تحميل مواقيت الصلاة…</p>
+      <p id="prayer-count" class="sm" style="text-align:center;color:var(--dim);font-variant-numeric:tabular-nums"></p>
+    </section>
     <div class="section-tabs" role="tablist" aria-label="اختر القسم">
       <button type="button" class="section-tab${S.section === 'khatma' ? ' sel' : ''}" onclick="chooseSection('khatma')">ختمة المصحف</button>
       <button type="button" class="section-tab${S.section === 'hifz' ? ' sel' : ''}" onclick="chooseSection('hifz')">حفظ قرآن</button>
@@ -1395,6 +1403,7 @@ async function renderHome() {
     <div id="ruqyah-root" style="margin-top:1.75rem"></div>
   </div>`;
   applySection();
+  initPrayerCard();
   renderListenHome();
   renderRadioHome();
   renderRuqyahHome();
@@ -1992,6 +2001,7 @@ function completionHtml(k) {
     <div style="padding:1.25rem">
       <h3 class="h-base" style="margin-bottom:0.75rem">المشاركون في الختمة (${arNum(participants.length)})</h3>
       <ul class="chips">${participants.map(([name, count]) => `<li class="chip">${esc(name)}${count > 1 ? `<span class="dim"> · ${arNum(count)} أجزاء</span>` : ''}</li>`).join('')}</ul>
+      <div style="text-align:center;margin-top:1.25rem"><button type="button" class="btn btn-acc btn-pad" onclick="showKhatmaCert()">شهادة إتمام الختمة — حمّلها أو شاركها</button></div>
       <h3 class="h-base" style="margin:1.5rem 0 0.5rem">دعاء ختم القرآن</h3>
       <div class="dua-text-box font-quran">
         ${KHATM_DUA.split('\n').map(line => `<p>${line}</p>`).join('')}
@@ -2103,7 +2113,8 @@ function renderSheet() {
   } else {
     body = `
       <p class="sm" style="border-radius:0.75rem;background:var(--accent-soft);padding:0.75rem;text-align:center">تقبّل الله من <strong>${esc(part.holderName ?? '')}</strong> — تمت قراءة هذا الجزء.</p>
-      <button type="button" class="btn btn-block" style="margin-top:0.75rem;border:1px solid var(--border);color:var(--accent)" onclick="sheetRead()">اقرأ نص الجزء من المصحف</button>`;
+      <button type="button" class="btn btn-block" style="margin-top:0.75rem;border:1px solid var(--border);color:var(--accent)" onclick="sheetRead()">اقرأ نص الجزء من المصحف</button>
+      ${part.holderName ? `<button type="button" class="btn btn-block" style="margin-top:0.5rem;border:1px solid var(--gold);color:var(--accent)" onclick="showReadCert(${part.juz})">شهادة قراءة هذا الجزء</button>` : ''}`;
   }
   layer.innerHTML = `
   <div class="overlay" role="dialog" aria-modal="true" aria-label="الجزء ${arNum(part.juz)}">
@@ -2158,8 +2169,8 @@ async function sheetDone() {
     setKhatmaFromServer(r.khatma);
     SH.busy = false;
     const memorial = memorialOf(S.khatma);
-    if (memorial) showDua(memorial, () => closeSheet());
-    else closeSheet();
+    if (memorial) showDua(memorial, () => { closeSheet(); showReadCert(part.juz); });
+    else { closeSheet(); showReadCert(part.juz); }
   } catch (e) {
     SH.actionError = e instanceof Error ? e.message : 'حدث خطأ — حاول مرة أخرى';
     try {
@@ -3268,9 +3279,10 @@ async function readerMarkDone() {
     const r = await api('completePart', { khatmaId: k.code, juz: R.juz, name: myNameStorage() });
     setKhatmaFromServer(r.khatma);
     R.busyDone = false;
+    const doneJuz = R.juz;
     const memorial = memorialOf(S.khatma);
-    if (memorial) showDua(memorial, () => closeReader());
-    else closeReader();
+    if (memorial) showDua(memorial, () => { closeReader(); showReadCert(doneJuz); });
+    else { closeReader(); showReadCert(doneJuz); }
   } catch (e) {
     R.doneError = e instanceof Error ? e.message : 'حدث خطأ — حاول مرة أخرى';
     R.busyDone = false;
@@ -4496,6 +4508,7 @@ function renderHifzPlan() {
       </div>
     </header>
     <div style="margin-top:1.25rem">${wirdCardHtml('plan', w)}</div>
+    ${hifzCertsCardHtml('plan')}
     <div class="card" style="margin-top:1.25rem">
       <h2 class="h-base">اللي حفظته</h2>
       <p class="sm dim" style="margin-top:0.25rem">${w.memorizedCount
@@ -4611,6 +4624,7 @@ function renderHifzCircle() {
       : '<p class="card-dashed sm dim">لا يوجد أعضاء بعد — كن أول من ينضم للحلقة.</p>'}
     </section>
     ${identified && HC.wird ? `<div style="margin-top:1.25rem">${wirdCardHtml('circle', HC.wird)}</div>` : ''}
+    ${identified ? hifzCertsCardHtml('circle') : ''}
     ${!identified ? `
     <div class="card" style="margin-top:1.25rem">
       <h2 class="h-base">انضم للحلقة</h2>
@@ -4726,15 +4740,33 @@ async function hifzMarkDone() {
   hz.busy = true;
   hz.error = '';
   renderReaderChrome();
+  const touched = new Set();
+  hz.portion.segments.forEach(s => { touched.add(juzOf(s.surah, s.fromAyah)); touched.add(juzOf(s.surah, s.toAyah)); });
   try {
     for (const seg of hz.portion.segments) {
       await api('markMemorized', { ownerType: hz.ownerType, ownerId: hz.ownerId, surah: seg.surah, fromAyah: seg.fromAyah, toAyah: seg.toAyah });
     }
     const back = hz.returnTo;
     closeReader();
-    if (back.kind === 'plan') openHifzPlan(back.code);
-    else openHifzCircle(back.code);
-    showHifzBlessing();
+    const reopened = back.kind === 'plan' ? openHifzPlan(back.code) : openHifzCircle(back.code);
+    Promise.resolve(reopened).catch(() => {}).then(() => {
+      /* If this wird completed a whole juz (or the target surah),
+         celebrate with the حفظ certificate instead of the plain
+         blessing — once per achievement per device. */
+      const progress = back.kind === 'plan' ? HP.progress : HC.myProgress;
+      const target = back.kind === 'plan' ? HP.plan : HC.circle;
+      const key = 'certs-celebrated:' + hz.ownerId;
+      let seen = [];
+      try { seen = JSON.parse(localStorage.getItem(key) || '[]'); } catch {}
+      const freshJuz = completedAjza(progress).filter(j => touched.has(j) && !seen.includes('juz' + j));
+      const freshSurah = !!(target && target.targetType === 'surah' && surahComplete(progress, target.targetRef) && !seen.includes('surah' + target.targetRef));
+      if (freshJuz.length || freshSurah) {
+        const add = [...freshJuz.map(j => 'juz' + j), ...(freshSurah ? ['surah' + target.targetRef] : [])];
+        try { localStorage.setItem(key, JSON.stringify([...seen, ...add])); } catch {}
+        if (freshJuz.length) showHifzCert(back.kind, 'juz', freshJuz[0]);
+        else showHifzCert(back.kind, 'surah', target.targetRef);
+      } else showHifzBlessing();
+    });
   } catch (e) {
     hz.busy = false;
     hz.error = e instanceof Error ? e.message : 'حدث خطأ — حاول مرة أخرى';
@@ -4751,6 +4783,303 @@ function showHifzBlessing() {
       <button type="button" class="btn btn-acc btn-block" style="margin-top:1.25rem" onclick="document.getElementById('dua-layer').innerHTML=''">الحمد لله</button>
     </div>
   </div>`;
+}
+
+/* ================= Certificates (Mohamed, 2026-11-29) =================
+   A shareable PNG certificate drawn on a canvas in the site's
+   colours: a حفظ certificate when a whole juz (or the target surah)
+   is memorized in a plan/circle, a قراءة certificate when a khatma
+   part is finished, and an إتمام certificate when a whole khatma
+   completes. Generated on demand from existing data — no backend. */
+let CERT = null;
+
+function juzAyahKeys(j) {
+  const [ss, sa] = JUZ_STARTS[j - 1];
+  let es, ea;
+  if (j === 30) { es = 114; ea = SURAH_AYAHS[113]; }
+  else {
+    const [ns, na] = JUZ_STARTS[j];
+    if (na > 1) { es = ns; ea = na - 1; }
+    else { es = ns - 1; ea = SURAH_AYAHS[es - 1]; }
+  }
+  const keys = [];
+  for (let s = ss; s <= es; s++) {
+    const from = s === ss ? sa : 1;
+    const to = s === es ? ea : SURAH_AYAHS[s - 1];
+    for (let a = from; a <= to; a++) keys.push(s + ':' + a);
+  }
+  return keys;
+}
+function progressKeySet(progress) {
+  return new Set((progress || []).map(p => Number(p.surah) + ':' + Number(p.ayah)));
+}
+function completedAjza(progress) {
+  const have = progressKeySet(progress);
+  const out = [];
+  for (let j = 1; j <= 30; j++) {
+    if (juzAyahKeys(j).every(k => have.has(k))) out.push(j);
+  }
+  return out;
+}
+function surahComplete(progress, surah) {
+  const have = progressKeySet(progress);
+  for (let a = 1; a <= SURAH_AYAHS[surah - 1]; a++) if (!have.has(surah + ':' + a)) return false;
+  return true;
+}
+function certDateLine() {
+  let g = '', h = '';
+  try { g = new Intl.DateTimeFormat('ar-EG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date()); } catch {}
+  try { h = new Intl.DateTimeFormat('ar-SA-u-ca-islamic', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date()); } catch {}
+  return 'حُرِّرت في ' + g + 'م' + (h ? ' — الموافق ' + h : '');
+}
+function certWrap(x, text, cx, y, maxW, lh) {
+  const words = String(text).split(' ');
+  let line = '', yy = y;
+  for (const w of words) {
+    const t = line ? line + ' ' + w : w;
+    if (line && x.measureText(t).width > maxW) { x.fillText(line, cx, yy); yy += lh; line = w; }
+    else line = t;
+  }
+  if (line) { x.fillText(line, cx, yy); yy += lh; }
+  return yy;
+}
+function drawCert() {
+  const cv = document.getElementById('cert-canvas');
+  if (!cv || !CERT) return;
+  const x = cv.getContext('2d');
+  const W = 1240, H = 880, cx = W / 2;
+  const g = x.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#16281b'); g.addColorStop(1, '#0c1810');
+  x.fillStyle = g; x.fillRect(0, 0, W, H);
+  x.strokeStyle = '#c9a227'; x.lineWidth = 6; x.strokeRect(26, 26, W - 52, H - 52);
+  x.lineWidth = 2; x.strokeRect(46, 46, W - 92, H - 92);
+  x.fillStyle = '#c9a227';
+  [[76, 76], [W - 76, 76], [76, H - 76], [W - 76, H - 76]].forEach(([px, py]) => {
+    x.save(); x.translate(px, py); x.rotate(Math.PI / 4); x.fillRect(-11, -11, 22, 22); x.restore();
+  });
+  x.textAlign = 'center';
+  x.font = '48px "Amiri Quran", "Amiri", serif';
+  x.fillText('بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ', cx, 138);
+  x.font = '700 64px "Amiri", serif';
+  x.fillStyle = '#e3c565';
+  x.fillText(CERT.title, cx, 232);
+  x.strokeStyle = '#c9a227'; x.lineWidth = 2;
+  x.beginPath(); x.moveTo(cx - 190, 268); x.lineTo(cx - 30, 268); x.moveTo(cx + 30, 268); x.lineTo(cx + 190, 268); x.stroke();
+  x.fillStyle = '#c9a227';
+  x.save(); x.translate(cx, 268); x.rotate(Math.PI / 4); x.fillRect(-9, -9, 18, 18); x.restore();
+  x.font = '31px "Tajawal", sans-serif'; x.fillStyle = '#e8e2cf';
+  x.fillText('يَشهد موقع «ختمة» بأنَّ', cx, 330);
+  x.font = '800 56px "Tajawal", sans-serif'; x.fillStyle = '#ffffff';
+  x.fillText(CERT.name, cx, 408);
+  x.font = '34px "Tajawal", sans-serif'; x.fillStyle = '#e8e2cf';
+  let y = certWrap(x, CERT.body, cx, 478, 1000, 54);
+  if (CERT.context) {
+    x.font = '28px "Tajawal", sans-serif'; x.fillStyle = '#b9c4ae';
+    y = certWrap(x, CERT.context, cx, y + 8, 1000, 44);
+  }
+  x.font = '28px "Amiri", serif'; x.fillStyle = '#9dc08b';
+  certWrap(x, CERT.dua, cx, y + 22, 1000, 46);
+  x.font = '24px "Tajawal", sans-serif'; x.fillStyle = '#9aa78f';
+  x.fillText(certDateLine(), cx, H - 112);
+  x.font = '700 23px "Tajawal", sans-serif'; x.fillStyle = '#c9a227';
+  x.fillText('ختمة — القرآن يجمعنا • khatma-eg.github.io', cx, H - 68);
+}
+function showCertificate(cert) {
+  CERT = cert;
+  const layer = document.getElementById('cert-layer');
+  if (!layer) return;
+  layer.innerHTML = `
+  <div class="dua-overlay" role="dialog" aria-modal="true" aria-label="شهادة">
+    <div style="background:var(--surface);border:1px solid var(--gold);border-radius:1.25rem;padding:1rem;width:100%;max-width:580px;max-height:94dvh;overflow-y:auto">
+      <p style="text-align:center;font-weight:800;font-size:18px">شهادتك جاهزة — حمّلها أو شاركها</p>
+      <canvas id="cert-canvas" width="1240" height="880" style="width:100%;height:auto;display:block;margin-top:0.75rem;border-radius:0.5rem"></canvas>
+      <div style="display:flex;gap:0.5rem;margin-top:0.75rem;flex-wrap:wrap">
+        <button type="button" class="btn btn-acc" style="flex:1;padding:0.75rem" onclick="downloadCert()">تحميل الشهادة</button>
+        <button type="button" class="btn" style="flex:1;padding:0.75rem;border:1px solid var(--border)" onclick="shareCert()">مشاركة</button>
+        <button type="button" class="btn" style="flex:1;padding:0.75rem;border:1px solid var(--border)" onclick="closeCert()">إغلاق</button>
+      </div>
+    </div>
+  </div>`;
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => drawCert());
+  else drawCert();
+}
+function closeCert() { const l = document.getElementById('cert-layer'); if (l) l.innerHTML = ''; }
+function downloadCert() {
+  const cv = document.getElementById('cert-canvas');
+  if (!cv) return;
+  cv.toBlob(b => {
+    if (!b) return;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(b);
+    a.download = 'shahada-khatma.png';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }, 'image/png');
+}
+function shareCert() {
+  const cv = document.getElementById('cert-canvas');
+  if (!cv) return;
+  cv.toBlob(async b => {
+    if (!b) return;
+    const file = new File([b], 'shahada-khatma.png', { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: 'شهادة ختمة' }); } catch {}
+    } else downloadCert();
+  }, 'image/png');
+}
+function showHifzCert(kind, what, ref) {
+  const isPlan = kind === 'plan';
+  const name = isPlan ? (HP.plan?.name || '') : ((HC.members || []).find(m => m.id === HC.myMemberId)?.name || '');
+  if (!name) return;
+  const target = isPlan ? HP.plan : HC.circle;
+  const body = what === 'juz'
+    ? `إتمام حفظ الجزء ${JUZ_ORDINALS[ref - 1]} من القرآن الكريم عن ظهر قلب`
+    : `إتمام حفظ سورة ${SURAHS[ref - 1]} من القرآن الكريم عن ظهر قلب`;
+  const context = isPlan ? 'خطة حفظ فردية' : (target ? `ضمن حلقة الحفظ «${target.title}»` : '');
+  showCertificate({ title: 'شهادة حفظ القرآن الكريم', name, body, context, dua: 'بارك الله فيك، وثبّت الله حفظك، وجعل القرآن نورًا لك في الدنيا والآخرة' });
+}
+function showReadCert(juz) {
+  const k = S.khatma;
+  if (!k) return;
+  const part = k.parts.find(p => p.juz === juz);
+  if (!part || part.status !== 'done' || !part.holderName) return;
+  const memorial = k.kind === 'memorial' && k.deceasedName;
+  const f = k.deceasedGender === 'female';
+  showCertificate({
+    title: 'شهادة قراءة القرآن الكريم',
+    name: part.holderName,
+    body: `إتمام قراءة الجزء ${JUZ_ORDINALS[juz - 1]} من القرآن الكريم`,
+    context: memorial ? `ضمن ختمة على روح ${f ? 'المغفور لها' : 'المغفور له'} «${k.deceasedName}» — تقبّل الله ثوابها` : `ضمن ختمة «${k.title || 'جماعية'}»`,
+    dua: 'تقبّل الله منك، وجعلها في ميزان حسناتك، ونفعك بالقرآن العظيم'
+  });
+}
+function showKhatmaCert() {
+  const k = S.khatma;
+  if (!k) return;
+  const names = new Set(k.parts.filter(p => p.status === 'done' && p.holderName).map(p => p.holderName));
+  const memorial = k.kind === 'memorial' && k.deceasedName;
+  const f = k.deceasedGender === 'female';
+  showCertificate({
+    title: 'شهادة إتمام ختمة القرآن الكريم',
+    name: memorial ? `روح «${k.deceasedName}»` : `ختمة «${k.title || 'جماعية'}»`,
+    body: 'اكتملت بحمد الله وتوفيقه ختمةُ القرآن الكريم كاملةً — ثلاثون جزءًا',
+    context: `بمشاركة ${arNum(names.size)} من أهل الخير` + (memorial ? ` — أُهدي ثوابها إلى روح ${f ? 'المغفور لها' : 'المغفور له'} بإذن الله` : ''),
+    dua: 'تقبّل الله من الجميع، وجعلها خالصةً لوجهه الكريم، ونورًا ورفعةً في الدنيا والآخرة'
+  });
+}
+function hifzCertsCardHtml(kind) {
+  const isPlan = kind === 'plan';
+  const target = isPlan ? HP.plan : HC.circle;
+  if (!target) return '';
+  const progress = isPlan ? HP.progress : HC.myProgress;
+  const myName = isPlan ? target.name : ((HC.members || []).find(m => m.id === HC.myMemberId)?.name || '');
+  if (!myName) return '';
+  const ajza = completedAjza(progress);
+  const surahDone = target.targetType === 'surah' && surahComplete(progress, target.targetRef);
+  if (!ajza.length && !surahDone) return '';
+  const btn = (what, ref, label) => `<button type="button" class="btn btn-block" style="border:1px solid var(--gold);color:var(--accent);padding:0.7rem" onclick="showHifzCert('${kind}', '${what}', ${ref})">${label}</button>`;
+  return `<div class="card" style="margin-top:1.25rem;text-align:center">
+    <h2 class="h-base">شهادات الحفظ</h2>
+    <p class="sm dim" style="margin-top:0.25rem">مبروك — أتممت حفظ ما يلي، حمّل شهادتك أو شاركها</p>
+    <div style="display:flex;flex-direction:column;gap:0.5rem;margin-top:0.75rem">
+      ${ajza.map(j => btn('juz', j, `شهادة حفظ الجزء ${JUZ_ORDINALS[j - 1]}`)).join('')}
+      ${surahDone ? btn('surah', target.targetRef, `شهادة حفظ سورة ${SURAHS[target.targetRef - 1]}`) : ''}
+    </div>
+  </div>`;
+}
+
+/* ================= Prayer times header (Mohamed, 2026-11-30) =====
+   In the home header: today's date (Gregorian + Hijri), the six
+   prayer times for Giza (Aladhan, Egyptian method 5) in 12-hour
+   format, the next prayer, and a live countdown in hours:minutes:
+   seconds that updates itself every second. Times cached per day. */
+const PRAYER_LIST = [['Fajr', 'الفجر'], ['Sunrise', 'الشروق'], ['Dhuhr', 'الظهر'], ['Asr', 'العصر'], ['Maghrib', 'المغرب'], ['Isha', 'العشاء']];
+let PR = { data: null, timer: null, loading: false, lastNext: '' };
+
+function prayerDayKey(d) { return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+function fmt12(hhmm) {
+  const [h0, m0] = String(hhmm).split(':').map(Number);
+  const suf = h0 >= 12 ? 'م' : 'ص';
+  const h = h0 % 12 || 12;
+  return arNum(h) + ':' + arNum(String(m0).padStart(2, '0')) + ' ' + suf;
+}
+async function loadPrayers() {
+  const today = new Date();
+  const key = prayerDayKey(today);
+  if (PR.data && PR.data.day === key) return PR.data;
+  try {
+    const c = JSON.parse(localStorage.getItem('khatma:prayers') || 'null');
+    if (c && c.day === key && c.times) { PR.data = c; return c; }
+  } catch {}
+  const dd = String(today.getDate()).padStart(2, '0'), mm = String(today.getMonth() + 1).padStart(2, '0');
+  const r = await fetch(`https://api.aladhan.com/v1/timings/${dd}-${mm}-${today.getFullYear()}?latitude=30.0131&longitude=31.2089&method=5`);
+  const j = await r.json();
+  const t = j.data.timings;
+  const clean = v => String(v).replace(/[^0-9:]/g, '').slice(0, 5);
+  const hj = j.data.date && j.data.date.hijri;
+  const data = {
+    day: key,
+    times: { Fajr: clean(t.Fajr), Sunrise: clean(t.Sunrise), Dhuhr: clean(t.Dhuhr), Asr: clean(t.Asr), Maghrib: clean(t.Maghrib), Isha: clean(t.Isha) },
+    hijri: hj ? `${hj.day} ${hj.month.ar} ${hj.year}` : ''
+  };
+  PR.data = data;
+  try { localStorage.setItem('khatma:prayers', JSON.stringify(data)); } catch {}
+  return data;
+}
+function nextPrayerOf(data) {
+  const now = new Date();
+  for (const [key, label] of PRAYER_LIST) {
+    const [h, m] = data.times[key].split(':').map(Number);
+    const t = new Date(now); t.setHours(h, m, 0, 0);
+    if (t > now) return { key, label, at: t };
+  }
+  const [h, m] = data.times.Fajr.split(':').map(Number);
+  const t = new Date(now); t.setDate(t.getDate() + 1); t.setHours(h, m, 0, 0);
+  return { key: 'Fajr', label: 'الفجر', at: t };
+}
+function prayerDateLine(data) {
+  const now = new Date();
+  let g = '', h = data && data.hijri;
+  try { g = new Intl.DateTimeFormat('ar-EG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(now); } catch {}
+  if (!h) { try { h = new Intl.DateTimeFormat('ar-SA-u-ca-islamic', { day: 'numeric', month: 'long', year: 'numeric' }).format(now).replace(' هـ', ''); } catch {} }
+  return g + 'م' + (h ? ' • ' + arNum(h) + 'هـ' : '');
+}
+function tickPrayer() {
+  const card = document.getElementById('prayer-card');
+  if (!card) { if (PR.timer) { clearInterval(PR.timer); PR.timer = null; } return; }
+  const data = PR.data;
+  const dateEl = document.getElementById('prayer-date');
+  if (dateEl) dateEl.textContent = prayerDateLine(data);
+  if (!data || data.day !== prayerDayKey(new Date())) {
+    if (!PR.loading) {
+      PR.loading = true;
+      loadPrayers().catch(() => {}).then(() => { PR.loading = false; PR.lastNext = ''; tickPrayer(); });
+    }
+    return;
+  }
+  const nx = nextPrayerOf(data);
+  if (nx.key !== PR.lastNext) {
+    PR.lastNext = nx.key;
+    const timesEl = document.getElementById('prayer-times');
+    if (timesEl) {
+      timesEl.innerHTML = PRAYER_LIST.map(([key, label]) => `
+      <div style="text-align:center;border-radius:0.625rem;padding:0.375rem 0.125rem;${key === nx.key ? 'background:var(--gold-soft);border:1px solid var(--gold)' : 'border:1px solid var(--border)'}">
+        <div style="font-size:11px;font-weight:700;color:${key === nx.key ? 'var(--gold)' : 'var(--dim)'}">${label}</div>
+        <div style="font-size:11px;margin-top:0.125rem">${fmt12(data.times[key])}</div>
+      </div>`).join('');
+    }
+    const nextEl = document.getElementById('prayer-next');
+    if (nextEl) nextEl.innerHTML = `الصلاة القادمة: <span style="color:var(--gold)">${nx.label}</span> — ${fmt12(data.times[nx.key])}`;
+  }
+  const diff = Math.max(0, Math.floor((nx.at - Date.now()) / 1000));
+  const hh = String(Math.floor(diff / 3600)).padStart(2, '0'), mi = String(Math.floor((diff % 3600) / 60)).padStart(2, '0'), ss = String(diff % 60).padStart(2, '0');
+  const cntEl = document.getElementById('prayer-count');
+  if (cntEl) cntEl.textContent = `المتبقي: ${arNum(hh)}:${arNum(mi)}:${arNum(ss)}`;
+}
+function initPrayerCard() {
+  tickPrayer();
+  if (PR.timer) clearInterval(PR.timer);
+  PR.timer = setInterval(tickPrayer, 1000);
 }
 
 /* ================= Boot (runs last, after every definition) =================
