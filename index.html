@@ -724,7 +724,7 @@ ul { padding: 0; list-style: none; }
    ================================================================ */
 const API_URL = 'https://script.google.com/macros/s/AKfycbwZVLvvTJwtZeqvyiuQXjdwT9WZajSdgAZhaNO2WVWRGPx55gRSCXbReYcCcWkiC58gUQ/exec';
 const MUSHAF_IMG_BASE = 'https://cdn.jsdelivr.net/gh/GovarJabbar/Quran-PNG@master';
-const SITE_BUILD = '20261130-46';
+const SITE_BUILD = '20261130-47';
 /* Self-update guard: a phone may keep showing a cached copy of an
    older build (an old tab or a restored session — the old design
    appears until a manual refresh). Quietly ask the server for the
@@ -5155,7 +5155,7 @@ function hifzToggleTasmii() {
    revealed and a correction card shows what was said vs the correct
    word. It never judges voice, pronunciation or tajwid — only the
    words themselves. */
-const TS = { active: false, rec: null, surah: 0, ayah: 0, wi: 0, err: null, heard: '', done: false, stream: null, list: null, P: 0, q: 0, finalTok: [], interimTok: [], finalsSeen: 0, gapPending: false, anyMatch: false, dup: 0, sessionStartP: 0 };
+const TS = { active: false, rec: null, surah: 0, ayah: 0, wi: 0, err: null, heard: '', done: false, stream: null, list: null, P: 0, q: 0, finalTok: [], interimTok: [], finalsSeen: 0, gapPending: false, anyMatch: false, dup: 0, sessionStartP: 0, lastOk: null };
 function normAr(w) {
   return (w || '')
     .replace(/[ً-ٟۖ-ۭ]/g, '')
@@ -5209,6 +5209,7 @@ function tasmeeHaltRec() {
 }
 function tasmeeStop() {
   tasmeeHaltRec();
+  TS.lastOk = null;
   TS.err = null;
   TS.done = false;
   TS.heard = '';
@@ -5222,7 +5223,7 @@ function tasmeeToggle() {
 function tasmeeStart() {
   const hz = R.hifz;
   if (!hz || !hz.tasmii) return;
-  TS.err = null; TS.done = false; TS.heard = '';
+  TS.err = null; TS.done = false; TS.heard = ''; TS.lastOk = null;
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) { TS.err = { kind: 'unsupported' }; renderTasmee(); renderReaderChrome(); return; }
   if (R.playing && R.engine) R.engine.setPlaying(false);
@@ -5292,15 +5293,26 @@ function tasmeeRecStart() {
   rec.maxAlternatives = 1;
   rec.onresult = e => {
     if (!TS.active || TS.err) return;
-    let finals = 0;
+    const finalChunks = [];
     let interimText = '';
     for (let i = 0; i < e.results.length; i++) {
       const r = e.results[i];
       const t = (r && r[0] && r[0].transcript) || '';
-      if (r.isFinal) { finals++; if (finals > TS.finalsSeen) TS.finalTok.push(...tasmeeTokens(t)); }
+      if (r.isFinal) finalChunks.push(t);
       else interimText = t;
     }
-    TS.finalsSeen = finals;
+    /* Desktop Chrome sends ONE cumulative results list; some Android
+       builds send only the newest chunk each time (the list SHRINKS
+       between events). Handle both: a shrunk list means every chunk in
+       it is new; a growing list means only the tail beyond finalsSeen
+       is new. */
+    const replaced = finalChunks.length < TS.finalsSeen || (typeof e.resultIndex === 'number' && e.resultIndex < TS.finalsSeen);
+    if (replaced) {
+      finalChunks.forEach(t => TS.finalTok.push(...tasmeeTokens(t)));
+    } else {
+      for (let k = TS.finalsSeen; k < finalChunks.length; k++) TS.finalTok.push(...tasmeeTokens(finalChunks[k]));
+    }
+    TS.finalsSeen = finalChunks.length;
     TS.interimTok = tasmeeTokens(interimText);
     if (interimText) TS.heard = interimText;
     tasmeeAlign();
@@ -5322,6 +5334,36 @@ function tasmeeRecStart() {
   };
   TS.rec = rec;
   try { rec.start(); } catch {}
+}
+/* The disconnected letters that open some surahs (الم، كهيعص…) are
+   RECITED by their letter names — ASR returns «الف لام ميم», never the
+   cluster itself. Accept the name sequence for the cluster word. */
+const TASMEE_MUQATTA = {
+  'الم': [['الف', 'لام', 'ميم']],
+  'المص': [['الف', 'لام', 'ميم', 'صاد']],
+  'الر': [['الف', 'لام', 'را'], ['الف', 'لام', 'راء']],
+  'المر': [['الف', 'لام', 'ميم', 'را'], ['الف', 'لام', 'ميم', 'راء']],
+  'كهيعص': [['كاف', 'ها', 'يا', 'عين', 'صاد']],
+  'طه': [['طا', 'ها'], ['طاها']],
+  'طسم': [['طا', 'سين', 'ميم']],
+  'طس': [['طا', 'سين']],
+  'يس': [['يا', 'سين'], ['ياسين']],
+  'ص': [['صاد']],
+  'حم': [['حا', 'ميم'], ['حاميم']],
+  'عسق': [['عين', 'سين', 'قاف']],
+  'ق': [['قاف']],
+  'ن': [['نون']]
+};
+function tasmeeMuqattaLenAt(E, heard, start, limit) {
+  const seqs = TASMEE_MUQATTA[(E.w || '').replace(/ٰ/g, '')];
+  if (!seqs) return 0;
+  for (const seq of seqs) {
+    if (start + seq.length > limit) continue;
+    let ok = true;
+    for (let i = 0; i < seq.length; i++) { if (!tasmeeWordEq(heard[start + i], seq[i])) { ok = false; break; } }
+    if (ok) return seq.length;
+  }
+  return 0;
 }
 function tasmeeAlign() {
   if (!TS.active || TS.err || !TS.stream) return;
@@ -5360,10 +5402,34 @@ function tasmeeAlign() {
     }
     const PV = TS.stream[TS.P - 1];
     if (PV && TS.dup < 2 && tasmeeWordEq(H, PV.w)) { TS.q++; TS.dup++; continue; }
-    if (!TS.anyMatch && TS.P === TS.sessionStartP) {
+    const mq = tasmeeMuqattaLenAt(E, heard, TS.q, limit);
+    if (mq) {
+      TS.P++; TS.q += mq; TS.anyMatch = true; TS.gapPending = false; TS.dup = 0; moved = true;
+      if (E.last) tasmeeStreamAyahDone(E);
+      if (TS.done || TS.err) return;
+      continue;
+    }
+    /* Ayah-head resync: at the START of an ayah a reciter naturally
+       says things that are not part of the stream — bismillah before
+       ayah 1 (the Quran.com word data does NOT include it, verified
+       live: 70:1 words begin at «سأل»), ta'awwudh, a breath, a repeat
+       of the last ending — and the AlQuran text fallback BAKES
+       bismillah into ayah 1, which he may or may not say. None of
+       that is a mistake: silently anchor to the next confirmed pair,
+       on whichever side drifted. Mid-ayah stalls keep the strict
+       confirmed-correction rules below. */
+    if (E.wi === 0) {
+      const winH = (TS.P === TS.sessionStartP && !TS.anyMatch) ? 10 : 6;
       let jumped = false;
-      for (let j = 1; j <= 3 && TS.q + j < heard.length; j++) {
-        if (tasmeeWordEq(heard[TS.q + j], E.w)) { TS.q += j; jumped = true; break; }
+      for (let j = 1; j <= winH && TS.q + j < heard.length; j++) {
+        if (tasmeeMuqattaLenAt(E, heard, TS.q + j, limit)) { TS.q += j; jumped = true; break; }
+        if (tasmeeWordEq(heard[TS.q + j], E.w) && (heard[TS.q + j + 1] === undefined || !N || tasmeeWordEq(heard[TS.q + j + 1], N.w))) { TS.q += j; jumped = true; break; }
+      }
+      if (jumped) continue;
+      for (let k = 1; k <= 5; k++) {
+        const Ek = TS.stream[TS.P + k];
+        if (!Ek || TS.stream[TS.P + k - 1].last) break;
+        if (tasmeeWordEq(H, Ek.w) && (H1 === undefined || !TS.stream[TS.P + k + 1] || tasmeeWordEq(H1, TS.stream[TS.P + k + 1].w))) { TS.P += k; jumped = true; break; }
       }
       if (jumped) continue;
     }
@@ -5382,6 +5448,11 @@ function tasmeeAlign() {
       /* An extra word inserted before E. */
       tasmeeCorrection(E, H); return;
     }
+    if (!N && H1 !== undefined) {
+      /* E is the wird's LAST word and he said something else, then
+         kept talking past the end — the extra words confirm it. */
+      tasmeeCorrection(E, H); return;
+    }
     if (conf(H, N2) && conf(H1, TS.stream[TS.P + 3])) {
       /* Two words skipped (or eaten by a restart). */
       if (TS.gapPending) { TS.P += 2; TS.gapPending = false; continue; }
@@ -5394,6 +5465,7 @@ function tasmeeAlign() {
 }
 function tasmeeStreamAyahDone(item) {
   const hz = R.hifz;
+  TS.lastOk = { surah: item.surah, ayah: item.ayah };
   if (hz && !hz.revealed.has(item.idx)) { hz.revealed.add(item.idx); renderReaderOverlay(); }
   if (TS.P >= TS.stream.length) {
     tasmeeHaltRec();
@@ -5409,6 +5481,7 @@ function tasmeeStreamAyahDone(item) {
 }
 function tasmeeCorrection(item, heardTok) {
   tasmeeHaltRec();
+  TS.lastOk = null;
   const hz = R.hifz;
   if (hz && !hz.revealed.has(item.idx)) { hz.revealed.add(item.idx); renderReaderOverlay(); }
   TS.err = { kind: 'wrong', surah: item.surah, ayah: item.ayah, exp: item.raw, heard: heardTok, text: item.text, idx: item.idx };
@@ -5485,7 +5558,7 @@ function renderTasmee() {
     const { list, pos } = tasmeePos();
     const cur = pos >= 0 ? list[pos].a : null;
     el.className = 'tasmee-banner'; el.style.display = '';
-    el.innerHTML = `<p style="font-weight:800">🎙️ بسمعك… ${cur ? `الآية ${arNum(cur.ayah)} من السورة رقم ${arNum(cur.surah)}` : ''}</p>
+    el.innerHTML = `${TS.lastOk ? `<p style="font-weight:800;color:#7ee2a8">✅ صح — خلّصت الآية ${arNum(TS.lastOk.ayah)} صح، كمّل</p>` : ''}<p style="font-weight:800">🎙️ بسمعك… ${cur ? `الآية ${arNum(cur.ayah)} من السورة رقم ${arNum(cur.surah)}` : ''}</p>
       <p class="xs" id="r-tasmee-heard" style="margin-top:0.25rem;opacity:0.85">${esc(TS.heard || '')}</p>
       <div class="tb-btns"><button type="button" class="tb-alt" onclick="tasmeeStop()">وقّف السماع</button></div>`;
     return;
