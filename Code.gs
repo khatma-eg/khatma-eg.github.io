@@ -54,6 +54,70 @@ var HIFZ_MEMBER_HEADERS = ['id', 'circleId', 'name', 'createdAt'];
 var HIFZ_PROGRESS_HEADERS = ['id', 'ownerType', 'ownerId', 'surah', 'ayah',
   'memorizedAt', 'reviewStage', 'nextReview'];
 
+var RACE_HEADERS = ['id', 'code', 'title', 'days', 'createdAt'];
+var RACE_MEMBER_HEADERS = ['id', 'raceId', 'name', 'done', 'createdAt',
+  'finishedAt'];
+
+function racesSheet_() { return sheet_('Races', RACE_HEADERS); }
+function raceMembersSheet_() { return sheet_('RaceMembers', RACE_MEMBER_HEADERS); }
+
+function findRace_(idOrCode) {
+  var rows = rows_(racesSheet_());
+  for (var i = 0; i < rows.length; i++) {
+    if (rows[i].id === idOrCode || rows[i].code === idOrCode) return rows[i];
+  }
+  return null;
+}
+
+function findRaceMember_(id) {
+  var rows = rows_(raceMembersSheet_());
+  for (var i = 0; i < rows.length; i++) {
+    if (rows[i].id === id) return rows[i];
+  }
+  return null;
+}
+
+function publicRace_(r) {
+  return {
+    id: r.id,
+    code: r.code,
+    title: r.title || '',
+    days: Number(r.days) || 0,
+    createdAt: r.createdAt || ''
+  };
+}
+
+function raceDoneStr_(raw) {
+  var s = String(raw === undefined || raw === null ? '' : raw).replace(/[^01]/g, '');
+  while (s.length < 30) s += '0';
+  return s.substring(0, 30);
+}
+
+function publicRaceMember_(r) {
+  var done = raceDoneStr_(r.done);
+  var count = 0;
+  for (var i = 0; i < done.length; i++) if (done.charAt(i) === '1') count++;
+  return {
+    id: r.id,
+    name: r.name || '',
+    done: done,
+    doneCount: count,
+    createdAt: r.createdAt || '',
+    finishedAt: r.finishedAt || ''
+  };
+}
+
+function raceMembersOf_(raceId) {
+  return rows_(raceMembersSheet_()).filter(function (r) {
+    return r.raceId === raceId;
+  }).map(publicRaceMember_).sort(function (a, b) {
+    if (b.doneCount !== a.doneCount) return b.doneCount - a.doneCount;
+    var af = a.finishedAt || '9999', bf = b.finishedAt || '9999';
+    if (af !== bf) return af < bf ? -1 : 1;
+    return String(a.createdAt) < String(b.createdAt) ? -1 : 1;
+  });
+}
+
 function hifzPlansSheet_() { return sheet_('HifzPlans', HIFZ_PLAN_HEADERS); }
 function hifzCirclesSheet_() { return sheet_('HifzCircles', HIFZ_CIRCLE_HEADERS); }
 function hifzMembersSheet_() { return sheet_('HifzMembers', HIFZ_MEMBER_HEADERS); }
@@ -294,7 +358,8 @@ function publicHifzPlan_(r) {
     code: r.code,
     name: r.name || '',
     targetType: r.targetType,
-    targetRef: Number(r.targetRef),
+    targetRef: hifzRefs_(r.targetRef)[0] || Number(r.targetRef),
+    targetRefs: hifzRefs_(r.targetRef),
     dailyAyahs: Number(r.dailyAyahs),
     createdAt: r.createdAt || ''
   };
@@ -362,15 +427,25 @@ function hifzTargetError_(targetType, targetRef) {
   if (targetType !== 'surah' && targetType !== 'juz') {
     return 'نوع الهدف لازم يكون سورة أو جزء';
   }
-  var ref = Number(targetRef);
-  if (!ref || Math.floor(ref) !== ref) return 'رقم الهدف غير صحيح';
-  if (targetType === 'surah' && (ref < 1 || ref > 114)) {
-    return 'رقم السورة لازم يكون من ١ إلى ١١٤';
-  }
-  if (targetType === 'juz' && (ref < 1 || ref > 30)) {
-    return 'رقم الجزء لازم يكون من ١ إلى ٣٠';
+  var parts = String(targetRef === undefined || targetRef === null ? '' : targetRef).split(',');
+  if (!parts.length || parts.length > 114) return 'رقم الهدف غير صحيح';
+  for (var i = 0; i < parts.length; i++) {
+    var ref = Number(parts[i]);
+    if (!ref || Math.floor(ref) !== ref) return 'رقم الهدف غير صحيح';
+    if (targetType === 'surah' && (ref < 1 || ref > 114)) {
+      return 'رقم السورة لازم يكون من ١ إلى ١١٤';
+    }
+    if (targetType === 'juz' && (ref < 1 || ref > 30)) {
+      return 'رقم الجزء لازم يكون من ١ إلى ٣٠';
+    }
   }
   return '';
+}
+
+function hifzRefs_(targetRef) {
+  return String(targetRef === undefined || targetRef === null ? '' : targetRef)
+    .split(',').map(function (x) { return Number(x); })
+    .filter(function (x) { return !!x; });
 }
 
 // dailyAyahs: default 5 when absent, -1 when present but out of 1–50.
@@ -731,7 +806,7 @@ var ACTIONS = {
     var id = genId_('hp');
     var code = genHifzCode_(rows_(hifzPlansSheet_()));
     hifzPlansSheet_().appendRow([
-      id, code, name, p.targetType, Number(p.targetRef), daily,
+      id, code, name, p.targetType, hifzRefs_(p.targetRef).join(','), daily,
       new Date().toISOString()
     ]);
     return ok_({ plan: publicHifzPlan_(findHifzPlan_(id)) });
@@ -837,6 +912,97 @@ var ACTIONS = {
     });
   },
 
+  addHifzPlanTarget: function (p) {
+    var plan = findHifzPlan_(p.code || p.planId || p.id);
+    if (!plan) return err_('خطة الحفظ غير موجودة');
+    var tErr = hifzTargetError_(plan.targetType, p.targetRef);
+    if (tErr) return err_(tErr);
+    var refs = hifzRefs_(plan.targetRef);
+    var ref = Number(p.targetRef);
+    if (refs.indexOf(ref) !== -1) return err_('الهدف ده موجود في الخطة خلاص');
+    refs.push(ref);
+    setCell_(hifzPlansSheet_(), plan._row, 'targetRef', refs.join(','));
+    return ok_({ plan: publicHifzPlan_(findHifzPlan_(plan.id)) });
+  },
+
+  // ------------------------------------------------------------ RACES
+  createRace: function (p) {
+    var title = String(p.title || '').trim();
+    if (!title) return err_('اكتب اسم السباق');
+    var days = Number(p.days) || 0;
+    if ([0, 7, 14, 30, 60, 90].indexOf(days) === -1) days = 0;
+    var id = genId_('rc');
+    var code = genHifzCode_(rows_(racesSheet_()));
+    racesSheet_().appendRow([id, code, title, days, new Date().toISOString()]);
+    return ok_({ race: publicRace_(findRace_(id)) });
+  },
+
+  joinRace: function (p) {
+    var race = findRace_(p.code || p.raceId);
+    if (!race) return err_('السباق غير موجود');
+    var name = String(p.name || '').trim();
+    if (!name) return err_('اكتب اسمك');
+    var members = rows_(raceMembersSheet_());
+    for (var i = 0; i < members.length; i++) {
+      if (members[i].raceId === race.id &&
+          String(members[i].name || '').trim() === name) {
+        return err_('الاسم ده مسجل في السباق خلاص');
+      }
+    }
+    var id = genId_('rm');
+    var done = 'j000000000000000000000000000000';
+    raceMembersSheet_().appendRow([id, race.id, name, done,
+      new Date().toISOString(), '']);
+    return ok_({ member: publicRaceMember_(findRaceMember_(id)),
+      race: publicRace_(race), members: raceMembersOf_(race.id) });
+  },
+
+  getRace: function (p) {
+    var race = findRace_(p.code || p.id);
+    if (!race) return ok_({ found: false });
+    return ok_({ found: true, race: publicRace_(race),
+      members: raceMembersOf_(race.id) });
+  },
+
+  getRacesByCodes: function (p) {
+    var want = {};
+    ((p && p.codes) || []).forEach(function (c) {
+      want[String(c).toUpperCase()] = true;
+    });
+    var out = rows_(racesSheet_()).filter(function (r) {
+      return !!want[String(r.code).toUpperCase()];
+    }).map(function (r) {
+      return { race: publicRace_(r), members: raceMembersOf_(r.id) };
+    });
+    return ok_({ races: out });
+  },
+
+  raceMark: function (p) {
+    var member = findRaceMember_(p.memberId);
+    if (!member) return err_('المشارك غير موجود');
+    var juz = Number(p.juz);
+    if (!juz || Math.floor(juz) !== juz || juz < 1 || juz > 30) {
+      return err_('رقم الجزء غير صحيح');
+    }
+    var done = raceDoneStr_(member.done);
+    done = done.substring(0, juz - 1) + (p.done ? '1' : '0') + done.substring(juz);
+    setCell_(raceMembersSheet_(), member._row, 'done', 'j' + done);
+    var count = 0;
+    for (var i = 0; i < done.length; i++) if (done.charAt(i) === '1') count++;
+    var finishedAt = member.finishedAt || '';
+    if (count >= 30 && !finishedAt) {
+      finishedAt = new Date().toISOString();
+      setCell_(raceMembersSheet_(), member._row, 'finishedAt', finishedAt);
+    }
+    if (count < 30 && finishedAt) {
+      finishedAt = '';
+      setCell_(raceMembersSheet_(), member._row, 'finishedAt', '');
+    }
+    var race = findRace_(member.raceId);
+    return ok_({ member: publicRaceMember_(findRaceMember_(member.id)),
+      members: race ? raceMembersOf_(race.id) : [] });
+  },
+
   markMemorized: function (p) {
     var owner = resolveHifzOwner_(p);
     if (owner.error) return err_(owner.error);
@@ -919,7 +1085,7 @@ function handle_(params) {
   try {
     var action = params.action;
     if (!action || !ACTIONS[action]) return err_('طلب غير معروف');
-    var WRITE_ACTIONS = { logVisit: 1, createKhatma: 1, reservePart: 1, completePart: 1, releasePart: 1, setBookmark: 1, deleteKhatma: 1, setAdminPin: 1, setMemorialFee: 1, setFeePaid: 1, createHifzPlan: 1, createHifzCircle: 1, joinHifzCircle: 1, markMemorized: 1, markReviewed: 1, unmarkMemorized: 1, deleteHifz: 1, heartbeat: 1, logPlay: 1 };
+    var WRITE_ACTIONS = { logVisit: 1, createKhatma: 1, reservePart: 1, completePart: 1, releasePart: 1, setBookmark: 1, deleteKhatma: 1, setAdminPin: 1, setMemorialFee: 1, setFeePaid: 1, createHifzPlan: 1, createHifzCircle: 1, joinHifzCircle: 1, addHifzPlanTarget: 1, createRace: 1, joinRace: 1, raceMark: 1, markMemorized: 1, markReviewed: 1, unmarkMemorized: 1, deleteHifz: 1, heartbeat: 1, logPlay: 1 };
     if (!WRITE_ACTIONS[action]) return ACTIONS[action](params);
     var lock = LockService.getScriptLock();
     lock.waitLock(15000);
