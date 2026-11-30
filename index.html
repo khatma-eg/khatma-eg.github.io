@@ -610,7 +610,7 @@ ul { padding: 0; list-style: none; }
   <div class="intro-inner">
     <h1 class="font-quran site-name">خَتْمَة</h1>
     <p class="tagline">اجمع أهلك وأحبابك واختموا القرآن سوا، واهدوا ثواب الختمة لروح غالي عليكم — صدقة جارية توصله نور ورحمة</p>
-    <p id="intro-theme" style="display:inline-block;margin-top:1rem;border:1px solid var(--gold);border-radius:999px;padding:0.2rem 0.9rem;color:var(--gold);font-weight:700;font-size:13px">ذكر اليوم • للنفس المطمئنة</p>
+    <p id="intro-theme" style="display:inline-block;margin-top:1rem;border:1px solid var(--gold);border-radius:999px;padding:0.2rem 0.9rem;color:var(--gold);font-weight:700;font-size:13px">للنفس المطمئنة — إهداءً لأرواح موتانا</p>
     <p class="font-quran verses" id="intro-verses"><span class="orn">﴿</span>يَا أَيَّتُهَا النَّفْسُ الْمُطْمَئِنَّةُ ۝ ارْجِعِي إِلَىٰ رَبِّكِ رَاضِيَةً مَّرْضِيَّةً ۝ فَادْخُلِي فِي عِبَادِي ۝ وَادْخُلِي جَنَّتِي<span class="orn">﴾</span></p>
     <p class="src" id="intro-src">سورة الفجر — الآيات ٢٧ – ٣٠</p>
     <p class="font-quran dua" id="intro-dua">اللَّهُمَّ اغْفِرْ لِمَوْتَانَا وَمَوْتَى الْمُسْلِمِينَ، وَارْحَمْهُمْ رَحْمَةً وَاسِعَةً، وَاجْعَلِ الْقُرْآنَ الْعَظِيمَ نُورًا لَهُمْ فِي قُبُورِهِمْ وَأَنِيسًا لَهُمْ فِي وَحْشَتِهِمْ، وَشَفِيعًا لَهُمْ يَوْمَ الْقِيَامَةِ</p>
@@ -676,7 +676,7 @@ ul { padding: 0; list-style: none; }
    ================================================================ */
 const API_URL = 'https://script.google.com/macros/s/AKfycbwZVLvvTJwtZeqvyiuQXjdwT9WZajSdgAZhaNO2WVWRGPx55gRSCXbReYcCcWkiC58gUQ/exec';
 const MUSHAF_IMG_BASE = 'https://cdn.jsdelivr.net/gh/GovarJabbar/Quran-PNG@master';
-const SITE_BUILD = '20261130-39';
+const SITE_BUILD = '20261130-40';
 /* Self-update guard: a phone may keep showing a cached copy of an
    older build (an old tab or a restored session — the old design
    appears until a manual refresh). Quietly ask the server for the
@@ -1651,12 +1651,13 @@ async function cfSubmit() {
    the centered column and made the splash look like a second,
    smaller intro.) */
 let INTRO_FILES = [27, 28, 29, 30].map(n => `https://audio.qurancdn.com/Alafasy/mp3/089${String(n).padStart(3, '0')}.mp3`);
-/* Rotating intro (Mohamed, 2026-11-30): every day the splash shows a
-   different verse passage — each with its purpose (الهدف) and a
-   matching du'a — so opening the site is itself a daily reminder.
-   The pick is by day number, so everyone sees the same «ذكر اليوم».
-   Verse texts are verbatim Uthmani (AlQuran Cloud), audio is
-   Alafasy per-ayah from the same CDN the splash always used. */
+/* Rotating intro (Mohamed, 2026-11-30): every visit / refresh the
+   splash shows a different verse passage — each with its purpose
+   (الهدف) and a matching du'a — so opening the site is itself a
+   reminder. The pick is random per load, never the same passage
+   twice in a row on the same device. Verse texts are verbatim
+   Uthmani (AlQuran Cloud), audio is Alafasy per-ayah from the
+   same CDN the splash always used. */
 const INTRO_VERSES = [
   { theme: 'للنفس المطمئنة — إهداءً لأرواح موتانا', src: 'سورة الفجر — الآيات ٢٧ – ٣٠', surah: 89, ayahs: [27, 28, 29, 30],
     text: 'يَٰٓأَيَّتُهَا ٱلنَّفْسُ ٱلْمُطْمَئِنَّةُ ۝ ٱرْجِعِىٓ إِلَىٰ رَبِّكِ رَاضِيَةًۭ مَّرْضِيَّةًۭ ۝ فَٱدْخُلِى فِى عِبَٰدِى ۝ وَٱدْخُلِى جَنَّتِى',
@@ -1684,9 +1685,15 @@ const INTRO_VERSES = [
     dua: 'اللَّهُمَّ آنِسْ وَحْشَتَنَا، وَارْضِنَا بِمَا قَسَمْتَ لَنَا، وَاجْعَلِ الْآخِرَةَ خَيْرًا لَنَا مِنَ الْأُولَى' }
 ];
 function applyIntroVerse() {
-  const v = INTRO_VERSES[Math.floor(Date.now() / 86400000) % INTRO_VERSES.length];
+  let idx = Math.floor(Math.random() * INTRO_VERSES.length);
+  try {
+    const last = Number(localStorage.getItem('intro:lastVerse'));
+    if (INTRO_VERSES.length > 1 && idx === last) idx = (idx + 1) % INTRO_VERSES.length;
+    localStorage.setItem('intro:lastVerse', String(idx));
+  } catch {}
+  const v = INTRO_VERSES[idx];
   const themeEl = document.getElementById('intro-theme');
-  if (themeEl) themeEl.textContent = 'ذكر اليوم • ' + v.theme;
+  if (themeEl) themeEl.textContent = v.theme;
   const vs = document.getElementById('intro-verses');
   if (vs) vs.innerHTML = `<span class="orn">﴿</span>${v.text}<span class="orn">﴾</span>`;
   const srcEl = document.getElementById('intro-src');
