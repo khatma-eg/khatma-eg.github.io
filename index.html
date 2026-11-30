@@ -675,7 +675,7 @@ ul { padding: 0; list-style: none; }
    ================================================================ */
 const API_URL = 'https://script.google.com/macros/s/AKfycbwZVLvvTJwtZeqvyiuQXjdwT9WZajSdgAZhaNO2WVWRGPx55gRSCXbReYcCcWkiC58gUQ/exec';
 const MUSHAF_IMG_BASE = 'https://cdn.jsdelivr.net/gh/GovarJabbar/Quran-PNG@master';
-const SITE_BUILD = '20261130-35';
+const SITE_BUILD = '20261130-36';
 /* Self-update guard: a phone may keep showing a cached copy of an
    older build (an old tab or a restored session — the old design
    appears until a manual refresh). Quietly ask the server for the
@@ -4994,7 +4994,7 @@ function hifzCertsCardHtml(kind) {
    format, the next prayer, and a live countdown in hours:minutes:
    seconds that updates itself every second. Times cached per day. */
 const PRAYER_LIST = [['Fajr', 'الفجر'], ['Sunrise', 'الشروق'], ['Dhuhr', 'الظهر'], ['Asr', 'العصر'], ['Maghrib', 'المغرب'], ['Isha', 'العشاء']];
-let PR = { data: null, timer: null, loading: false, lastNext: '' };
+let PR = { data: null, timer: null, loading: false, lastNext: '', failedAt: 0 };
 
 function prayerDayKey(d) { return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
 function fmt12(hhmm) {
@@ -5002,6 +5002,15 @@ function fmt12(hhmm) {
   const suf = h0 >= 12 ? 'م' : 'ص';
   const h = h0 % 12 || 12;
   return arNum(h) + ':' + arNum(String(m0).padStart(2, '0')) + ' ' + suf;
+}
+async function fetchJsonT(url, ms) {
+  const ctl = new AbortController();
+  const to = setTimeout(() => ctl.abort(), ms || 7000);
+  try {
+    const r = await fetch(url, { signal: ctl.signal });
+    if (!r.ok) throw new Error('http ' + r.status);
+    return await r.json();
+  } finally { clearTimeout(to); }
 }
 async function loadPrayers() {
   const today = new Date();
@@ -5012,8 +5021,14 @@ async function loadPrayers() {
     if (c && c.day === key && c.times) { PR.data = c; return c; }
   } catch {}
   const dd = String(today.getDate()).padStart(2, '0'), mm = String(today.getMonth() + 1).padStart(2, '0');
-  const r = await fetch(`https://api.aladhan.com/v1/timings/${dd}-${mm}-${today.getFullYear()}?latitude=30.0131&longitude=31.2089&method=5`);
-  const j = await r.json();
+  const base = `${dd}-${mm}-${today.getFullYear()}`;
+  /* Two routes to the same source: Giza coordinates first, Cairo
+     city as a fallback — and every request has a hard timeout, so a
+     hanging network can never leave the card on «loading» forever
+     (Mohamed's phone, 2026-11-30). */
+  let j;
+  try { j = await fetchJsonT(`https://api.aladhan.com/v1/timings/${base}?latitude=30.0131&longitude=31.2089&method=5`); }
+  catch { j = await fetchJsonT(`https://api.aladhan.com/v1/timingsByCity/${base}?city=Cairo&country=EG&method=5`); }
   const t = j.data.timings;
   const clean = v => String(v).replace(/[^0-9:]/g, '').slice(0, 5);
   const hj = j.data.date && j.data.date.hijri;
@@ -5051,9 +5066,12 @@ function tickPrayer() {
   const dateEl = document.getElementById('prayer-date');
   if (dateEl) dateEl.textContent = prayerDateLine(data);
   if (!data || data.day !== prayerDayKey(new Date())) {
-    if (!PR.loading) {
+    if (!PR.loading && (!PR.failedAt || Date.now() - PR.failedAt > 20000)) {
       PR.loading = true;
-      loadPrayers().catch(() => {}).then(() => { PR.loading = false; PR.lastNext = ''; tickPrayer(); });
+      loadPrayers()
+        .then(() => { PR.failedAt = 0; })
+        .catch(() => { PR.failedAt = Date.now(); showPrayerError(); })
+        .then(() => { PR.loading = false; PR.lastNext = ''; tickPrayer(); });
     }
     return;
   }
@@ -5075,6 +5093,17 @@ function tickPrayer() {
   const hh = String(Math.floor(diff / 3600)).padStart(2, '0'), mi = String(Math.floor((diff % 3600) / 60)).padStart(2, '0'), ss = String(diff % 60).padStart(2, '0');
   const cntEl = document.getElementById('prayer-count');
   if (cntEl) cntEl.textContent = `المتبقي: ${arNum(hh)}:${arNum(mi)}:${arNum(ss)}`;
+}
+function showPrayerError() {
+  const n = document.getElementById('prayer-next');
+  if (n) n.innerHTML = 'تعذّر تحميل مواقيت الصلاة — <button type="button" class="btn-link" style="font-weight:800;color:var(--gold)" onclick="retryPrayers()">إعادة المحاولة</button>';
+}
+function retryPrayers() {
+  PR.failedAt = 0;
+  PR.data = null;
+  const n = document.getElementById('prayer-next');
+  if (n) n.textContent = 'جارٍ تحميل مواقيت الصلاة…';
+  tickPrayer();
 }
 function initPrayerCard() {
   tickPrayer();
