@@ -703,7 +703,7 @@ ul { padding: 0; list-style: none; }
    ================================================================ */
 const API_URL = 'https://script.google.com/macros/s/AKfycbwZVLvvTJwtZeqvyiuQXjdwT9WZajSdgAZhaNO2WVWRGPx55gRSCXbReYcCcWkiC58gUQ/exec';
 const MUSHAF_IMG_BASE = 'https://cdn.jsdelivr.net/gh/GovarJabbar/Quran-PNG@master';
-const SITE_BUILD = '20261201-61';
+const SITE_BUILD = '20261201-62';
 /* Self-update guard: a phone may keep showing a cached copy of an
    older build (an old tab or a restored session — the old design
    appears until a manual refresh). Quietly ask the server for the
@@ -5499,7 +5499,14 @@ const RIYAD_BOOKS = [
   ['018_the_book_of_miscellaneous_ahadith_of_significant_values', 'كتاب أحاديث متفرقة'],
   ['019_the_book_of_forgiveness', 'كتاب الاستغفار']
 ];
-const HD = { tab: 'nawawi', nawawi: null, book: null, bookData: null, shown: 30, filter: '', loading: false };
+const HD = { tab: 'nawawi', nawawi: null, book: null, bookData: null, shown: 30, filter: '', loading: false, haudio: null, haudioLoading: false };
+async function loadHadithAudio() {
+  if (HD.haudio || HD.haudioLoading) return;
+  HD.haudioLoading = true;
+  try { const r = await fetch('data/hadith_audio.json'); if (r.ok) HD.haudio = await r.json(); } catch {}
+  HD.haudioLoading = false;
+  if (S.section === 'hadith') renderHadithHome();
+}
 async function loadNawawi() {
   if (HD.nawawi || HD.loading) return;
   HD.loading = true;
@@ -5550,17 +5557,6 @@ function auPlay(key, url, onended) {
     AU.el.play().catch(done);
   }).catch(() => { if (AU.key === key) { AU.key = null; auRefreshBtns(); if (onended) onended(); } });
 }
-function riyadStem(file) { return file === 'the_book_of_miscellany' ? '000' : String(file || '').slice(0, 3); }
-async function loadRiyadAudio() {
-  if (HD.raudio || HD.raudioLoading) return;
-  HD.raudioLoading = true;
-  try {
-    const res = await fetch('data/riyad_audio.json');
-    HD.raudio = res.ok ? await res.json() : {};
-  } catch { HD.raudio = {}; }
-  HD.raudioLoading = false;
-  if (S.section === 'hadith') renderHadithHome();
-}
 function auToggle(key, url) {
   if (AU.key === key) { auStop(); return; }
   ASMSEQ.playing = false;
@@ -5581,19 +5577,30 @@ function auRefreshBtns() {
 function renderHadithHome() {
   const el = document.getElementById('hadith-root');
   if (!el) return;
-  if (HD.tab !== 'nawawi') loadRiyadAudio();
+  loadHadithAudio();
   let body = '';
   if (HD.tab === 'nawawi') {
     if (!HD.nawawi) { loadNawawi(); body = '<p class="sm dim" style="text-align:center;padding:1rem 0">جارٍ تحميل الأحاديث…</p>'; }
     else body = `<div style="display:flex;flex-direction:column;gap:0.75rem;margin-top:0.75rem">
+      ${HD.haudio ? `<p class="xs dim">🎧 ${esc(HD.haudio.nawawi.credit)}</p>` : ''}
       ${HD.nawawi.map(h => `
       <div class="card">
         <p class="sm" style="font-weight:800;color:var(--gold)">الحديث ${arNum(h.n)}</p>
         <p class="font-quran" style="margin-top:0.4rem;font-size:16.5px;line-height:2.1">${esc(h.ar)}</p>
+        ${HD.haudio && HD.haudio.nawawi.files[String(h.n)] ? auBtn('nw' + h.n, HD.haudio.nawawi.files[String(h.n)], 'اسمع الحديث') : ''}
       </div>`).join('')}
     </div>`;
   } else if (!HD.book) {
-    body = `<div style="display:grid;gap:0.5rem;margin-top:0.75rem">
+    body = `${HD.haudio ? `
+    <div class="card" style="margin-top:0.75rem">
+      <p style="font-weight:800">🎧 القراءة الصوتية الكاملة لرياض الصالحين</p>
+      <p class="xs dim" style="margin-top:0.2rem">${esc(HD.haudio.riyad.credit)} — ٣٧٣ جزءاً بالترتيب من أول الكتاب لآخره.</p>
+      <div class="row" style="margin-top:0.5rem;gap:0.5rem">
+        <select id="ry-part" aria-label="اختر الجزء">${HD.haudio.riyad.parts.map((u, i) => `<option value="${u}">الجزء ${i + 1}</option>`).join('')}</select>
+        <button type="button" class="btn btn-pad" data-au="ryall" data-label="🔊 اسمع الجزء" onclick="auToggle('ryall', document.getElementById('ry-part').value)">🔊 اسمع الجزء</button>
+      </div>
+    </div>` : ''}
+    <div style="display:grid;gap:0.5rem;margin-top:0.75rem">
       ${RIYAD_BOOKS.map(([f, t]) => `<button type="button" class="btn" style="text-align:start;padding:0.7rem 0.9rem;border:1px solid var(--line)" onclick="loadRiyadBook('${f}')">${t}</button>`).join('')}
     </div>`;
   } else {
@@ -5611,7 +5618,6 @@ function renderHadithHome() {
         <div class="card">
           <p class="sm" style="font-weight:800;color:var(--gold)">حديث ${arNum(i + 1)}</p>
           <p class="font-quran" style="margin-top:0.4rem;font-size:16.5px;line-height:2.1">${esc(h.arabic || '')}</p>
-          ${(HD.raudio && (HD.raudio[riyadStem(HD.book)] || []).includes(h.id)) ? auBtn('ry' + riyadStem(HD.book) + '-' + h.id, 'audio/riyad/' + riyadStem(HD.book) + '/' + h.id + '.mp3', 'اسمع الحديث') : ''}
         </div>`).join('') || '<p class="sm dim" style="text-align:center;padding:0.75rem 0">لا توجد نتائج مطابقة</p>'}
       </div>
       ${filtered.length > HD.shown ? `<button type="button" class="btn btn-block" style="margin-top:0.75rem;border:1px solid var(--border);padding:0.7rem" onclick="HD.shown+=30;renderHadithHome()">عرض أحاديث أكتر (${arNum(filtered.length - HD.shown)} باقي)</button>` : ''}`}
@@ -5690,7 +5696,7 @@ function renderStoriesHome() {
       <div style="margin-top:0.6rem">
         ${ST.full[ST.open].p.map(par => `<p style="margin-top:0.7rem;line-height:2.1;font-size:15.5px">${esc(par)}</p>`).join('')}
       </div>
-      <p class="note-gold" style="margin-top:0.9rem;line-height:1.9"><strong>العبرة:</strong> ${esc(ST.full[ST.open].l)}</p>` : `
+      <p class="note-gold" style="margin-top:0.9rem;line-height:1.9"><strong>آية العبرة:</strong> ${esc(ST.full[ST.open].l)}</p>` : `
       <p class="sm dim" style="padding:1rem 0;text-align:center">جارٍ تحميل القصة كاملة…</p>`}
     </div>` : `
     <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:0.5rem;margin-top:0.75rem">
