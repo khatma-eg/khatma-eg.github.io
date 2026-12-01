@@ -703,7 +703,7 @@ ul { padding: 0; list-style: none; }
    ================================================================ */
 const API_URL = 'https://script.google.com/macros/s/AKfycbwZVLvvTJwtZeqvyiuQXjdwT9WZajSdgAZhaNO2WVWRGPx55gRSCXbReYcCcWkiC58gUQ/exec';
 const MUSHAF_IMG_BASE = 'https://cdn.jsdelivr.net/gh/GovarJabbar/Quran-PNG@master';
-const SITE_BUILD = '20261201-58';
+const SITE_BUILD = '20261201-59';
 /* Self-update guard: a phone may keep showing a cached copy of an
    older build (an old tab or a restored session — the old design
    appears until a manual refresh). Quietly ask the server for the
@@ -5330,6 +5330,7 @@ function renderQiblaHome() {
       ${QB.bearing == null ? `
         <p class="sm dim" style="padding:1rem 0">لسه ما حدّدناش مكانك</p>
         <button type="button" class="btn btn-acc btn-pad" onclick="qiblaLocate()">حدّد مكاني 🧭</button>
+        <button type="button" class="btn btn-ghost btn-pad" style="margin-top:0.5rem" onclick="qiblaUseGiza()">أو استخدم موقع الجيزة (من غير تحديد)</button>
         <p id="qb-err" class="err-text" style="margin-top:0.5rem"></p>` : `
         <div style="position:relative;width:220px;height:220px;margin:0.5rem auto;border:2px solid var(--gold);border-radius:50%">
           <span style="position:absolute;top:6px;left:50%;transform:translateX(-50%);font-weight:800" class="sm dim">شمال</span>
@@ -5352,21 +5353,36 @@ function renderQiblaHome() {
     </div>
   </section>`;
 }
+function qiblaSetPos(lat, lng) {
+  QB.lat = lat;
+  QB.lng = lng;
+  QB.bearing = qiblaBearing(lat, lng);
+  QB.dist = qiblaDist(lat, lng);
+  renderQiblaHome();
+  qiblaCompass();
+}
+function qiblaUseGiza() { qiblaSetPos(30.0131, 31.2089); }
 function qiblaLocate() {
   const err = document.getElementById('qb-err');
-  if (!navigator.geolocation) { if (err) err.textContent = 'المتصفح لا يدعم تحديد المكان'; return; }
-  navigator.geolocation.getCurrentPosition(pos => {
-    QB.lat = pos.coords.latitude;
-    QB.lng = pos.coords.longitude;
-    QB.bearing = qiblaBearing(QB.lat, QB.lng);
-    QB.dist = qiblaDist(QB.lat, QB.lng);
-    renderQiblaHome();
-    qiblaCompass();
-  }, () => {
+  if (!navigator.geolocation) { if (err) err.textContent = 'المتصفح لا يدعم تحديد المكان — استخدم زر الجيزة'; return; }
+  if (err) err.textContent = 'جارٍ تحديد مكانك…';
+  const fail = (e) => {
     const e2 = document.getElementById('qb-err');
-    if (e2) e2.textContent = 'تعذّر تحديد مكانك — فعّل الموقع (GPS) واسمح للمتصفح وحاول تاني';
-    else { QB.bearing = null; renderQiblaHome(); }
-  }, { enableHighAccuracy: true, timeout: 15000 });
+    const msg = e && e.code === 1
+      ? 'إذن الموقع مرفوض — فعّل «الموقع» للمتصفح/التطبيق من الإعدادات، أو استخدم زر الجيزة'
+      : 'تعذّر تحديد مكانك — اتأكد إن الموقع (GPS) شغال وحاول تاني، أو استخدم زر الجيزة';
+    if (e2) e2.textContent = msg;
+    else { QB.bearing = null; renderQiblaHome(); const e3 = document.getElementById('qb-err'); if (e3) e3.textContent = msg; }
+  };
+  navigator.geolocation.getCurrentPosition(
+    pos => qiblaSetPos(pos.coords.latitude, pos.coords.longitude),
+    () => {
+      navigator.geolocation.getCurrentPosition(
+        pos => qiblaSetPos(pos.coords.latitude, pos.coords.longitude),
+        fail,
+        { enableHighAccuracy: false, timeout: 20000, maximumAge: 600000 });
+    },
+    { enableHighAccuracy: true, timeout: 8000 });
 }
 async function qiblaCompass() {
   try {
