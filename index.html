@@ -703,7 +703,7 @@ ul { padding: 0; list-style: none; }
    ================================================================ */
 const API_URL = 'https://script.google.com/macros/s/AKfycbwZVLvvTJwtZeqvyiuQXjdwT9WZajSdgAZhaNO2WVWRGPx55gRSCXbReYcCcWkiC58gUQ/exec';
 const MUSHAF_IMG_BASE = 'https://cdn.jsdelivr.net/gh/GovarJabbar/Quran-PNG@master';
-const SITE_BUILD = '20261201-67';
+const SITE_BUILD = '20261201-68';
 /* Self-update guard: a phone may keep showing a cached copy of an
    older build (an old tab or a restored session — the old design
    appears until a manual refresh). Quietly ask the server for the
@@ -5657,26 +5657,41 @@ const STORIES = [
 ['عيسى عليه السلام', 'المسيح عيسى ابن مريم، كلمة الله ألقاها إلى مريم وروح منه. وُلد بلا أب بقدرة الله كما خُلق آدم بلا أب ولا أم. تكلّم في المهد، وأبرأ الأكمه والأبرص وأحيا الموتى وخلق من الطين كهيئة الطير بإذن الله، وأنزل الله عليه الإنجيل والمائدة من السماء، ورفعه الله إليه ونجّاه من أعدائه.', 'قدرة الله فوق الأسباب — خلق آدم وعيسى بقول «كن» فيكون.'],
 ['محمد ﷺ', 'خاتم الأنبياء والمرسلين، أرسله الله رحمة للعالمين بالقرآن الكريم، معجزة خالدة إلى يوم الدين. وُلد يتيماً بمكة، وبُعث على رأس الأربعين، فدعا إلى توحيد الله وصبر على الأذى، وأُسري به إلى المسجد الأقصى وعُرج به إلى السماوات، وهاجر إلى المدينة فأقام دولة الإسلام، وبلّغ الرسالة وأدّى الأمانة حتى أتاه اليقين.', '﴿وما أرسلناك إلا رحمة للعالمين﴾ — الاقتداء به ﷺ طريق النجاة.']
 ];
-const ST = { open: null, full: null, audio: null, loading: false };
+const STORY_AYAH = ["فَتَلَقَّىٰٓ ءَادَمُ مِن رَّبِّهِۦ كَلِمَٰتٍۢ فَتَابَ عَلَيْهِ ۚ إِنَّهُۥ هُوَ ٱلتَّوَّابُ ٱلرَّحِيمُ — سورة البقرة، آية 37", "وَرَفَعْنَٰهُ مَكَانًا عَلِيًّا — سورة مريم، آية 57", "سَلَٰمٌ عَلَىٰ نُوحٍۢ فِى ٱلْعَٰلَمِينَ — سورة الصافات، آية 79", "وَيَٰقَوْمِ ٱسْتَغْفِرُوا۟ رَبَّكُمْ ثُمَّ تُوبُوٓا۟ إِلَيْهِ يُرْسِلِ ٱلسَّمَآءَ عَلَيْكُم مِّدْرَارًۭا وَيَزِدْكُمْ قُوَّةً إِلَىٰ قُوَّتِكُمْ وَلَا تَتَوَلَّوْا۟ مُجْرِمِينَ — سورة هود، آية 52", "وَلَا تَمَسُّوهَا بِسُوٓءٍۢ فَيَأْخُذَكُمْ عَذَابُ يَوْمٍ عَظِيمٍۢ — سورة الشعراء، آية 156", "إِنَّ إِبْرَٰهِيمَ كَانَ أُمَّةًۭ قَانِتًۭا لِّلَّهِ حَنِيفًۭا وَلَمْ يَكُ مِنَ ٱلْمُشْرِكِينَ — سورة النحل، آية 120", "فَأَنجَيْنَٰهُ وَأَهْلَهُۥٓ إِلَّا ٱمْرَأَتَهُۥ كَانَتْ مِنَ ٱلْغَٰبِرِينَ — سورة الأعراف، آية 83", "فَلَمَّا بَلَغَ مَعَهُ ٱلسَّعْىَ قَالَ يَٰبُنَىَّ إِنِّىٓ أَرَىٰ فِى ٱلْمَنَامِ أَنِّىٓ أَذْبَحُكَ فَٱنظُرْ مَاذَا تَرَىٰ ۚ قَالَ يَٰٓأَبَتِ ٱفْعَلْ مَا تُؤْمَرُ ۖ سَتَجِدُنِىٓ إِن شَآءَ ٱللَّهُ مِنَ ٱلصَّٰبِرِينَ — سورة الصافات، آية 102", "وَبَشَّرْنَٰهُ بِإِسْحَٰقَ نَبِيًّۭا مِّنَ ٱلصَّٰلِحِينَ — سورة الصافات، آية 112", "قَالَ إِنَّمَآ أَشْكُوا۟ بَثِّى وَحُزْنِىٓ إِلَى ٱللَّهِ وَأَعْلَمُ مِنَ ٱللَّهِ مَا لَا تَعْلَمُونَ — سورة يوسف، آية 86", "قَالُوٓا۟ أَءِنَّكَ لَأَنتَ يُوسُفُ ۖ قَالَ أَنَا۠ يُوسُفُ وَهَٰذَآ أَخِى ۖ قَدْ مَنَّ ٱللَّهُ عَلَيْنَآ ۖ إِنَّهُۥ مَن يَتَّقِ وَيَصْبِرْ فَإِنَّ ٱللَّهَ لَا يُضِيعُ أَجْرَ ٱلْمُحْسِنِينَ — سورة يوسف، آية 90", "فَٱسْتَجَبْنَا لَهُۥ فَكَشَفْنَا مَا بِهِۦ مِن ضُرٍّۢ ۖ وَءَاتَيْنَٰهُ أَهْلَهُۥ وَمِثْلَهُم مَّعَهُمْ رَحْمَةًۭ مِّنْ عِندِنَا وَذِكْرَىٰ لِلْعَٰبِدِينَ — سورة الأنبياء، آية 84", "قَالَ يَٰقَوْمِ أَرَءَيْتُمْ إِن كُنتُ عَلَىٰ بَيِّنَةٍۢ مِّن رَّبِّى وَرَزَقَنِى مِنْهُ رِزْقًا حَسَنًۭا ۚ وَمَآ أُرِيدُ أَنْ أُخَالِفَكُمْ إِلَىٰ مَآ أَنْهَىٰكُمْ عَنْهُ ۚ إِنْ أُرِيدُ إِلَّا ٱلْإِصْلَٰحَ مَا ٱسْتَطَعْتُ ۚ وَمَا تَوْفِيقِىٓ إِلَّا بِٱللَّهِ ۚ عَلَيْهِ تَوَكَّلْتُ وَإِلَيْهِ أُنِيبُ — سورة هود، آية 88", "إِنَّنِىٓ أَنَا ٱللَّهُ لَآ إِلَٰهَ إِلَّآ أَنَا۠ فَٱعْبُدْنِى وَأَقِمِ ٱلصَّلَوٰةَ لِذِكْرِىٓ — سورة طه، آية 14", "۞ وَوَٰعَدْنَا مُوسَىٰ ثَلَٰثِينَ لَيْلَةًۭ وَأَتْمَمْنَٰهَا بِعَشْرٍۢ فَتَمَّ مِيقَٰتُ رَبِّهِۦٓ أَرْبَعِينَ لَيْلَةًۭ ۚ وَقَالَ مُوسَىٰ لِأَخِيهِ هَٰرُونَ ٱخْلُفْنِى فِى قَوْمِى وَأَصْلِحْ وَلَا تَتَّبِعْ سَبِيلَ ٱلْمُفْسِدِينَ — سورة الأعراف، آية 142", "وَإِسْمَٰعِيلَ وَإِدْرِيسَ وَذَا ٱلْكِفْلِ ۖ كُلٌّۭ مِّنَ ٱلصَّٰبِرِينَ — سورة الأنبياء، آية 85", "يَٰدَاوُۥدُ إِنَّا جَعَلْنَٰكَ خَلِيفَةًۭ فِى ٱلْأَرْضِ فَٱحْكُم بَيْنَ ٱلنَّاسِ بِٱلْحَقِّ وَلَا تَتَّبِعِ ٱلْهَوَىٰ فَيُضِلَّكَ عَن سَبِيلِ ٱللَّهِ ۚ إِنَّ ٱلَّذِينَ يَضِلُّونَ عَن سَبِيلِ ٱللَّهِ لَهُمْ عَذَابٌۭ شَدِيدٌۢ بِمَا نَسُوا۟ يَوْمَ ٱلْحِسَابِ — سورة ص، آية 26", "فَتَبَسَّمَ ضَاحِكًۭا مِّن قَوْلِهَا وَقَالَ رَبِّ أَوْزِعْنِىٓ أَنْ أَشْكُرَ نِعْمَتَكَ ٱلَّتِىٓ أَنْعَمْتَ عَلَىَّ وَعَلَىٰ وَٰلِدَىَّ وَأَنْ أَعْمَلَ صَٰلِحًۭا تَرْضَىٰهُ وَأَدْخِلْنِى بِرَحْمَتِكَ فِى عِبَادِكَ ٱلصَّٰلِحِينَ — سورة النمل، آية 19", "سَلَٰمٌ عَلَىٰٓ إِلْ يَاسِينَ — سورة الصافات، آية 130", "وَإِسْمَٰعِيلَ وَٱلْيَسَعَ وَيُونُسَ وَلُوطًۭا ۚ وَكُلًّۭا فَضَّلْنَا عَلَى ٱلْعَٰلَمِينَ — سورة الأنعام، آية 86", "وَذَا ٱلنُّونِ إِذ ذَّهَبَ مُغَٰضِبًۭا فَظَنَّ أَن لَّن نَّقْدِرَ عَلَيْهِ فَنَادَىٰ فِى ٱلظُّلُمَٰتِ أَن لَّآ إِلَٰهَ إِلَّآ أَنتَ سُبْحَٰنَكَ إِنِّى كُنتُ مِنَ ٱلظَّٰلِمِينَ — سورة الأنبياء، آية 87", "هُنَالِكَ دَعَا زَكَرِيَّا رَبَّهُۥ ۖ قَالَ رَبِّ هَبْ لِى مِن لَّدُنكَ ذُرِّيَّةًۭ طَيِّبَةً ۖ إِنَّكَ سَمِيعُ ٱلدُّعَآءِ — سورة آل عمران، آية 38", "يَٰيَحْيَىٰ خُذِ ٱلْكِتَٰبَ بِقُوَّةٍۢ ۖ وَءَاتَيْنَٰهُ ٱلْحُكْمَ صَبِيًّۭا — سورة مريم، آية 12", "إِنَّ مَثَلَ عِيسَىٰ عِندَ ٱللَّهِ كَمَثَلِ ءَادَمَ ۖ خَلَقَهُۥ مِن تُرَابٍۢ ثُمَّ قَالَ لَهُۥ كُن فَيَكُونُ — سورة آل عمران، آية 59", "وَمَآ أَرْسَلْنَٰكَ إِلَّا رَحْمَةًۭ لِّلْعَٰلَمِينَ — سورة الأنبياء، آية 107"];
+const ST = { open: null, audio: null, loading: false, autoplay: false };
 async function loadStoriesFull() {
-  if (ST.full || ST.loading) return;
+  if (ST.audio || ST.loading) return;
   ST.loading = true;
-  try { const r = await fetch('data/stories.json'); if (r.ok) ST.full = await r.json(); } catch {}
   try { const r2 = await fetch('data/stories_audio.json?cb=' + SITE_BUILD); if (r2.ok) ST.audio = await r2.json(); } catch {}
   ST.loading = false;
   if (S.section === 'stories') renderStoriesHome();
+  if (ST.autoplay) startStoryAudio();
+}
+function startStoryAudio() {
+  if (ST.open == null || !ST.audio) return;
+  const eps = ST.audio.by[String(ST.open)] || [];
+  ST.autoplay = false;
+  if (eps.length) auPlay('sa' + ST.open + '_0', eps[0].u);
+}
+function openStory(i) {
+  ST.open = i;
+  ST.autoplay = true;
+  renderStoriesHome();
+  scrollTopSoon();
+  if (ST.audio) startStoryAudio();
+  else loadStoriesFull();
 }
 function renderStoriesHome() {
   const el = document.getElementById('stories-root');
   if (!el) return;
-  if (ST.open != null && !ST.full) loadStoriesFull();
+  if (ST.open != null && !ST.audio) loadStoriesFull();
   el.innerHTML = `
   <section aria-label="قصص الأنبياء">
     <h2 class="h-lg" style="margin-bottom:0.25rem">قصص الأنبياء</h2>
-    <p class="sm dim">القصص كاملة من «قصص الأنبياء» لابن كثير — ﴿لقد كان في قصصهم عبرة لأولي الألباب﴾.</p>
+    <p class="sm dim">اسمع قصص الأنبياء بصوت الشيخ نبيل العوضي — ﴿لقد كان في قصصهم عبرة لأولي الألباب﴾.</p>
     ${ST.open != null && STORIES[ST.open] ? `
     <div class="card" style="margin-top:0.75rem">
-      <button type="button" class="btn btn-ghost btn-pad" onclick="ST.open=null;renderStoriesHome()">→ كل الأنبياء</button>
+      <button type="button" class="btn btn-ghost btn-pad" onclick="auStop();ST.open=null;ST.autoplay=false;renderStoriesHome()">→ كل الأنبياء</button>
       <h3 class="h-base" style="margin-top:0.5rem;color:var(--gold)">${esc(STORIES[ST.open][0])}</h3>
       ${ST.audio && (ST.audio.by[String(ST.open)] || []).length ? `
       <div style="margin-top:0.75rem;border:1px solid var(--line);border-radius:0.75rem;padding:0.75rem">
@@ -5686,15 +5701,11 @@ function renderStoriesHome() {
           ${(ST.audio.by[String(ST.open)] || []).map((ep, j) => auBtn('sa' + ST.open + '_' + j, ep.u, ep.t)).join('')}
         </div>
       </div>` : ''}
-      ${ST.full && ST.full[ST.open] ? `
-      <div style="margin-top:0.6rem">
-        ${ST.full[ST.open].p.map(par => `<p style="margin-top:0.7rem;line-height:2.1;font-size:15.5px">${esc(par)}</p>`).join('')}
-      </div>
-      <p class="note-gold" style="margin-top:0.9rem;line-height:1.9"><strong>آية العبرة:</strong> ${esc(ST.full[ST.open].l)}</p>` : `
-      <p class="sm dim" style="padding:1rem 0;text-align:center">جارٍ تحميل القصة كاملة…</p>`}
+      ${ST.audio ? '' : '<p class="sm dim" style="padding:0.75rem 0;text-align:center">جارٍ تجهيز الصوت…</p>'}
+      <p class="note-gold" style="margin-top:0.9rem;line-height:1.9"><strong>آية العبرة:</strong> ${esc(STORY_AYAH[ST.open] || '')}</p>
     </div>` : `
     <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:0.5rem;margin-top:0.75rem">
-      ${STORIES.map((st, i) => `<button type="button" class="btn" style="padding:0.8rem;border:1px solid var(--line);font-weight:700" onclick="ST.open=${i};renderStoriesHome();scrollTopSoon()">${esc(st[0])}</button>`).join('')}
+      ${STORIES.map((st, i) => `<button type="button" class="btn" style="padding:0.8rem;border:1px solid var(--line);font-weight:700" onclick="openStory(${i})">${esc(st[0])}</button>`).join('')}
     </div>`}
   </section>`;
 }
