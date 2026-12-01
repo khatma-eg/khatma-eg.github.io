@@ -703,7 +703,7 @@ ul { padding: 0; list-style: none; }
    ================================================================ */
 const API_URL = 'https://script.google.com/macros/s/AKfycbwZVLvvTJwtZeqvyiuQXjdwT9WZajSdgAZhaNO2WVWRGPx55gRSCXbReYcCcWkiC58gUQ/exec';
 const MUSHAF_IMG_BASE = 'https://cdn.jsdelivr.net/gh/GovarJabbar/Quran-PNG@master';
-const SITE_BUILD = '20261201-54';
+const SITE_BUILD = '20261201-55';
 /* Self-update guard: a phone may keep showing a cached copy of an
    older build (an old tab or a restored session — the old design
    appears until a manual refresh). Quietly ask the server for the
@@ -1468,12 +1468,12 @@ async function renderHome() {
   </div>`;
   applySection();
   initPrayerCard();
-  renderListenHome();
-  renderRadioHome();
-  renderRuqyahHome();
-  renderAdhkarHome();
-  renderSebhaHome();
-  renderSearchHome();
+  if (S.section === 'listen') renderListenHome();
+  if (S.section === 'radio') renderRadioHome();
+  if (S.section === 'ruqyah') renderRuqyahHome();
+  if (S.section === 'adhkar') renderAdhkarHome();
+  if (S.section === 'sebha') renderSebhaHome();
+  if (S.section === 'search') renderSearchHome();
   if (S.section === 'asma') renderAsmaHome();
   if (S.section === 'qibla') renderQiblaHome();
   if (S.section === 'occasions') renderOccasionsHome();
@@ -1487,7 +1487,7 @@ async function renderHome() {
      forms, no loading note) for seconds — Mohamed's screenshot,
      2026-11-29. Its lists area shows «جارٍ التحميل…» while S.hifz
      is still null, and the post-jobs render below refreshes it. */
-  renderHifzHome();
+  if (S.section === 'hifz' || !S.section) renderHifzHome();
   /* Instant-open cache (Mohamed, 2026-11-28): paint the last data this
      device saw right away; the jobs below always refresh it from the
      server, so what is painted first is never the final word. */
@@ -1495,42 +1495,48 @@ async function renderHome() {
   if (S.hifz == null) { const c = cacheGet('home:hifz'); if (c) S.hifz = c; }
   const cachedStats = cacheGet('home:stats');
   if (cachedStats) renderStats(cachedStats);
-  renderCreateForm();
-  if (S.khatmas == null && !S.listError) {
-    $('#home-list').innerHTML = '<p style="padding:1.5rem 0;text-align:center" class="sm dim">جارٍ التحميل…</p>';
-  } else {
-    renderHomeList();
+  if (S.section === 'khatma' || !S.section) {
+    renderCreateForm();
+    if (S.khatmas == null && !S.listError) {
+      $('#home-list').innerHTML = '<p style="padding:1.5rem 0;text-align:center" class="sm dim">جارٍ التحميل…</p>';
+    } else {
+      renderHomeList();
+    }
   }
   /* Speed: settings + my khatmas + my hifz lists load CONCURRENTLY
      (one round of waiting, not three in a row) — the backend's
      per-call latency is the home's main cost, so never queue calls
      that do not depend on each other. */
-  const jobs = [loadSettings().catch(() => null)];
+  const onKhatma = S.section === 'khatma' || !S.section;
+  const onHifz = S.section === 'hifz' || !S.section;
+  const jobs = [];
+  if (onKhatma) jobs.push(loadSettings().catch(() => null));
   trackVisit();
   jobs.push(api('getStats').then(({ stats }) => { cacheSet('home:stats', stats); renderStats(stats); }).catch(() => null));
-  jobs.push(api('listKhatmas', { codes: myCodes('khatma') }, { silent: S.khatmas != null }).then(({ khatmas }) => {
-    S.khatmas = khatmas.map(k => {
-      const full = adaptKhatma(k);
-      if (full) khatmaCache.set(full.code, full);
-      return summarize(full);
-    });
-    cacheSet('home:khatmas', S.khatmas);
-    S.listError = false;
-  }).catch(() => { if (S.khatmas == null) S.listError = true; }));
-  if (myCodes('race').length) {
-    jobs.push(api('getRacesByCodes', { codes: myCodes('race') }, { silent: true })
-      .then(r => { S.races = r.races || []; renderRacesList(); })
-      .catch(() => null));
+  if (onKhatma) {
+    jobs.push(api('listKhatmas', { codes: myCodes('khatma') }, { silent: S.khatmas != null }).then(({ khatmas }) => {
+      S.khatmas = khatmas.map(k => {
+        const full = adaptKhatma(k);
+        if (full) khatmaCache.set(full.code, full);
+        return summarize(full);
+      });
+      cacheSet('home:khatmas', S.khatmas);
+      S.listError = false;
+    }).catch(() => { if (S.khatmas == null) S.listError = true; }));
+    if (myCodes('race').length) {
+      jobs.push(api('getRacesByCodes', { codes: myCodes('race') }, { silent: true })
+        .then(r => { S.races = r.races || []; renderRacesList(); })
+        .catch(() => null));
+    }
   }
-  jobs.push(api('listHifz', { planCodes: myCodes('plan'), circleCodes: myCodes('circle') }, { silent: S.hifz != null })
-    .then(hz => { S.hifz = hz; cacheSet('home:hifz', hz); S.hifzError = false; })
-    .catch(() => { if (S.hifz == null) S.hifzError = true; }));
+  if (onHifz) {
+    jobs.push(api('listHifz', { planCodes: myCodes('plan'), circleCodes: myCodes('circle') }, { silent: S.hifz != null })
+      .then(hz => { S.hifz = hz; cacheSet('home:hifz', hz); S.hifzError = false; })
+      .catch(() => { if (S.hifz == null) S.hifzError = true; }));
+  }
   await Promise.all(jobs);
-  renderCreateForm();
-  renderHomeList();
-  renderRacesList();
-  renderHifzHome();
-  renderHifzLists();
+  if (onKhatma) { renderCreateForm(); renderHomeList(); renderRacesList(); }
+  if (onHifz) { renderHifzHome(); renderHifzLists(); }
 }
 
 function renderHomeList() {
@@ -5528,6 +5534,17 @@ function auPlay(key, url, onended) {
     AU.el.play().catch(done);
   }).catch(() => { if (AU.key === key) { AU.key = null; auRefreshBtns(); if (onended) onended(); } });
 }
+function riyadStem(file) { return file === 'the_book_of_miscellany' ? '000' : String(file || '').slice(0, 3); }
+async function loadRiyadAudio() {
+  if (HD.raudio || HD.raudioLoading) return;
+  HD.raudioLoading = true;
+  try {
+    const res = await fetch('data/riyad_audio.json');
+    HD.raudio = res.ok ? await res.json() : {};
+  } catch { HD.raudio = {}; }
+  HD.raudioLoading = false;
+  if (S.section === 'hadith') renderHadithHome();
+}
 function auToggle(key, url) {
   if (AU.key === key) { auStop(); return; }
   ASMSEQ.playing = false;
@@ -5548,6 +5565,7 @@ function auRefreshBtns() {
 function renderHadithHome() {
   const el = document.getElementById('hadith-root');
   if (!el) return;
+  if (HD.tab !== 'nawawi') loadRiyadAudio();
   let body = '';
   if (HD.tab === 'nawawi') {
     if (!HD.nawawi) { loadNawawi(); body = '<p class="sm dim" style="text-align:center;padding:1rem 0">جارٍ تحميل الأحاديث…</p>'; }
@@ -5578,6 +5596,7 @@ function renderHadithHome() {
         <div class="card">
           <p class="sm" style="font-weight:800;color:var(--gold)">حديث ${arNum(i + 1)}</p>
           <p class="font-quran" style="margin-top:0.4rem;font-size:16.5px;line-height:2.1">${esc(h.arabic || '')}</p>
+          ${(HD.raudio && (HD.raudio[riyadStem(HD.book)] || []).includes(h.id)) ? auBtn('ry' + riyadStem(HD.book) + '-' + h.id, 'audio/riyad/' + riyadStem(HD.book) + '/' + h.id + '.mp3', 'اسمع الحديث') : ''}
         </div>`).join('') || '<p class="sm dim" style="text-align:center;padding:0.75rem 0">لا توجد نتائج مطابقة</p>'}
       </div>
       ${filtered.length > HD.shown ? `<button type="button" class="btn btn-block" style="margin-top:0.75rem;border:1px solid var(--border);padding:0.7rem" onclick="HD.shown+=30;renderHadithHome()">عرض أحاديث أكتر (${arNum(filtered.length - HD.shown)} باقي)</button>` : ''}`}
