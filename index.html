@@ -703,7 +703,7 @@ ul { padding: 0; list-style: none; }
    ================================================================ */
 const API_URL = 'https://script.google.com/macros/s/AKfycbwZVLvvTJwtZeqvyiuQXjdwT9WZajSdgAZhaNO2WVWRGPx55gRSCXbReYcCcWkiC58gUQ/exec';
 const MUSHAF_IMG_BASE = 'https://cdn.jsdelivr.net/gh/GovarJabbar/Quran-PNG@master';
-const SITE_BUILD = '20261130-53';
+const SITE_BUILD = '20261201-54';
 /* Self-update guard: a phone may keep showing a cached copy of an
    older build (an old tab or a restored session — the old design
    appears until a manual refresh). Quietly ask the server for the
@@ -2281,6 +2281,7 @@ function chooseSection(sec) {
   stopListen();
   stopRadio();
   stopRuqyah();
+  auStop();
   document.body.style.overflow = '';
   const c = document.getElementById('choice-screen');
   if (c) { c.classList.add('hide'); setTimeout(() => c.classList.add('hidden'), 700); }
@@ -5237,15 +5238,47 @@ function renderAsmaHome() {
   el.innerHTML = `
   <section aria-label="أسماء الله الحسنى">
     <h2 class="h-lg" style="margin-bottom:0.25rem">أسماء الله الحسنى</h2>
-    <p class="sm dim">﴿وَلِلَّهِ الْأَسْمَاءُ الْحُسْنَىٰ فَادْعُوهُ بِهَا﴾ — دوس على أي اسم لقراءة معناه.</p>
+    <p class="sm dim">﴿وَلِلَّهِ الْأَسْمَاءُ الْحُسْنَىٰ فَادْعُوهُ بِهَا﴾ — دوس على أي اسم عشان تسمعه وتقرا معناه.</p>
+    <button type="button" id="asma-playall" class="btn btn-acc btn-block" style="margin-top:0.75rem" onclick="asmaSeqToggle()">${ASMSEQ.playing ? '⏹ وقّف التشغيل' : '🔊 شغّل الأسماء كلها'}</button>
     <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:0.5rem;margin-top:0.75rem">
-      ${ASMA.map((a, i) => `<button type="button" class="card" style="padding:0.8rem 0.4rem;text-align:center" onclick="showAsma(${i})"><span class="font-quran" style="font-size:19px;font-weight:700;color:var(--gold)">${esc(a.n)}</span></button>`).join('')}
+      ${ASMA.map((a, i) => `<button type="button" class="card" id="asma-card-${i}" style="padding:0.8rem 0.4rem;text-align:center" onclick="showAsma(${i})"><span class="font-quran" style="font-size:19px;font-weight:700;color:var(--gold)">${esc(a.n)}</span></button>`).join('')}
     </div>
   </section>`;
+}
+const ASMSEQ = { playing: false, idx: 0 };
+function asmaSeqUi() {
+  const b = document.getElementById('asma-playall');
+  if (b) b.textContent = ASMSEQ.playing ? '⏹ وقّف التشغيل' : '🔊 شغّل الأسماء كلها';
+}
+function asmaHighlight(i) {
+  document.querySelectorAll('[id^="asma-card-"]').forEach(c => { c.style.outline = ''; });
+  if (i >= 0) {
+    const c = document.getElementById('asma-card-' + i);
+    if (c) { c.style.outline = '2px solid var(--gold)'; c.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+  }
+}
+function asmaSeqToggle() {
+  if (ASMSEQ.playing) { auStop(); return; }
+  ASMSEQ.playing = true;
+  ASMSEQ.idx = 0;
+  asmaSeqUi();
+  asmaSeqStep();
+}
+function asmaSeqStep() {
+  if (!ASMSEQ.playing) return;
+  if (ASMSEQ.idx >= ASMA.length) { ASMSEQ.playing = false; asmaSeqUi(); asmaHighlight(-1); return; }
+  const i = ASMSEQ.idx;
+  asmaHighlight(i);
+  auPlay('asma' + (i + 1), 'audio/asma/' + String(i + 1).padStart(2, '0') + '.mp3', () => {
+    if (ASMSEQ.playing) { ASMSEQ.idx = i + 1; asmaSeqStep(); }
+  });
 }
 function showAsma(i) {
   const a = ASMA[i];
   if (!a) return;
+  ASMSEQ.playing = false;
+  asmaSeqUi();
+  auPlay('asma' + (i + 1), 'audio/asma/' + String(i + 1).padStart(2, '0') + '.mp3');
   let layer = document.getElementById('word-layer');
   if (!layer) { layer = document.createElement('div'); layer.id = 'word-layer'; document.body.appendChild(layer); }
   layer.innerHTML = `
@@ -5460,6 +5493,58 @@ async function loadRiyadBook(file) {
   HD.loading = false;
   if (S.section === 'hadith') renderHadithHome();
 }
+const AU = { el: null, key: null };
+function auBtn(key, url, label) {
+  const on = AU.key === key;
+  return `<button type="button" class="btn btn-pad" data-au="${key}" data-label="🔊 ${label}" style="margin-top:0.6rem" onclick="auToggle('${key}', '${url}')">${on ? '⏹ وقّف' : '🔊 ' + label}</button>`;
+}
+function auHalt() {
+  if (AU.el) { try { AU.el.pause(); } catch {} AU.el = null; }
+  AU.key = null;
+}
+const AU_CACHE = new Map();
+async function auResolve(url) {
+  if (AU_CACHE.has(url)) return AU_CACHE.get(url);
+  const res = await fetch(url + '.b64');
+  if (!res.ok) throw new Error('audio missing');
+  const b64 = (await res.text()).replace(/\s+/g, '');
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const obj = URL.createObjectURL(new Blob([bytes], { type: 'audio/mpeg' }));
+  AU_CACHE.set(url, obj);
+  return obj;
+}
+function auPlay(key, url, onended) {
+  auHalt();
+  AU.key = key;
+  auRefreshBtns();
+  auResolve(url).then(obj => {
+    if (AU.key !== key) return;
+    AU.el = new Audio(obj);
+    const done = () => { if (AU.key === key) { AU.key = null; auRefreshBtns(); if (onended) onended(); } };
+    AU.el.addEventListener('ended', done);
+    AU.el.addEventListener('error', done);
+    AU.el.play().catch(done);
+  }).catch(() => { if (AU.key === key) { AU.key = null; auRefreshBtns(); if (onended) onended(); } });
+}
+function auToggle(key, url) {
+  if (AU.key === key) { auStop(); return; }
+  ASMSEQ.playing = false;
+  asmaSeqUi();
+  auPlay(key, url);
+}
+function auStop() {
+  ASMSEQ.playing = false;
+  asmaSeqUi();
+  auHalt();
+  auRefreshBtns();
+}
+function auRefreshBtns() {
+  document.querySelectorAll('[data-au]').forEach(b => {
+    b.textContent = AU.key === b.getAttribute('data-au') ? '⏹ وقّف' : b.getAttribute('data-label');
+  });
+}
 function renderHadithHome() {
   const el = document.getElementById('hadith-root');
   if (!el) return;
@@ -5471,6 +5556,7 @@ function renderHadithHome() {
       <div class="card">
         <p class="sm" style="font-weight:800;color:var(--gold)">الحديث ${arNum(h.n)}</p>
         <p class="font-quran" style="margin-top:0.4rem;font-size:16.5px;line-height:2.1">${esc(h.ar)}</p>
+        ${auBtn('nw' + h.n, 'audio/hadith/' + String(h.n).padStart(2, '0') + '.mp3', 'اسمع الحديث')}
       </div>`).join('')}
     </div>`;
   } else if (!HD.book) {
@@ -5551,6 +5637,7 @@ function renderStoriesHome() {
       <h3 class="h-base" style="margin-top:0.5rem;color:var(--gold)">${esc(STORIES[ST.open][0])}</h3>
       <p style="margin-top:0.6rem;line-height:2.1;font-size:15.5px">${esc(STORIES[ST.open][1])}</p>
       <p class="note-gold" style="margin-top:0.9rem;line-height:1.9"><strong>العبرة:</strong> ${esc(STORIES[ST.open][2])}</p>
+      ${auBtn('st' + (ST.open + 1), 'audio/stories/' + String(ST.open + 1).padStart(2, '0') + '.mp3', 'اسمع القصة')}
     </div>` : `
     <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:0.5rem;margin-top:0.75rem">
       ${STORIES.map((st, i) => `<button type="button" class="btn" style="padding:0.8rem;border:1px solid var(--line);font-weight:700" onclick="ST.open=${i};renderStoriesHome();scrollTopSoon()">${esc(st[0])}</button>`).join('')}
