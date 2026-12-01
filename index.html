@@ -68,8 +68,9 @@ h1, h2, h3, p, dl, dd, ul { margin: 0; }
 ul { padding: 0; list-style: none; }
 
 .font-quran { font-family: "Amiri", "Traditional Arabic", serif; }
-.kw { cursor: pointer; border-bottom: 1px dotted var(--gold); padding: 0 1px; border-radius: 0.25rem; }
-.kw:active { background: rgba(201,162,39,0.25); }
+.kw { padding: 0 1px; border-radius: 0.25rem; }
+.kw.kw-on { cursor: pointer; border-bottom: 1px dotted var(--gold); }
+.kw.kw-on:active { background: rgba(201,162,39,0.25); }
 .font-mushaf { font-family: "Amiri Quran", "Amiri", "Traditional Arabic", serif; }
 
 /* Subtle eight-point star lattice, drawn with CSS gradients only. */
@@ -703,7 +704,7 @@ ul { padding: 0; list-style: none; }
    ================================================================ */
 const API_URL = 'https://script.google.com/macros/s/AKfycbwZVLvvTJwtZeqvyiuQXjdwT9WZajSdgAZhaNO2WVWRGPx55gRSCXbReYcCcWkiC58gUQ/exec';
 const MUSHAF_IMG_BASE = 'https://cdn.jsdelivr.net/gh/GovarJabbar/Quran-PNG@master';
-const SITE_BUILD = '20261201-68';
+const SITE_BUILD = '20261201-69';
 /* Self-update guard: a phone may keep showing a cached copy of an
    older build (an old tab or a restored session — the old design
    appears until a manual refresh). Quietly ask the server for the
@@ -4079,6 +4080,7 @@ function renderListenState() {
     if (la) {
       const cur = LS.ayahs[LS.idx];
       la.innerHTML = cur ? ayahWordsHtml({ surah: LS.surah, ayah: cur.n, text: cur.text, words: null }) : '';
+      if (cur) markTappableWords(la);
     }
   }
   const pb = document.getElementById('l-play');
@@ -4891,6 +4893,7 @@ function tfNav(d) {
 function tfFillExtras() {
   const a = tfAyah();
   if (!a) return;
+  markTappableWords(tfHost());
   loadKalimatSection(a.surah, a.ayah);
   loadAsbabSection(a.surah, a.ayah);
 }
@@ -4924,7 +4927,7 @@ function renderTafsir() {
       <p class="xs dim" style="text-align:center;margin-top:0.15rem">إصدار مجمع الملك فهد لطباعة المصحف الشريف</p>
       <p class="sm dim" style="text-align:center;margin-top:0.2rem">سورة ${esc(a.surahName || '')} — الآية ${arNum(a.ayah)}</p>
       <p class="font-quran" style="margin-top:0.8rem;font-size:18px;line-height:2.2;text-align:center">﴿${ayahWordsHtml(a)}﴾</p>
-      <p class="xs dim" style="text-align:center;margin-top:0.2rem">دوس على أي كلمة عشان تعرف معناها</p>
+      <p class="xs dim" style="text-align:center;margin-top:0.2rem">الكلمات اللي تحتها خط منقّط هي اللي ليها شرح في الكتاب — دوس عليها</p>
       <p style="margin-top:0.9rem;line-height:2;font-size:15.5px">${(TF.busy && !txt) ? 'جارٍ تحميل التفسير…' : esc(txt || 'جارٍ تحميل التفسير…')}</p>
       <div id="tf-asbab"></div>
       <div id="tf-kalimat"></div>
@@ -4960,7 +4963,25 @@ async function kalimatFor(surah) {
 }
 function ayahWordsHtml(a) {
   const words = (a.words && a.words.length) ? a.words : String(a.text || '').split(/\s+/).filter(Boolean);
-  return words.map((w, i) => `<span class="kw" onclick="wordTap(${a.surah}, ${a.ayah}, ${i}, this)">${esc(w)}</span>`).join(' ');
+  return words.map((w, i) => `<span class="kw" data-s="${a.surah}" data-a="${a.ayah}" data-i="${i}">${esc(w)}</span>`).join(' ');
+}
+async function markTappableWords(root) {
+  if (!root || !root.querySelectorAll) return;
+  const spans = root.querySelectorAll('span.kw');
+  const bySurah = new Map();
+  spans.forEach(sp => { const sn = +sp.dataset.s; if (!bySurah.has(sn)) bySurah.set(sn, []); bySurah.get(sn).push(sp); });
+  for (const [sn, list] of bySurah) {
+    const items = await kalimatFor(sn);
+    if (!items.length) continue;
+    const byAyah = new Map();
+    items.forEach(e => { if (!byAyah.has(e.a)) byAyah.set(e.a, []); byAyah.get(e.a).push(e); });
+    list.forEach(sp => {
+      const ayah = +sp.dataset.a, idx = +sp.dataset.i, pos = idx + 1;
+      const mine = byAyah.get(ayah) || [];
+      const covered = mine.some(e => (e.w != null && pos >= e.w && pos < e.w + (e.span || 1)) || kalNorm(e.k) === kalNorm(sp.textContent));
+      if (covered) { sp.classList.add('kw-on'); sp.setAttribute('onclick', `wordTap(${sn}, ${ayah}, ${idx}, this)`); }
+    });
+  }
 }
 async function wordTap(surah, ayah, idx, el) {
   const word = el ? el.textContent : '';
@@ -5153,6 +5174,7 @@ const SR = { q: '', results: [], byKey: {}, busy: false, error: '', page: 1, tot
 function renderSearchHome() {
   const el = document.getElementById('search-root');
   if (!el) return;
+  setTimeout(() => markTappableWords(document.getElementById('sr-results')), 0);
   el.innerHTML = `
   <section aria-label="بحث في القرآن">
     <h2 class="h-lg" style="margin-bottom:0.25rem">بحث في القرآن الكريم</h2>
@@ -5517,6 +5539,7 @@ function auHalt() {
 const AU_CACHE = new Map();
 async function auResolve(url) {
   if (/^https?:\/\//.test(url)) return url;
+  if (url.indexOf('audio/awadi/') === 0) return url; // real .mp3 files: stream directly
   if (AU_CACHE.has(url)) return AU_CACHE.get(url);
   let res = await fetch(url + '.b64');
   if (!res.ok) {
@@ -5657,56 +5680,39 @@ const STORIES = [
 ['عيسى عليه السلام', 'المسيح عيسى ابن مريم، كلمة الله ألقاها إلى مريم وروح منه. وُلد بلا أب بقدرة الله كما خُلق آدم بلا أب ولا أم. تكلّم في المهد، وأبرأ الأكمه والأبرص وأحيا الموتى وخلق من الطين كهيئة الطير بإذن الله، وأنزل الله عليه الإنجيل والمائدة من السماء، ورفعه الله إليه ونجّاه من أعدائه.', 'قدرة الله فوق الأسباب — خلق آدم وعيسى بقول «كن» فيكون.'],
 ['محمد ﷺ', 'خاتم الأنبياء والمرسلين، أرسله الله رحمة للعالمين بالقرآن الكريم، معجزة خالدة إلى يوم الدين. وُلد يتيماً بمكة، وبُعث على رأس الأربعين، فدعا إلى توحيد الله وصبر على الأذى، وأُسري به إلى المسجد الأقصى وعُرج به إلى السماوات، وهاجر إلى المدينة فأقام دولة الإسلام، وبلّغ الرسالة وأدّى الأمانة حتى أتاه اليقين.', '﴿وما أرسلناك إلا رحمة للعالمين﴾ — الاقتداء به ﷺ طريق النجاة.']
 ];
-const STORY_AYAH = ["فَتَلَقَّىٰٓ ءَادَمُ مِن رَّبِّهِۦ كَلِمَٰتٍۢ فَتَابَ عَلَيْهِ ۚ إِنَّهُۥ هُوَ ٱلتَّوَّابُ ٱلرَّحِيمُ — سورة البقرة، آية 37", "وَرَفَعْنَٰهُ مَكَانًا عَلِيًّا — سورة مريم، آية 57", "سَلَٰمٌ عَلَىٰ نُوحٍۢ فِى ٱلْعَٰلَمِينَ — سورة الصافات، آية 79", "وَيَٰقَوْمِ ٱسْتَغْفِرُوا۟ رَبَّكُمْ ثُمَّ تُوبُوٓا۟ إِلَيْهِ يُرْسِلِ ٱلسَّمَآءَ عَلَيْكُم مِّدْرَارًۭا وَيَزِدْكُمْ قُوَّةً إِلَىٰ قُوَّتِكُمْ وَلَا تَتَوَلَّوْا۟ مُجْرِمِينَ — سورة هود، آية 52", "وَلَا تَمَسُّوهَا بِسُوٓءٍۢ فَيَأْخُذَكُمْ عَذَابُ يَوْمٍ عَظِيمٍۢ — سورة الشعراء، آية 156", "إِنَّ إِبْرَٰهِيمَ كَانَ أُمَّةًۭ قَانِتًۭا لِّلَّهِ حَنِيفًۭا وَلَمْ يَكُ مِنَ ٱلْمُشْرِكِينَ — سورة النحل، آية 120", "فَأَنجَيْنَٰهُ وَأَهْلَهُۥٓ إِلَّا ٱمْرَأَتَهُۥ كَانَتْ مِنَ ٱلْغَٰبِرِينَ — سورة الأعراف، آية 83", "فَلَمَّا بَلَغَ مَعَهُ ٱلسَّعْىَ قَالَ يَٰبُنَىَّ إِنِّىٓ أَرَىٰ فِى ٱلْمَنَامِ أَنِّىٓ أَذْبَحُكَ فَٱنظُرْ مَاذَا تَرَىٰ ۚ قَالَ يَٰٓأَبَتِ ٱفْعَلْ مَا تُؤْمَرُ ۖ سَتَجِدُنِىٓ إِن شَآءَ ٱللَّهُ مِنَ ٱلصَّٰبِرِينَ — سورة الصافات، آية 102", "وَبَشَّرْنَٰهُ بِإِسْحَٰقَ نَبِيًّۭا مِّنَ ٱلصَّٰلِحِينَ — سورة الصافات، آية 112", "قَالَ إِنَّمَآ أَشْكُوا۟ بَثِّى وَحُزْنِىٓ إِلَى ٱللَّهِ وَأَعْلَمُ مِنَ ٱللَّهِ مَا لَا تَعْلَمُونَ — سورة يوسف، آية 86", "قَالُوٓا۟ أَءِنَّكَ لَأَنتَ يُوسُفُ ۖ قَالَ أَنَا۠ يُوسُفُ وَهَٰذَآ أَخِى ۖ قَدْ مَنَّ ٱللَّهُ عَلَيْنَآ ۖ إِنَّهُۥ مَن يَتَّقِ وَيَصْبِرْ فَإِنَّ ٱللَّهَ لَا يُضِيعُ أَجْرَ ٱلْمُحْسِنِينَ — سورة يوسف، آية 90", "فَٱسْتَجَبْنَا لَهُۥ فَكَشَفْنَا مَا بِهِۦ مِن ضُرٍّۢ ۖ وَءَاتَيْنَٰهُ أَهْلَهُۥ وَمِثْلَهُم مَّعَهُمْ رَحْمَةًۭ مِّنْ عِندِنَا وَذِكْرَىٰ لِلْعَٰبِدِينَ — سورة الأنبياء، آية 84", "قَالَ يَٰقَوْمِ أَرَءَيْتُمْ إِن كُنتُ عَلَىٰ بَيِّنَةٍۢ مِّن رَّبِّى وَرَزَقَنِى مِنْهُ رِزْقًا حَسَنًۭا ۚ وَمَآ أُرِيدُ أَنْ أُخَالِفَكُمْ إِلَىٰ مَآ أَنْهَىٰكُمْ عَنْهُ ۚ إِنْ أُرِيدُ إِلَّا ٱلْإِصْلَٰحَ مَا ٱسْتَطَعْتُ ۚ وَمَا تَوْفِيقِىٓ إِلَّا بِٱللَّهِ ۚ عَلَيْهِ تَوَكَّلْتُ وَإِلَيْهِ أُنِيبُ — سورة هود، آية 88", "إِنَّنِىٓ أَنَا ٱللَّهُ لَآ إِلَٰهَ إِلَّآ أَنَا۠ فَٱعْبُدْنِى وَأَقِمِ ٱلصَّلَوٰةَ لِذِكْرِىٓ — سورة طه، آية 14", "۞ وَوَٰعَدْنَا مُوسَىٰ ثَلَٰثِينَ لَيْلَةًۭ وَأَتْمَمْنَٰهَا بِعَشْرٍۢ فَتَمَّ مِيقَٰتُ رَبِّهِۦٓ أَرْبَعِينَ لَيْلَةًۭ ۚ وَقَالَ مُوسَىٰ لِأَخِيهِ هَٰرُونَ ٱخْلُفْنِى فِى قَوْمِى وَأَصْلِحْ وَلَا تَتَّبِعْ سَبِيلَ ٱلْمُفْسِدِينَ — سورة الأعراف، آية 142", "وَإِسْمَٰعِيلَ وَإِدْرِيسَ وَذَا ٱلْكِفْلِ ۖ كُلٌّۭ مِّنَ ٱلصَّٰبِرِينَ — سورة الأنبياء، آية 85", "يَٰدَاوُۥدُ إِنَّا جَعَلْنَٰكَ خَلِيفَةًۭ فِى ٱلْأَرْضِ فَٱحْكُم بَيْنَ ٱلنَّاسِ بِٱلْحَقِّ وَلَا تَتَّبِعِ ٱلْهَوَىٰ فَيُضِلَّكَ عَن سَبِيلِ ٱللَّهِ ۚ إِنَّ ٱلَّذِينَ يَضِلُّونَ عَن سَبِيلِ ٱللَّهِ لَهُمْ عَذَابٌۭ شَدِيدٌۢ بِمَا نَسُوا۟ يَوْمَ ٱلْحِسَابِ — سورة ص، آية 26", "فَتَبَسَّمَ ضَاحِكًۭا مِّن قَوْلِهَا وَقَالَ رَبِّ أَوْزِعْنِىٓ أَنْ أَشْكُرَ نِعْمَتَكَ ٱلَّتِىٓ أَنْعَمْتَ عَلَىَّ وَعَلَىٰ وَٰلِدَىَّ وَأَنْ أَعْمَلَ صَٰلِحًۭا تَرْضَىٰهُ وَأَدْخِلْنِى بِرَحْمَتِكَ فِى عِبَادِكَ ٱلصَّٰلِحِينَ — سورة النمل، آية 19", "سَلَٰمٌ عَلَىٰٓ إِلْ يَاسِينَ — سورة الصافات، آية 130", "وَإِسْمَٰعِيلَ وَٱلْيَسَعَ وَيُونُسَ وَلُوطًۭا ۚ وَكُلًّۭا فَضَّلْنَا عَلَى ٱلْعَٰلَمِينَ — سورة الأنعام، آية 86", "وَذَا ٱلنُّونِ إِذ ذَّهَبَ مُغَٰضِبًۭا فَظَنَّ أَن لَّن نَّقْدِرَ عَلَيْهِ فَنَادَىٰ فِى ٱلظُّلُمَٰتِ أَن لَّآ إِلَٰهَ إِلَّآ أَنتَ سُبْحَٰنَكَ إِنِّى كُنتُ مِنَ ٱلظَّٰلِمِينَ — سورة الأنبياء، آية 87", "هُنَالِكَ دَعَا زَكَرِيَّا رَبَّهُۥ ۖ قَالَ رَبِّ هَبْ لِى مِن لَّدُنكَ ذُرِّيَّةًۭ طَيِّبَةً ۖ إِنَّكَ سَمِيعُ ٱلدُّعَآءِ — سورة آل عمران، آية 38", "يَٰيَحْيَىٰ خُذِ ٱلْكِتَٰبَ بِقُوَّةٍۢ ۖ وَءَاتَيْنَٰهُ ٱلْحُكْمَ صَبِيًّۭا — سورة مريم، آية 12", "إِنَّ مَثَلَ عِيسَىٰ عِندَ ٱللَّهِ كَمَثَلِ ءَادَمَ ۖ خَلَقَهُۥ مِن تُرَابٍۢ ثُمَّ قَالَ لَهُۥ كُن فَيَكُونُ — سورة آل عمران، آية 59", "وَمَآ أَرْسَلْنَٰكَ إِلَّا رَحْمَةًۭ لِّلْعَٰلَمِينَ — سورة الأنبياء، آية 107"];
-const ST = { open: null, audio: null, loading: false, autoplay: false };
+const ST = { audio: null, loading: false, pendingStory: null };
 async function loadStoriesFull() {
   if (ST.audio || ST.loading) return;
   ST.loading = true;
   try { const r2 = await fetch('data/stories_audio.json?cb=' + SITE_BUILD); if (r2.ok) ST.audio = await r2.json(); } catch {}
   ST.loading = false;
-  if (S.section === 'stories') renderStoriesHome();
-  if (ST.autoplay) startStoryAudio();
+  if (ST.pendingStory != null) { const i = ST.pendingStory; ST.pendingStory = null; playStory(i, 0); }
 }
-function startStoryAudio() {
-  if (ST.open == null || !ST.audio) return;
-  const eps = ST.audio.by[String(ST.open)] || [];
-  ST.autoplay = false;
-  if (eps.length) auPlay('sa' + ST.open + '_0', eps[0].u);
+function playStory(i, j) {
+  if (!ST.audio) { ST.pendingStory = i; loadStoriesFull(); return; }
+  const eps = ST.audio.by[String(i)] || [];
+  if (j >= eps.length) return;
+  auPlay('sa' + i, eps[j].u, () => playStory(i, j + 1));
 }
-function openStory(i) {
-  ST.open = i;
-  ST.autoplay = true;
-  renderStoriesHome();
-  scrollTopSoon();
-  if (ST.audio) startStoryAudio();
-  else loadStoriesFull();
+function storyToggle(i) {
+  if (AU.key === 'sa' + i) { auStop(); return; }
+  playStory(i, 0);
 }
 function renderStoriesHome() {
   const el = document.getElementById('stories-root');
   if (!el) return;
-  if (ST.open != null && !ST.audio) loadStoriesFull();
+  if (!ST.audio) loadStoriesFull();
   el.innerHTML = `
   <section aria-label="قصص الأنبياء">
     <h2 class="h-lg" style="margin-bottom:0.25rem">قصص الأنبياء</h2>
-    <p class="sm dim">اسمع قصص الأنبياء بصوت الشيخ نبيل العوضي — ﴿لقد كان في قصصهم عبرة لأولي الألباب﴾.</p>
-    ${ST.open != null && STORIES[ST.open] ? `
-    <div class="card" style="margin-top:0.75rem">
-      <button type="button" class="btn btn-ghost btn-pad" onclick="auStop();ST.open=null;ST.autoplay=false;renderStoriesHome()">→ كل الأنبياء</button>
-      <h3 class="h-base" style="margin-top:0.5rem;color:var(--gold)">${esc(STORIES[ST.open][0])}</h3>
-      ${ST.audio && (ST.audio.by[String(ST.open)] || []).length ? `
-      <div style="margin-top:0.75rem;border:1px solid var(--line);border-radius:0.75rem;padding:0.75rem">
-        <p style="font-weight:800">🎧 اسمع القصة بصوت ${esc(ST.audio.narrator)}</p>
-        <p class="xs dim" style="margin-top:0.2rem">المصدر: ${esc(ST.audio.series)} — أرشيف الإنترنت (archive.org)</p>
-        <div style="margin-top:0.5rem;display:flex;flex-direction:column;gap:0.4rem">
-          ${(ST.audio.by[String(ST.open)] || []).map((ep, j) => auBtn('sa' + ST.open + '_' + j, ep.u, ep.t)).join('')}
-        </div>
-      </div>` : ''}
-      ${ST.audio ? '' : '<p class="sm dim" style="padding:0.75rem 0;text-align:center">جارٍ تجهيز الصوت…</p>'}
-      <p class="note-gold" style="margin-top:0.9rem;line-height:1.9"><strong>آية العبرة:</strong> ${esc(STORY_AYAH[ST.open] || '')}</p>
-    </div>` : `
+    <p class="sm dim">دوس على النبي والقصة تشتغل على طول، حلقاتها ورا بعض من غير ما تفتح صفحة تانية.</p>
+    <p class="xs dim" style="margin-top:0.2rem">بصوت الشيخ نبيل العوضي — المصدر: سلسلة «قصص الأنبياء»، أرشيف الإنترنت (archive.org)</p>
     <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:0.5rem;margin-top:0.75rem">
-      ${STORIES.map((st, i) => `<button type="button" class="btn" style="padding:0.8rem;border:1px solid var(--line);font-weight:700" onclick="openStory(${i})">${esc(st[0])}</button>`).join('')}
-    </div>`}
+      ${STORIES.map((st, i) => {
+        const on = AU.key === 'sa' + i;
+        return `<button type="button" class="btn" data-au="sa${i}" data-label="🔊 ${esc(st[0])}" style="padding:0.8rem;border:1px solid var(--line);font-weight:700${on ? ';border-color:var(--gold)' : ''}" onclick="storyToggle(${i})">${on ? '⏹ وقّف' : '🔊 ' + esc(st[0])}</button>`;
+      }).join('')}
+    </div>
   </section>`;
 }
 
@@ -5777,7 +5783,7 @@ function navTrack() {
   const snap = navSnap();
   if (!NAV.curSnap) { NAV.curSnap = snap; navBackBtn(); return; }
   if (snap.scr === 'choice' && NAV.stack.length === 0 && NAV.curSnap.scr === 'home' && !NAV.curSnap.section) { NAV.curSnap = snap; navBackBtn(); return; }
-  if (navKey(NAV.curSnap) === navKey(snap)) return;
+  if (navKey(NAV.curSnap) === navKey(snap)) { navBackBtn(); return; }
   if (!NAV.restoring) {
     NAV.stack.push(NAV.curSnap);
     try { history.pushState({ kn: 1 }, ''); } catch {}
@@ -5787,11 +5793,18 @@ function navTrack() {
 }
 function navBackBtn() {
   const b = document.getElementById('nav-back');
-  if (b) b.classList.toggle('show', NAV.stack.length > 0 && !(typeof R !== 'undefined' && R.open));
+  if (!b) return;
+  const inSub = typeof S !== 'undefined' && S.route && ['khatma', 'race', 'hifzPlan', 'hifzCircle'].includes(S.route.view);
+  const inside = NAV.stack.length > 0 || inSub || (typeof S !== 'undefined' && !!S.section);
+  b.classList.toggle('show', inside && !(typeof R !== 'undefined' && R.open));
 }
 function navGoBack() {
   if (typeof R !== 'undefined' && R.open) { closeReader(); return; }
-  if (!NAV.stack.length) return;
+  if (!NAV.stack.length) {
+    if (typeof S !== 'undefined' && S.route && ['khatma', 'race', 'hifzPlan', 'hifzCircle'].includes(S.route.view)) { goHome(); return; }
+    if (typeof S !== 'undefined' && S.section) { backToDoors(); return; }
+    return;
+  }
   try { history.back(); } catch { navPopApply(); }
 }
 function navRestore(snap) {
