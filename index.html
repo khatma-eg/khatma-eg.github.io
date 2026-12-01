@@ -703,7 +703,7 @@ ul { padding: 0; list-style: none; }
    ================================================================ */
 const API_URL = 'https://script.google.com/macros/s/AKfycbwZVLvvTJwtZeqvyiuQXjdwT9WZajSdgAZhaNO2WVWRGPx55gRSCXbReYcCcWkiC58gUQ/exec';
 const MUSHAF_IMG_BASE = 'https://cdn.jsdelivr.net/gh/GovarJabbar/Quran-PNG@master';
-const SITE_BUILD = '20261201-66';
+const SITE_BUILD = '20261201-67';
 /* Self-update guard: a phone may keep showing a cached copy of an
    older build (an old tab or a restored session — the old design
    appears until a manual refresh). Quietly ask the server for the
@@ -5518,8 +5518,18 @@ const AU_CACHE = new Map();
 async function auResolve(url) {
   if (/^https?:\/\//.test(url)) return url;
   if (AU_CACHE.has(url)) return AU_CACHE.get(url);
-  const res = await fetch(url + '.b64');
-  if (!res.ok) throw new Error('audio missing');
+  let res = await fetch(url + '.b64');
+  if (!res.ok) {
+    // Large mirrored files are stored split into numbered parts.
+    let joined = '';
+    for (let i = 1; i <= 8; i++) {
+      const pr = await fetch(url + '.b64.' + i);
+      if (!pr.ok) break;
+      joined += await pr.text();
+    }
+    if (!joined) throw new Error('audio missing');
+    res = { ok: true, text: async () => joined };
+  }
   const b64 = (await res.text()).replace(/\s+/g, '');
   const bin = atob(b64);
   const bytes = new Uint8Array(bin.length);
