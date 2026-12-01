@@ -703,7 +703,7 @@ ul { padding: 0; list-style: none; }
    ================================================================ */
 const API_URL = 'https://script.google.com/macros/s/AKfycbwZVLvvTJwtZeqvyiuQXjdwT9WZajSdgAZhaNO2WVWRGPx55gRSCXbReYcCcWkiC58gUQ/exec';
 const MUSHAF_IMG_BASE = 'https://cdn.jsdelivr.net/gh/GovarJabbar/Quran-PNG@master';
-const SITE_BUILD = '20261201-65';
+const SITE_BUILD = '20261201-66';
 /* Self-update guard: a phone may keep showing a cached copy of an
    older build (an old tab or a restored session — the old design
    appears until a manual refresh). Quietly ask the server for the
@@ -4921,6 +4921,7 @@ function renderTafsir() {
   <div class="tf-layer" onclick="if (event.target === this) closeTafsir()">
     <div class="tf-sheet" role="dialog" aria-label="تفسير الآية">
       <p style="text-align:center;font-weight:800;color:var(--gold)">تفسير الآية — التفسير الميسّر</p>
+      <p class="xs dim" style="text-align:center;margin-top:0.15rem">إصدار مجمع الملك فهد لطباعة المصحف الشريف</p>
       <p class="sm dim" style="text-align:center;margin-top:0.2rem">سورة ${esc(a.surahName || '')} — الآية ${arNum(a.ayah)}</p>
       <p class="font-quran" style="margin-top:0.8rem;font-size:18px;line-height:2.2;text-align:center">﴿${ayahWordsHtml(a)}﴾</p>
       <p class="xs dim" style="text-align:center;margin-top:0.2rem">دوس على أي كلمة عشان تعرف معناها</p>
@@ -4983,8 +4984,8 @@ function showWordMeaning(word, hit) {
   <div class="dua-overlay" style="z-index:130" onclick="if (event.target === this) closeWordMeaning()">
     <div class="dua-box pattern-bg" role="dialog" aria-label="معنى الكلمة">
       <p class="font-quran" style="font-size:26px;text-align:center;color:var(--gold)">${esc(word)}</p>
-      <p style="margin-top:0.75rem;line-height:2;text-align:center">${hit ? esc(hit.t) : 'الكلمة دي معناها ظاهر من سياق الآية — والشرح هنا للكلمات الغريبة بس.'}</p>
-      <p class="xs dim" style="text-align:center;margin-top:0.5rem">${hit ? 'من كتاب «السراج في بيان غريب القرآن»' : ''}</p>
+      <p style="margin-top:0.75rem;line-height:2;text-align:center">${hit ? esc(hit.t) : 'الكلمة دي مش واردة في الكتاب'}</p>
+      <p class="xs dim" style="text-align:center;margin-top:0.5rem">من كتاب «السراج في بيان غريب القرآن» للخضيري</p>
       <button type="button" class="btn btn-acc btn-block" style="margin-top:1rem" onclick="closeWordMeaning()">تمام</button>
     </div>
   </div>`;
