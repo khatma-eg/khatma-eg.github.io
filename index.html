@@ -703,7 +703,7 @@ ul { padding: 0; list-style: none; }
    ================================================================ */
 const API_URL = 'https://script.google.com/macros/s/AKfycbwZVLvvTJwtZeqvyiuQXjdwT9WZajSdgAZhaNO2WVWRGPx55gRSCXbReYcCcWkiC58gUQ/exec';
 const MUSHAF_IMG_BASE = 'https://cdn.jsdelivr.net/gh/GovarJabbar/Quran-PNG@master';
-const SITE_BUILD = '20261201-63';
+const SITE_BUILD = '20261201-64';
 /* Self-update guard: a phone may keep showing a cached copy of an
    older build (an old tab or a restored session — the old design
    appears until a manual refresh). Quietly ask the server for the
@@ -5486,7 +5486,7 @@ const HD = { tab: 'nawawi', nawawi: null, book: null, bookData: null, shown: 30,
 async function loadHadithAudio() {
   if (HD.haudio || HD.haudioLoading) return;
   HD.haudioLoading = true;
-  try { const r = await fetch('data/hadith_audio.json'); if (r.ok) HD.haudio = await r.json(); } catch {}
+  try { const r = await fetch('data/hadith_audio.json?cb=' + SITE_BUILD); if (r.ok) HD.haudio = await r.json(); } catch {}
   HD.haudioLoading = false;
   if (S.section === 'hadith') renderHadithHome();
 }
