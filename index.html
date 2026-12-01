@@ -703,7 +703,7 @@ ul { padding: 0; list-style: none; }
    ================================================================ */
 const API_URL = 'https://script.google.com/macros/s/AKfycbwZVLvvTJwtZeqvyiuQXjdwT9WZajSdgAZhaNO2WVWRGPx55gRSCXbReYcCcWkiC58gUQ/exec';
 const MUSHAF_IMG_BASE = 'https://cdn.jsdelivr.net/gh/GovarJabbar/Quran-PNG@master';
-const SITE_BUILD = '20261201-56';
+const SITE_BUILD = '20261201-57';
 /* Self-update guard: a phone may keep showing a cached copy of an
    older build (an old tab or a restored session — the old design
    appears until a manual refresh). Quietly ask the server for the
@@ -2184,13 +2184,16 @@ function dismissIntro() {
    screen and re-renders the home showing only that section; the
    tabs at the top of the home flip back any time. */
 let choiceLockBound = false;
+let choiceHideTimer = null;
 function lockChoiceHeight() { /* no-op: the layer is inset:0 now */ }
 function maybeShowChoice() {
   if (S.route.view !== 'home' || S.section) return;
   renderChoiceDoors();
   const c = document.getElementById('choice-screen');
   if (!c) return;
+  if (choiceHideTimer) { clearTimeout(choiceHideTimer); choiceHideTimer = null; }
   c.classList.remove('hidden');
+  c.classList.remove('hide');
   /* Cover the FULL visible area, always (Mohamed, 2026-11-28): a
      height locked once at show time is not enough — scrolling hides
      the phone URL bar, the visible area grows, and the home peeks
@@ -2290,7 +2293,7 @@ function chooseSection(sec) {
   auStop();
   document.body.style.overflow = '';
   const c = document.getElementById('choice-screen');
-  if (c) { c.classList.add('hide'); setTimeout(() => c.classList.add('hidden'), 700); }
+  if (c) { c.classList.add('hide'); choiceHideTimer = setTimeout(() => c.classList.add('hidden'), 700); }
   renderHome();
   scrollTopSoon();
 }
