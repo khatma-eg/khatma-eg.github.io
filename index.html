@@ -703,7 +703,7 @@ ul { padding: 0; list-style: none; }
    ================================================================ */
 const API_URL = 'https://script.google.com/macros/s/AKfycbwZVLvvTJwtZeqvyiuQXjdwT9WZajSdgAZhaNO2WVWRGPx55gRSCXbReYcCcWkiC58gUQ/exec';
 const MUSHAF_IMG_BASE = 'https://cdn.jsdelivr.net/gh/GovarJabbar/Quran-PNG@master';
-const SITE_BUILD = '20261201-59';
+const SITE_BUILD = '20261201-60';
 /* Self-update guard: a phone may keep showing a cached copy of an
    older build (an old tab or a restored session — the old design
    appears until a manual refresh). Quietly ask the server for the
@@ -5593,7 +5593,6 @@ function renderHadithHome() {
       <div class="card">
         <p class="sm" style="font-weight:800;color:var(--gold)">الحديث ${arNum(h.n)}</p>
         <p class="font-quran" style="margin-top:0.4rem;font-size:16.5px;line-height:2.1">${esc(h.ar)}</p>
-        ${auBtn('nw' + h.n, 'audio/hadith/' + String(h.n).padStart(2, '0') + '.mp3', 'اسمع الحديث')}
       </div>`).join('')}
     </div>`;
   } else if (!HD.book) {
@@ -5661,21 +5660,32 @@ const STORIES = [
 ['عيسى عليه السلام', 'المسيح عيسى ابن مريم، كلمة الله ألقاها إلى مريم وروح منه. وُلد بلا أب بقدرة الله كما خُلق آدم بلا أب ولا أم. تكلّم في المهد، وأبرأ الأكمه والأبرص وأحيا الموتى وخلق من الطين كهيئة الطير بإذن الله، وأنزل الله عليه الإنجيل والمائدة من السماء، ورفعه الله إليه ونجّاه من أعدائه.', 'قدرة الله فوق الأسباب — خلق آدم وعيسى بقول «كن» فيكون.'],
 ['محمد ﷺ', 'خاتم الأنبياء والمرسلين، أرسله الله رحمة للعالمين بالقرآن الكريم، معجزة خالدة إلى يوم الدين. وُلد يتيماً بمكة، وبُعث على رأس الأربعين، فدعا إلى توحيد الله وصبر على الأذى، وأُسري به إلى المسجد الأقصى وعُرج به إلى السماوات، وهاجر إلى المدينة فأقام دولة الإسلام، وبلّغ الرسالة وأدّى الأمانة حتى أتاه اليقين.', '﴿وما أرسلناك إلا رحمة للعالمين﴾ — الاقتداء به ﷺ طريق النجاة.']
 ];
-const ST = { open: null };
+const ST = { open: null, full: null, loading: false };
+async function loadStoriesFull() {
+  if (ST.full || ST.loading) return;
+  ST.loading = true;
+  try { const r = await fetch('data/stories.json'); if (r.ok) ST.full = await r.json(); } catch {}
+  ST.loading = false;
+  if (S.section === 'stories') renderStoriesHome();
+}
 function renderStoriesHome() {
   const el = document.getElementById('stories-root');
   if (!el) return;
+  if (ST.open != null && !ST.full) loadStoriesFull();
   el.innerHTML = `
   <section aria-label="قصص الأنبياء">
     <h2 class="h-lg" style="margin-bottom:0.25rem">قصص الأنبياء</h2>
-    <p class="sm dim">قصص أنبياء الله كما وردت في القرآن الكريم — ﴿لقد كان في قصصهم عبرة لأولي الألباب﴾.</p>
+    <p class="sm dim">القصص كاملة من «قصص الأنبياء» لابن كثير — ﴿لقد كان في قصصهم عبرة لأولي الألباب﴾.</p>
     ${ST.open != null && STORIES[ST.open] ? `
     <div class="card" style="margin-top:0.75rem">
       <button type="button" class="btn btn-ghost btn-pad" onclick="ST.open=null;renderStoriesHome()">→ كل الأنبياء</button>
       <h3 class="h-base" style="margin-top:0.5rem;color:var(--gold)">${esc(STORIES[ST.open][0])}</h3>
-      <p style="margin-top:0.6rem;line-height:2.1;font-size:15.5px">${esc(STORIES[ST.open][1])}</p>
-      <p class="note-gold" style="margin-top:0.9rem;line-height:1.9"><strong>العبرة:</strong> ${esc(STORIES[ST.open][2])}</p>
-      ${auBtn('st' + (ST.open + 1), 'audio/stories/' + String(ST.open + 1).padStart(2, '0') + '.mp3', 'اسمع القصة')}
+      ${ST.full && ST.full[ST.open] ? `
+      <div style="margin-top:0.6rem">
+        ${ST.full[ST.open].p.map(par => `<p style="margin-top:0.7rem;line-height:2.1;font-size:15.5px">${esc(par)}</p>`).join('')}
+      </div>
+      <p class="note-gold" style="margin-top:0.9rem;line-height:1.9"><strong>العبرة:</strong> ${esc(ST.full[ST.open].l)}</p>` : `
+      <p class="sm dim" style="padding:1rem 0;text-align:center">جارٍ تحميل القصة كاملة…</p>`}
     </div>` : `
     <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:0.5rem;margin-top:0.75rem">
       ${STORIES.map((st, i) => `<button type="button" class="btn" style="padding:0.8rem;border:1px solid var(--line);font-weight:700" onclick="ST.open=${i};renderStoriesHome();scrollTopSoon()">${esc(st[0])}</button>`).join('')}
