@@ -544,8 +544,8 @@ ul { padding: 0; list-style: none; }
    removed, so the tabs at the top of the home can flip back). A
    deep link (?k= / ?h= / ?hc=) skips this screen entirely. */
 .choice-screen {
-  position: fixed; inset: 0; height: 100svh; height: 100dvh; z-index: 90; display: flex; align-items: center; justify-content: center;
-  background: var(--bg); padding: 1.5rem; overflow-y: auto;
+  position: fixed; inset: 0; z-index: 90; display: flex; align-items: center; justify-content: center;
+  background: var(--bg); padding: 1.5rem; overflow-y: auto; -webkit-overflow-scrolling: touch;
   opacity: 1; transition: opacity 0.6s ease;
 }
 .choice-screen.hide { opacity: 0; pointer-events: none; }
@@ -703,7 +703,7 @@ ul { padding: 0; list-style: none; }
    ================================================================ */
 const API_URL = 'https://script.google.com/macros/s/AKfycbwZVLvvTJwtZeqvyiuQXjdwT9WZajSdgAZhaNO2WVWRGPx55gRSCXbReYcCcWkiC58gUQ/exec';
 const MUSHAF_IMG_BASE = 'https://cdn.jsdelivr.net/gh/GovarJabbar/Quran-PNG@master';
-const SITE_BUILD = '20261201-55';
+const SITE_BUILD = '20261201-56';
 /* Self-update guard: a phone may keep showing a cached copy of an
    older build (an old tab or a restored session — the old design
    appears until a manual refresh). Quietly ask the server for the
@@ -2184,10 +2184,7 @@ function dismissIntro() {
    screen and re-renders the home showing only that section; the
    tabs at the top of the home flip back any time. */
 let choiceLockBound = false;
-function lockChoiceHeight() {
-  const c = document.getElementById('choice-screen');
-  if (c && !c.classList.contains('hidden')) c.style.height = window.innerHeight + 'px';
-}
+function lockChoiceHeight() { /* no-op: the layer is inset:0 now */ }
 function maybeShowChoice() {
   if (S.route.view !== 'home' || S.section) return;
   renderChoiceDoors();
@@ -2274,9 +2271,12 @@ function openDoor(d) {
   navTrack();
 }
 function backToDoors() {
+  stopListen();
+  stopRadio();
+  stopRuqyah();
+  auStop();
   S.section = null;
   S.door = null;
-  renderHome();
   renderChoiceDoors();
   maybeShowChoice();
 }
@@ -5757,7 +5757,12 @@ function navRestore(snap) {
     else if (snap.scr === 'hifzCircle') openHifzCircle(snap.code);
     else if (snap.scr === 'choice') {
       S.section = null; S.door = null;
-      goHome();
+      stopPolls();
+      S.route = { view: 'home' };
+      S.khatma = null;
+      closeSheet();
+      setUrlKhatma(null);
+      startPoll('home');
       maybeShowChoice();
       if (snap.door) openDoor(snap.door);
     } else {
