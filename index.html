@@ -703,7 +703,7 @@ ul { padding: 0; list-style: none; }
    ================================================================ */
 const API_URL = 'https://script.google.com/macros/s/AKfycbwZVLvvTJwtZeqvyiuQXjdwT9WZajSdgAZhaNO2WVWRGPx55gRSCXbReYcCcWkiC58gUQ/exec';
 const MUSHAF_IMG_BASE = 'https://cdn.jsdelivr.net/gh/GovarJabbar/Quran-PNG@master';
-const SITE_BUILD = '20261201-60';
+const SITE_BUILD = '20261201-61';
 /* Self-update guard: a phone may keep showing a cached copy of an
    older build (an old tab or a restored session — the old design
    appears until a manual refresh). Quietly ask the server for the
@@ -5247,8 +5247,7 @@ function renderAsmaHome() {
   el.innerHTML = `
   <section aria-label="أسماء الله الحسنى">
     <h2 class="h-lg" style="margin-bottom:0.25rem">أسماء الله الحسنى</h2>
-    <p class="sm dim">﴿وَلِلَّهِ الْأَسْمَاءُ الْحُسْنَىٰ فَادْعُوهُ بِهَا﴾ — دوس على أي اسم عشان تسمعه وتقرا معناه.</p>
-    <button type="button" id="asma-playall" class="btn btn-acc btn-block" style="margin-top:0.75rem" onclick="asmaSeqToggle()">${ASMSEQ.playing ? '⏹ وقّف التشغيل' : '🔊 شغّل الأسماء كلها'}</button>
+    <p class="sm dim">﴿وَلِلَّهِ الْأَسْمَاءُ الْحُسْنَىٰ فَادْعُوهُ بِهَا﴾ — دوس على أي اسم عشان تقرا معناه.</p>
     <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:0.5rem;margin-top:0.75rem">
       ${ASMA.map((a, i) => `<button type="button" class="card" id="asma-card-${i}" style="padding:0.8rem 0.4rem;text-align:center" onclick="showAsma(${i})"><span class="font-quran" style="font-size:19px;font-weight:700;color:var(--gold)">${esc(a.n)}</span></button>`).join('')}
     </div>
@@ -5285,9 +5284,6 @@ function asmaSeqStep() {
 function showAsma(i) {
   const a = ASMA[i];
   if (!a) return;
-  ASMSEQ.playing = false;
-  asmaSeqUi();
-  auPlay('asma' + (i + 1), 'audio/asma/' + String(i + 1).padStart(2, '0') + '.mp3');
   let layer = document.getElementById('word-layer');
   if (!layer) { layer = document.createElement('div'); layer.id = 'word-layer'; document.body.appendChild(layer); }
   layer.innerHTML = `
@@ -5529,6 +5525,7 @@ function auHalt() {
 }
 const AU_CACHE = new Map();
 async function auResolve(url) {
+  if (/^https?:\/\//.test(url)) return url;
   if (AU_CACHE.has(url)) return AU_CACHE.get(url);
   const res = await fetch(url + '.b64');
   if (!res.ok) throw new Error('audio missing');
@@ -5660,11 +5657,12 @@ const STORIES = [
 ['عيسى عليه السلام', 'المسيح عيسى ابن مريم، كلمة الله ألقاها إلى مريم وروح منه. وُلد بلا أب بقدرة الله كما خُلق آدم بلا أب ولا أم. تكلّم في المهد، وأبرأ الأكمه والأبرص وأحيا الموتى وخلق من الطين كهيئة الطير بإذن الله، وأنزل الله عليه الإنجيل والمائدة من السماء، ورفعه الله إليه ونجّاه من أعدائه.', 'قدرة الله فوق الأسباب — خلق آدم وعيسى بقول «كن» فيكون.'],
 ['محمد ﷺ', 'خاتم الأنبياء والمرسلين، أرسله الله رحمة للعالمين بالقرآن الكريم، معجزة خالدة إلى يوم الدين. وُلد يتيماً بمكة، وبُعث على رأس الأربعين، فدعا إلى توحيد الله وصبر على الأذى، وأُسري به إلى المسجد الأقصى وعُرج به إلى السماوات، وهاجر إلى المدينة فأقام دولة الإسلام، وبلّغ الرسالة وأدّى الأمانة حتى أتاه اليقين.', '﴿وما أرسلناك إلا رحمة للعالمين﴾ — الاقتداء به ﷺ طريق النجاة.']
 ];
-const ST = { open: null, full: null, loading: false };
+const ST = { open: null, full: null, audio: null, loading: false };
 async function loadStoriesFull() {
   if (ST.full || ST.loading) return;
   ST.loading = true;
   try { const r = await fetch('data/stories.json'); if (r.ok) ST.full = await r.json(); } catch {}
+  try { const r2 = await fetch('data/stories_audio.json'); if (r2.ok) ST.audio = await r2.json(); } catch {}
   ST.loading = false;
   if (S.section === 'stories') renderStoriesHome();
 }
@@ -5680,6 +5678,14 @@ function renderStoriesHome() {
     <div class="card" style="margin-top:0.75rem">
       <button type="button" class="btn btn-ghost btn-pad" onclick="ST.open=null;renderStoriesHome()">→ كل الأنبياء</button>
       <h3 class="h-base" style="margin-top:0.5rem;color:var(--gold)">${esc(STORIES[ST.open][0])}</h3>
+      ${ST.audio && (ST.audio.by[String(ST.open)] || []).length ? `
+      <div style="margin-top:0.75rem;border:1px solid var(--line);border-radius:0.75rem;padding:0.75rem">
+        <p style="font-weight:800">🎧 اسمع القصة بصوت ${esc(ST.audio.narrator)}</p>
+        <p class="xs dim" style="margin-top:0.2rem">المصدر: ${esc(ST.audio.series)} — أرشيف الإنترنت (archive.org)</p>
+        <div style="margin-top:0.5rem;display:flex;flex-direction:column;gap:0.4rem">
+          ${(ST.audio.by[String(ST.open)] || []).map((ep, j) => auBtn('sa' + ST.open + '_' + j, ep.u, ep.t)).join('')}
+        </div>
+      </div>` : ''}
       ${ST.full && ST.full[ST.open] ? `
       <div style="margin-top:0.6rem">
         ${ST.full[ST.open].p.map(par => `<p style="margin-top:0.7rem;line-height:2.1;font-size:15.5px">${esc(par)}</p>`).join('')}
