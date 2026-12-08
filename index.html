@@ -706,7 +706,7 @@ ul { padding: 0; list-style: none; }
    ================================================================ */
 const API_URL = 'https://script.google.com/macros/s/AKfycbwZVLvvTJwtZeqvyiuQXjdwT9WZajSdgAZhaNO2WVWRGPx55gRSCXbReYcCcWkiC58gUQ/exec';
 const MUSHAF_IMG_BASE = 'https://cdn.jsdelivr.net/gh/GovarJabbar/Quran-PNG@master';
-const SITE_BUILD = '20261208-70';
+const SITE_BUILD = '20261208-71';
 /* Self-update guard: a phone may keep showing a cached copy of an
    older build (an old tab or a restored session — the old design
    appears until a manual refresh). Quietly ask the server for the
@@ -5733,7 +5733,15 @@ function renderStoriesHome() {
    ayah in the chosen reciter's voice. NOTHING here touches hifz plans
    or hifz progress — no backend calls at all; the score is session-only. */
 const TSM = { mode: 'surah', surah: 2, juz: 1, ayahs: null, scopeKey: '', used: new Set(), q: null, rec: null, active: false, asked: 0, right: 0, loading: false, err: '', audioEl: null, suspectTimer: null };
-function tsmScopeLabel() { return TSM.mode === 'surah' ? `سورة ${SURAHS[TSM.surah - 1]}` : `الجزء ${arNum(TSM.juz)}`; }
+const TSM_LINES = new Map();
+async function tsmLines(juz) {
+  if (TSM_LINES.has(juz)) return TSM_LINES.get(juz);
+  let lines = new Map();
+  try { const wd = await fetchWordTimings(juz, currentReciter().id); if (wd && wd.lines) lines = wd.lines; } catch {}
+  TSM_LINES.set(juz, lines);
+  return lines;
+}
+function tsmScopeLabel() { return TSM.mode === 'surah' ? `سورة ${SURAHS[TSM.surah - 1]}` : `الجزء ${arNum(TSM.juz)} — ${JUZ_NAMES[TSM.juz - 1]}`; }
 function tsmVerse(v) {
   const parts = String(v.verse_key || '0:0').split(':').map(Number);
   const words = (v.words || []).filter(w => w.char_type_name !== 'end' && w.text_uthmani).sort((x, y) => (x.position || 0) - (y.position || 0)).map(w => w.text_uthmani);
@@ -5770,7 +5778,7 @@ async function tsmStart() {
 }
 function tsmSetMode(m) { if (TSM.mode === m) return; TSM.mode = m; TSM.q = null; renderTasmeeHome(); }
 function tsmChangeScope() { tsmHaltRec(); tsmStopAudio(); TSM.q = null; renderTasmeeHome(); }
-function tsmNewQuestion() {
+async function tsmNewQuestion() {
   tsmHaltRec(); tsmStopAudio();
   if (!TSM.ayahs || !TSM.ayahs.length) return;
   const pool = TSM.ayahs.filter(a => { const n = tasmeeWordsOf(a).length; return n >= 3 && n <= 40; });
@@ -5783,9 +5791,61 @@ function tsmNewQuestion() {
     if (!TSM.used.has(k)) { TSM.used.add(k); pick = c; }
   }
   pick = pick || src[0];
-  TSM.q = { a: pick, words: tasmeeWordsOf(pick), raws: tasmeeRawWordsOf(pick), wi: 0, status: 'ready', heard: '', finalTok: [], interimTok: [], finalsSeen: 0, consumed: 0, suspect: null, lastTokAt: 0, saidWrong: '', expWrongIdx: -1 };
+  const q = { a: pick, words: tasmeeWordsOf(pick), raws: tasmeeRawWordsOf(pick), wi: 0, status: 'ready', heard: '', finalTok: [], interimTok: [], finalsSeen: 0, consumed: 0, suspect: null, lastTokAt: 0, saidWrong: '', expWrongIdx: -1, rects: null, pages: null, loading: true };
+  TSM.q = q;
   TSM.asked++;
   renderTasmeeHome();
+  try {
+    const juz = TSM.mode === 'juz' ? TSM.juz : juzOf(pick.surah, pick.ayah);
+    const lines = await tsmLines(juz);
+    if (TSM.q !== q) return;
+    const segs = lines.get(pick.surah + ':' + pick.ayah);
+    if (segs && segs.length) {
+      q.rects = segs.map(([pg, l, b, c, t]) => ({ page: pg, line: l, before: b, count: c, total: t, from: b / t, to: (b + c) / t }));
+      q.pages = [...new Set(segs.map(x => x[0]))].sort((a, b) => a - b);
+    }
+  } catch {}
+  if (TSM.q !== q) return;
+  q.loading = false;
+  tsmPaint();
+}
+/* The question INSIDE the printed mushaf page (Mohamed, 2026-12-08):
+   the page image with the ayah covered by paper blocks — same geometry
+   and cover style as the reader's tasmii' mode. Words uncover as he
+   recites them correctly; the first word always shows as a hint. On
+   reveal the covers lift and a gold underline marks the ayah. */
+function tsmPagesHtml(q) {
+  const reveal = q.status === 'right' || q.status === 'wrong' || q.status === 'revealed';
+  const visible = reveal ? Infinity : Math.max(1, q.wi);
+  const perPage = new Map();
+  let cum = 0;
+  for (const r of q.rects) {
+    const arr = perPage.get(r.page) || [];
+    if (reveal) arr.push(`<div class="page-ul" style="${ulStyle(r.page, r)}"></div>`);
+    else {
+      const visIn = Math.min(r.count, Math.max(0, visible - cum));
+      if (visIn < r.count) {
+        const from = (r.before + visIn) / r.total;
+        arr.push(`<div class="tasmii-cover" style="${rectStyle(r.page, { line: r.line, from, to: r.to })}"></div>`);
+      }
+    }
+    perPage.set(r.page, arr);
+    cum += r.count;
+  }
+  return q.pages.map(pg => `
+    <div style="margin-top:0.5rem">
+      <div style="position:relative;width:100%;max-width:560px;margin:0 auto">
+        <img src="${MUSHAF_IMG_BASE}/${String(pg).padStart(3, '0')}.png" alt="صفحة ${arNum(pg)} من المصحف" style="display:block;width:100%;border-radius:0.4rem" loading="lazy">
+        ${(perPage.get(pg) || []).join('')}
+      </div>
+      <p class="xs dim" style="text-align:center;margin-top:0.25rem">صفحة ${arNum(pg)} من المصحف</p>
+    </div>`).join('');
+}
+function tsmVisualHtml(q) {
+  if (q.loading) return '<p class="sm dim" style="text-align:center;padding:1rem 0">جارٍ تجهيز صفحة المصحف…</p>';
+  if (q.rects && q.pages) return tsmPagesHtml(q);
+  const reveal = q.status === 'right' || q.status === 'wrong' || q.status === 'revealed';
+  return `<p class="font-quran" style="font-size:19px;line-height:2.3;text-align:center">﴿${tsmAyahHtml(q, reveal)}﴾</p>`;
 }
 function tsmStopAudio() { if (TSM.audioEl) { try { TSM.audioEl.pause(); } catch {} TSM.audioEl = null; } }
 function tsmPlayCorrect() {
@@ -5961,14 +6021,14 @@ function renderTasmeeHome() {
   el.innerHTML = `
   <section aria-label="التسميع">
     <h2 class="h-lg" style="margin-bottom:0.25rem">🎙️ التسميع</h2>
-    <p class="sm dim">اختار سورة أو جزء، والموقع هيسألك أسئلة مفاجئة من جواه: آية عشوائية متغطية، وانت سمّعها من حفظك وهو يصحّحك كلمة كلمة. التسميع هنا مستقل تمامًا عن خطط الحفظ — دي حاجة ودي حاجة.</p>
+    <p class="sm dim">اختار سورة أو جزء، والموقع هيسألك أسئلة مفاجئة من جواه: هتظهرلك صفحة المصحف والآية متغطية جواها، وانت سمّعها بصوتك من حفظك وهو يصحّحك كلمة كلمة. التسميع هنا مستقل تمامًا عن خطط الحفظ — دي حاجة ودي حاجة.</p>
     <div style="display:flex;gap:0.5rem;margin-top:0.9rem">
       <button type="button" class="btn ${TSM.mode === 'surah' ? 'btn-acc' : ''}" style="flex:1;padding:0.7rem" onclick="tsmSetMode('surah')">📖 سورة</button>
       <button type="button" class="btn ${TSM.mode === 'juz' ? 'btn-acc' : ''}" style="flex:1;padding:0.7rem" onclick="tsmSetMode('juz')">📚 جزء</button>
     </div>
     ${TSM.mode === 'surah'
       ? `<select id="tsm-surah" class="inp" style="margin-top:0.75rem" onchange="TSM.surah = Number(this.value)">${SURAHS.map((n, i) => `<option value="${i + 1}"${TSM.surah === i + 1 ? ' selected' : ''}>${i + 1} — سورة ${esc(n)}</option>`).join('')}</select>`
-      : `<select id="tsm-juz" class="inp" style="margin-top:0.75rem" onchange="TSM.juz = Number(this.value)">${Array.from({ length: 30 }, (_, i) => `<option value="${i + 1}"${TSM.juz === i + 1 ? ' selected' : ''}>الجزء ${arNum(i + 1)}</option>`).join('')}</select>`}
+      : `<select id="tsm-juz" class="inp" style="margin-top:0.75rem" onchange="TSM.juz = Number(this.value)">${Array.from({ length: 30 }, (_, i) => `<option value="${i + 1}"${TSM.juz === i + 1 ? ' selected' : ''}>الجزء ${arNum(i + 1)} — ${JUZ_NAMES[i]}</option>`).join('')}</select>`}
     ${TSM.err ? `<p class="err-text" style="margin-top:0.6rem">${esc(TSM.err)}</p>` : ''}
     <button type="button" class="btn btn-acc btn-block" style="margin-top:0.9rem;padding:0.85rem" ${TSM.loading ? 'disabled' : ''} onclick="tsmStart()">${TSM.loading ? 'جارٍ تحميل الآيات…' : 'ابدأ الأسئلة المفاجئة'}</button>
   </section>`;
@@ -5981,13 +6041,13 @@ function tsmPaint() {
   let inner = '';
   if (q.status === 'right') {
     inner = `
-      <p class="font-quran" style="font-size:19px;line-height:2.3;text-align:center">﴿${tsmAyahHtml(q, true)}﴾</p>
+      ${tsmVisualHtml(q)}
       <p style="text-align:center;margin-top:0.6rem;font-weight:800;color:var(--gold)">✅ أحسنت! سمّعتها صح</p>
       <p class="xs dim" style="text-align:center;margin-top:0.2rem">${esc(ref)}</p>
       <button type="button" class="btn btn-acc btn-block" style="margin-top:0.8rem;padding:0.8rem" onclick="tsmNewQuestion()">⏭ سؤال جديد</button>`;
   } else if (q.status === 'wrong') {
     inner = `
-      <p class="font-quran" style="font-size:19px;line-height:2.3;text-align:center">﴿${tsmAyahHtml(q, true)}﴾</p>
+      ${tsmVisualHtml(q)}
       <div style="margin-top:0.7rem;border:1px solid #e5a13d;border-radius:0.75rem;padding:0.7rem">
         <p style="font-weight:800">❌ وقفنا هنا</p>
         <p class="sm" style="margin-top:0.3rem">قلت: «${esc(q.saidWrong)}» — والصح: «<strong class="font-quran" style="font-size:17px">${esc(q.raws[q.expWrongIdx] || '')}</strong>»</p>
@@ -5999,7 +6059,7 @@ function tsmPaint() {
       </div>`;
   } else if (q.status === 'revealed') {
     inner = `
-      <p class="font-quran" style="font-size:19px;line-height:2.3;text-align:center">﴿${tsmAyahHtml(q, true)}﴾</p>
+      ${tsmVisualHtml(q)}
       <p class="xs dim" style="text-align:center;margin-top:0.4rem">${esc(ref)}</p>
       <div style="display:flex;gap:0.5rem;margin-top:0.8rem">
         <button type="button" class="btn" style="flex:1;padding:0.8rem;border:1px solid var(--gold)" onclick="tsmPlayCorrect()">🔊 اسمع الآية</button>
@@ -6007,7 +6067,7 @@ function tsmPaint() {
       </div>`;
   } else if (q.status === 'unsupported') {
     inner = `
-      <p class="font-quran" style="font-size:19px;line-height:2.3;text-align:center">﴿${tsmAyahHtml(q, false)}﴾</p>
+      ${tsmVisualHtml(q)}
       <p class="sm" style="text-align:center;margin-top:0.6rem">المتصفح ده مفيهوش سماع صوتي — جرّب تفتح الموقع من كروم على الموبايل. لحد كده تقدر تسمّع بصوتك وتكشف الآية بنفسك.</p>
       <div style="display:flex;gap:0.5rem;margin-top:0.8rem">
         <button type="button" class="btn" style="flex:1;padding:0.8rem;border:1px solid var(--gold)" onclick="tsmReveal()">👀 اكشف الآية</button>
@@ -6015,7 +6075,7 @@ function tsmPaint() {
       </div>`;
   } else if (q.status === 'denied') {
     inner = `
-      <p class="font-quran" style="font-size:19px;line-height:2.3;text-align:center">﴿${tsmAyahHtml(q, false)}﴾</p>
+      ${tsmVisualHtml(q)}
       <p class="sm" style="text-align:center;margin-top:0.6rem">لازم تسمح للموقع يستخدم المايك عشان يسمعك ويصحّحك — دوس «سماح» لما المتصفح يطلبها، وجرّب تاني.</p>
       <div style="display:flex;gap:0.5rem;margin-top:0.8rem">
         <button type="button" class="btn btn-acc" style="flex:1;padding:0.8rem" onclick="TSM.q.status = 'ready'; tsmPaint()">🎙️ جرّب تاني</button>
@@ -6025,7 +6085,7 @@ function tsmPaint() {
     const listening = q.status === 'listening';
     inner = `
       <p class="sm dim" style="text-align:center">الآية دي من ${esc(tsmScopeLabel())} — سمّعها من حفظك، وأول كلمة باينة كتلميح</p>
-      <p class="font-quran" style="font-size:19px;line-height:2.3;text-align:center;margin-top:0.5rem">﴿${tsmAyahHtml(q, false)}﴾</p>
+      ${tsmVisualHtml(q)}
       <p id="tsm-heard" class="sm" style="text-align:center;margin-top:0.5rem;min-height:1.4em">${q.heard ? '🎧 سمعتك بتقول: ' + esc(q.heard) : (listening ? '🎧 بسمعك… اتكلم' : '')}</p>
       <div style="display:flex;gap:0.5rem;margin-top:0.6rem">
         <button type="button" class="btn ${listening ? '' : 'btn-acc'}" style="flex:1;padding:0.85rem;${listening ? 'border:1px solid #e88' : ''}" onclick="tsmToggleListen()">${listening ? '⏹ وقّف' : '🎙️ سمّع — الموقع يسمعك ويصحّحك'}</button>
