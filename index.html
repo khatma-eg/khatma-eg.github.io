@@ -71,6 +71,8 @@ ul { padding: 0; list-style: none; }
 .kw { padding: 0 1px; border-radius: 0.25rem; }
 .kw.kw-on { cursor: pointer; border-bottom: 1px dotted var(--gold); }
 .kw.kw-on:active { background: rgba(201,162,39,0.25); }
+.tsm-cov { background: rgba(201,162,39,0.30); color: transparent; border-radius: 0.3rem; padding: 0 0.15rem; user-select: none; }
+.tsm-ok { color: var(--gold); }
 .font-mushaf { font-family: "Amiri Quran", "Amiri", "Traditional Arabic", serif; }
 
 /* Subtle eight-point star lattice, drawn with CSS gradients only. */
@@ -704,7 +706,7 @@ ul { padding: 0; list-style: none; }
    ================================================================ */
 const API_URL = 'https://script.google.com/macros/s/AKfycbwZVLvvTJwtZeqvyiuQXjdwT9WZajSdgAZhaNO2WVWRGPx55gRSCXbReYcCcWkiC58gUQ/exec';
 const MUSHAF_IMG_BASE = 'https://cdn.jsdelivr.net/gh/GovarJabbar/Quran-PNG@master';
-const SITE_BUILD = '20261201-69';
+const SITE_BUILD = '20261208-70';
 /* Self-update guard: a phone may keep showing a cached copy of an
    older build (an old tab or a restored session — the old design
    appears until a manual refresh). Quietly ask the server for the
@@ -1453,6 +1455,7 @@ async function renderHome() {
     <div id="races-root"></div>
     </div>
     <div id="hifz-root" style="margin-top:1.75rem"></div>
+    <div id="tasmee-root" style="margin-top:1.75rem"></div>
     <div id="listen-root" style="margin-top:1.75rem"></div>
     <div id="radio-root" style="margin-top:1.75rem"></div>
     <div id="ruqyah-root" style="margin-top:1.75rem"></div>
@@ -1481,6 +1484,7 @@ async function renderHome() {
   if (S.section === 'stories') renderStoriesHome();
   if (S.section === 'hadith') renderHadithHome();
   if (S.section === 'manasik') renderManasikHome();
+  if (S.section === 'tasmee') renderTasmeeHome();
   renderPwaCard();
   navTrack();
   /* Render the hifz section NOW, not after the server jobs: it used
@@ -2219,6 +2223,7 @@ function maybeShowChoice() {
 const SECTION_META = {
   khatma: { tab: 'ختمة المصحف', t: 'ختمة المصحف', s: 'سباق ختمة كل واحد فيه بيقرا المصحف كله، أو ختمة ذكرى على روح غالي — أنشئ وشارك الرابط.', go: 'ادخل الختمة ←' },
   hifz: { tab: 'حفظ قرآن', t: 'حفظ القرآن', s: 'خطة حفظ لنفسك أو حلقة جماعية — ورد يومي، تكرار للآيات، وتسميع ومراجعة مجدولة.', go: 'ابدأ الحفظ ←' },
+  tasmee: { tab: 'التسميع', t: 'التسميع', s: 'أسئلة تسميع مفاجئة من سورة أو جزء تختاره — من غير خطة حفظ ولا تسجيل، دي حاجة ودي حاجة.', go: 'سمّع الآن ←' },
   listen: { tab: 'استماع', t: 'استماع القرآن', s: 'استمع لسورة كاملة بصوت شيخك المفضل — أكتر من ٣٠ صوتاً.', go: 'استمع الآن ←' },
   search: { tab: 'بحث', t: 'بحث في القرآن', s: 'اكتب كلمة أو جزءاً من آية وهنوصلك ليها — تفتحها في المصحف أو تشاركها كصورة.', go: 'ابحث الآن ←' },
   adhkar: { tab: 'الأذكار', t: 'الأذكار وحصن المسلم', s: 'أذكار الصباح والمساء وكتاب «حصن المسلم» كاملاً بأبوابه — بعدّاداتها.', go: 'اذكر الله ←' },
@@ -2233,7 +2238,7 @@ const SECTION_META = {
   radio: { tab: 'الإذاعة', t: 'إذاعة القرآن الكريم', s: 'البث المباشر لإذاعة القرآن الكريم من القاهرة — تلاوات وبرامج على مدار الساعة.', go: 'شغّل الإذاعة ←' }
 };
 const DOORS = {
-  quran: { t: 'القرآن الكريم', icon: '📖', s: 'الختمة والحفظ والاستماع والبحث في المصحف.', secs: ['khatma', 'hifz', 'listen', 'search'] },
+  quran: { t: 'القرآن الكريم', icon: '📖', s: 'الختمة والحفظ والاستماع والبحث في المصحف.', secs: ['khatma', 'hifz', 'tasmee', 'listen', 'search'] },
   ibadat: { t: 'عباداتي', icon: '🕌', s: 'الأذكار والسبحة والرقية وأسماء الله الحسنى والقبلة والمناسبات.', secs: ['adhkar', 'sebha', 'ruqyah', 'asma', 'qibla', 'occasions'] },
   library: { t: 'المكتبة الإسلامية', icon: '📚', s: 'قصص الأنبياء والأحاديث النبوية ومناسك الحج والعمرة.', secs: ['stories', 'hadith', 'manasik'] }
 };
@@ -2286,6 +2291,7 @@ function backToDoors() {
 }
 
 function chooseSection(sec) {
+  if (typeof tsmHaltRec === 'function') { tsmHaltRec(); tsmStopAudio(); }
   S.section = SECTION_META[sec] ? sec : 'khatma';
   S.door = doorOfSection(S.section);
   stopListen();
@@ -2299,7 +2305,7 @@ function chooseSection(sec) {
   scrollTopSoon();
 }
 function applySection() {
-  const roots = { khatma: 'khatma-home', hifz: 'hifz-root', listen: 'listen-root', radio: 'radio-root', ruqyah: 'ruqyah-root', adhkar: 'adhkar-root', sebha: 'sebha-root', search: 'search-root', asma: 'asma-root', qibla: 'qibla-root', occasions: 'occasions-root', stories: 'stories-root', hadith: 'hadith-root', manasik: 'manasik-root' };
+  const roots = { khatma: 'khatma-home', hifz: 'hifz-root', tasmee: 'tasmee-root', listen: 'listen-root', radio: 'radio-root', ruqyah: 'ruqyah-root', adhkar: 'adhkar-root', sebha: 'sebha-root', search: 'search-root', asma: 'asma-root', qibla: 'qibla-root', occasions: 'occasions-root', stories: 'stories-root', hadith: 'hadith-root', manasik: 'manasik-root' };
   /* No section picked (?go=1 landing): khatma + hifz both show, as
      before; listen/radio stay one tap away on the tabs. */
   const showBoth = !S.section;
@@ -5714,6 +5720,319 @@ function renderStoriesHome() {
       }).join('')}
     </div>
   </section>`;
+}
+
+
+/* ================= Standalone tasmee' quiz (Mohamed, 2026-12-08) =================
+   «التسميع في مكان منفصل لوحده… مش مرتبط بالحفظ — دي حاجة ودي حاجة»:
+   a card of its own. The visitor picks a scope (one surah or one juz')
+   and gets SURPRISE questions: a random ayah from inside the scope,
+   covered, recited from memory while the site listens and checks the
+   words (same pure matcher helpers as the reader tasmee'). A wrong word
+   reveals the ayah with a said-vs-correct card and plays the correct
+   ayah in the chosen reciter's voice. NOTHING here touches hifz plans
+   or hifz progress — no backend calls at all; the score is session-only. */
+const TSM = { mode: 'surah', surah: 2, juz: 1, ayahs: null, scopeKey: '', used: new Set(), q: null, rec: null, active: false, asked: 0, right: 0, loading: false, err: '', audioEl: null, suspectTimer: null };
+function tsmScopeLabel() { return TSM.mode === 'surah' ? `سورة ${SURAHS[TSM.surah - 1]}` : `الجزء ${arNum(TSM.juz)}`; }
+function tsmVerse(v) {
+  const parts = String(v.verse_key || '0:0').split(':').map(Number);
+  const words = (v.words || []).filter(w => w.char_type_name !== 'end' && w.text_uthmani).sort((x, y) => (x.position || 0) - (y.position || 0)).map(w => w.text_uthmani);
+  return { surah: parts[0], ayah: parts[1], text: v.text_uthmani || words.join(' '), words, audioUrl: (v.audio && v.audio.url) ? absAudioUrl(v.audio.url) : '' };
+}
+async function tsmLoadScope() {
+  const key = TSM.mode === 'surah' ? 's' + TSM.surah : 'j' + TSM.juz;
+  if (TSM.scopeKey === key && TSM.ayahs) return true;
+  TSM.loading = true; TSM.err = ''; renderTasmeeHome();
+  try {
+    const recId = currentReciter().id;
+    const base = TSM.mode === 'surah'
+      ? `https://api.quran.com/api/v4/verses/by_chapter/${TSM.surah}?audio=${recId}&words=true&word_fields=text_uthmani&fields=text_uthmani&per_page=50`
+      : `https://api.quran.com/api/v4/verses/by_juz/${TSM.juz}?audio=${recId}&words=true&word_fields=text_uthmani&fields=text_uthmani&per_page=300`;
+    const out = [];
+    let page = 1, pages = 1;
+    while (page <= pages && page <= 12) {
+      const r = await fetch(`${base}&page=${page}`, { signal: AbortSignal.timeout(30000) });
+      if (!r.ok) throw new Error('net');
+      const b = await r.json();
+      pages = (b.pagination && b.pagination.total_pages) || 1;
+      for (const v of b.verses || []) out.push(tsmVerse(v));
+      page++;
+    }
+    if (!out.length) throw new Error('empty');
+    TSM.ayahs = out; TSM.scopeKey = key; TSM.used = new Set(); TSM.asked = 0; TSM.right = 0;
+    TSM.loading = false;
+    return true;
+  } catch { TSM.loading = false; TSM.err = 'تعذّر تحميل آيات النطاق — تأكد من الإنترنت وجرّب تاني.'; renderTasmeeHome(); return false; }
+}
+async function tsmStart() {
+  if (TSM.loading) return;
+  if (await tsmLoadScope()) tsmNewQuestion();
+}
+function tsmSetMode(m) { if (TSM.mode === m) return; TSM.mode = m; TSM.q = null; renderTasmeeHome(); }
+function tsmChangeScope() { tsmHaltRec(); tsmStopAudio(); TSM.q = null; renderTasmeeHome(); }
+function tsmNewQuestion() {
+  tsmHaltRec(); tsmStopAudio();
+  if (!TSM.ayahs || !TSM.ayahs.length) return;
+  const pool = TSM.ayahs.filter(a => { const n = tasmeeWordsOf(a).length; return n >= 3 && n <= 40; });
+  const src = pool.length ? pool : TSM.ayahs;
+  if (TSM.used.size >= src.length) TSM.used = new Set();
+  let pick = null, guard = 0;
+  while (!pick && guard++ < 80) {
+    const c = src[Math.floor(Math.random() * src.length)];
+    const k = c.surah + ':' + c.ayah;
+    if (!TSM.used.has(k)) { TSM.used.add(k); pick = c; }
+  }
+  pick = pick || src[0];
+  TSM.q = { a: pick, words: tasmeeWordsOf(pick), raws: tasmeeRawWordsOf(pick), wi: 0, status: 'ready', heard: '', finalTok: [], interimTok: [], finalsSeen: 0, consumed: 0, suspect: null, lastTokAt: 0, saidWrong: '', expWrongIdx: -1 };
+  TSM.asked++;
+  renderTasmeeHome();
+}
+function tsmStopAudio() { if (TSM.audioEl) { try { TSM.audioEl.pause(); } catch {} TSM.audioEl = null; } }
+function tsmPlayCorrect() {
+  const q = TSM.q;
+  if (!q || !q.a.audioUrl) return;
+  tsmStopAudio();
+  const el = new Audio(q.a.audioUrl);
+  TSM.audioEl = el;
+  el.play().catch(() => {});
+}
+function tsmHaltRec() {
+  TSM.active = false;
+  if (TSM.suspectTimer) { clearInterval(TSM.suspectTimer); TSM.suspectTimer = null; }
+  if (TSM.rec) { try { TSM.rec.onend = null; TSM.rec.onresult = null; TSM.rec.onerror = null; TSM.rec.stop(); } catch {} TSM.rec = null; }
+}
+function tsmReveal() {
+  const q = TSM.q;
+  if (!q || q.status === 'right' || q.status === 'wrong') return;
+  tsmHaltRec();
+  q.status = 'revealed';
+  tsmPaint();
+}
+function tsmToggleListen() {
+  const q = TSM.q;
+  if (!q) return;
+  if (TSM.active) { tsmHaltRec(); if (q.status === 'listening') q.status = 'ready'; tsmPaint(); return; }
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { q.status = 'unsupported'; tsmPaint(); return; }
+  q.status = 'listening'; q.suspect = null;
+  TSM.active = true;
+  tsmRecStart();
+  tsmPaint();
+}
+function tsmRecStart() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR || !TSM.active) return;
+  const q = TSM.q;
+  if (!q) return;
+  if (TSM.suspectTimer) clearInterval(TSM.suspectTimer);
+  TSM.suspectTimer = setInterval(tsmSuspectTick, 450);
+  q.finalsSeen = 0;
+  const rec = new SR();
+  rec.lang = 'ar-SA';
+  rec.continuous = true;
+  rec.interimResults = true;
+  rec.maxAlternatives = 1;
+  rec.onresult = e => {
+    if (!TSM.active || !TSM.q || TSM.q.status !== 'listening') return;
+    const finalChunks = [];
+    let interimText = '';
+    for (let i = 0; i < e.results.length; i++) {
+      const r = e.results[i];
+      const t = (r && r[0] && r[0].transcript) || '';
+      if (r.isFinal) finalChunks.push(t); else interimText = t;
+    }
+    const qq = TSM.q;
+    const replaced = finalChunks.length < qq.finalsSeen || (typeof e.resultIndex === 'number' && e.resultIndex < qq.finalsSeen);
+    if (replaced) finalChunks.forEach(t => { qq.finalTok.push(...tasmeeTokens(t)); });
+    else for (let k = qq.finalsSeen; k < finalChunks.length; k++) qq.finalTok.push(...tasmeeTokens(finalChunks[k]));
+    qq.finalsSeen = finalChunks.length;
+    qq.interimTok = tasmeeTokens(interimText);
+    if (interimText) qq.heard = interimText;
+    if (finalChunks.length || interimText) qq.lastTokAt = Date.now();
+    const before = qq.wi;
+    tsmAlign();
+    if (TSM.q && TSM.q.status === 'listening') {
+      if (qq.wi !== before) tsmPaint();
+      else { const h = document.getElementById('tsm-heard'); if (h) h.textContent = qq.heard ? '🎧 سمعتك بتقول: ' + qq.heard : ''; }
+    }
+  };
+  rec.onerror = e => {
+    if (!TSM.active) return;
+    if (e && (e.error === 'not-allowed' || e.error === 'service-not-allowed')) {
+      tsmHaltRec();
+      if (TSM.q) { TSM.q.status = 'denied'; tsmPaint(); }
+    }
+  };
+  rec.onend = () => {
+    if (TSM.active && TSM.q && TSM.q.status === 'listening' && TSM.rec === rec) {
+      window.setTimeout(() => { if (TSM.active && TSM.q && TSM.q.status === 'listening' && TSM.rec === rec) { TSM.q.finalsSeen = 0; try { rec.start(); } catch {} } }, 350);
+    }
+  };
+  TSM.rec = rec;
+  try { rec.start(); } catch {}
+}
+/* Per-ayah alignment: same tolerances as the reader matcher (merged /
+   split words, seam echoes, muqatta'at letter names). A suspect word is
+   judged only when the NEXT heard word confirms it — or after a short
+   silence — so recognizer noise never becomes a false accusation. */
+function tsmSplitEq(h1, h2, E) { return tasmeeForms(E).some(f => f === h1 + h2); }
+function tsmAlign() {
+  const q = TSM.q;
+  if (!q || q.status !== 'listening') return;
+  const heard = q.finalTok; // finals only: interim text is revised too often to align against
+  let hi = q.consumed || 0;
+  while (hi < heard.length) {
+    if (q.wi >= q.words.length) break;
+    const h = heard[hi];
+    const E = q.words[q.wi];
+    if (q.wi === 0) {
+      const ml = tasmeeMuqattaLenAt({ w: E }, heard, hi, heard.length);
+      if (ml) { q.wi += 1; hi += ml; q.consumed = hi; q.suspect = null; continue; }
+    }
+    if (q.suspect) {
+      const sp = q.suspect;
+      const nxt = heard[sp.hi + 1];
+      if (nxt == null) return; // not confirmed yet — wait for the next word
+      if (tasmeeWordEq(nxt, E)) { hi = sp.hi + 2; q.consumed = hi; q.suspect = null; continue; }
+      tsmWrong(sp.h, q.wi); return; // he moved past the expected word: it was wrong or skipped
+    }
+    if (tasmeeWordEq(h, E)) { q.wi++; hi++; continue; }
+    if (q.wi + 1 < q.words.length && tasmeeEqConcat(h, E, q.words[q.wi + 1])) { q.wi += 2; hi++; continue; }
+    if (hi + 1 < heard.length && tsmSplitEq(h, heard[hi + 1], E)) { q.wi++; hi += 2; continue; }
+    if (q.wi > 0 && tasmeeWordEq(h, q.words[q.wi - 1])) { hi++; continue; }
+    q.suspect = { h, hi, at: Date.now() };
+    q.consumed = hi;
+    return;
+  }
+  q.consumed = hi;
+  if (q.wi >= q.words.length) tsmRight();
+}
+function tsmSuspectTick() {
+  const q = TSM.q;
+  if (!q || q.status !== 'listening' || !q.suspect) return;
+  if (Date.now() - Math.max(q.suspect.at, q.lastTokAt || 0) > 1700) tsmWrong(q.suspect.h, q.wi);
+}
+function tsmWrong(said, expIdx) {
+  const q = TSM.q;
+  if (!q || q.status !== 'listening') return;
+  q.status = 'wrong';
+  q.saidWrong = said || '';
+  q.expWrongIdx = expIdx;
+  tsmHaltRec();
+  tsmPaint();
+  tsmPlayCorrect();
+}
+function tsmRight() {
+  const q = TSM.q;
+  if (!q || q.status !== 'listening') return;
+  q.status = 'right';
+  TSM.right++;
+  tsmHaltRec();
+  tsmPaint();
+}
+function tsmAyahHtml(q, reveal) {
+  return q.raws.map((w, i) => {
+    if (reveal) {
+      if (q.status === 'wrong' && i === q.expWrongIdx) return `<span style="color:#e88;border-bottom:2px solid #e88">${esc(w)}</span>`;
+      return `<span>${esc(w)}</span>`;
+    }
+    if (i === 0) return `<span>${esc(w)}</span>`;
+    if (i < q.wi) return `<span class="tsm-ok">${esc(w)}</span>`;
+    return `<span class="tsm-cov">${esc(w)}</span>`;
+  }).join(' ');
+}
+function renderTasmeeHome() {
+  const el = document.getElementById('tasmee-root');
+  if (!el) return;
+  if (TSM.q) {
+    el.innerHTML = `
+  <section aria-label="التسميع">
+    <h2 class="h-lg" style="margin-bottom:0.25rem">🎙️ التسميع</h2>
+    <p class="sm dim">أسئلة مفاجئة من <strong>${esc(tsmScopeLabel())}</strong> — سمّع من حفظك والموقع يصحّحك.</p>
+    <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;margin-top:0.6rem">
+      <span class="sm" style="font-weight:800">الأسئلة: ${arNum(TSM.asked)} · صح: ${arNum(TSM.right)}</span>
+      <button type="button" class="btn btn-ghost" style="padding:0.4rem 0.8rem;font-size:13px" onclick="tsmChangeScope()">غيّر النطاق</button>
+    </div>
+    <div id="tsm-card" style="margin-top:0.75rem"></div>
+  </section>`;
+    tsmPaint();
+    return;
+  }
+  el.innerHTML = `
+  <section aria-label="التسميع">
+    <h2 class="h-lg" style="margin-bottom:0.25rem">🎙️ التسميع</h2>
+    <p class="sm dim">اختار سورة أو جزء، والموقع هيسألك أسئلة مفاجئة من جواه: آية عشوائية متغطية، وانت سمّعها من حفظك وهو يصحّحك كلمة كلمة. التسميع هنا مستقل تمامًا عن خطط الحفظ — دي حاجة ودي حاجة.</p>
+    <div style="display:flex;gap:0.5rem;margin-top:0.9rem">
+      <button type="button" class="btn ${TSM.mode === 'surah' ? 'btn-acc' : ''}" style="flex:1;padding:0.7rem" onclick="tsmSetMode('surah')">📖 سورة</button>
+      <button type="button" class="btn ${TSM.mode === 'juz' ? 'btn-acc' : ''}" style="flex:1;padding:0.7rem" onclick="tsmSetMode('juz')">📚 جزء</button>
+    </div>
+    ${TSM.mode === 'surah'
+      ? `<select id="tsm-surah" class="inp" style="margin-top:0.75rem" onchange="TSM.surah = Number(this.value)">${SURAHS.map((n, i) => `<option value="${i + 1}"${TSM.surah === i + 1 ? ' selected' : ''}>${i + 1} — سورة ${esc(n)}</option>`).join('')}</select>`
+      : `<select id="tsm-juz" class="inp" style="margin-top:0.75rem" onchange="TSM.juz = Number(this.value)">${Array.from({ length: 30 }, (_, i) => `<option value="${i + 1}"${TSM.juz === i + 1 ? ' selected' : ''}>الجزء ${arNum(i + 1)}</option>`).join('')}</select>`}
+    ${TSM.err ? `<p class="err-text" style="margin-top:0.6rem">${esc(TSM.err)}</p>` : ''}
+    <button type="button" class="btn btn-acc btn-block" style="margin-top:0.9rem;padding:0.85rem" ${TSM.loading ? 'disabled' : ''} onclick="tsmStart()">${TSM.loading ? 'جارٍ تحميل الآيات…' : 'ابدأ الأسئلة المفاجئة'}</button>
+  </section>`;
+}
+function tsmPaint() {
+  const host = document.getElementById('tsm-card');
+  if (!host || !TSM.q) return;
+  const q = TSM.q;
+  const ref = `سورة ${SURAHS[q.a.surah - 1]} — الآية ${arNum(q.a.ayah)}`;
+  let inner = '';
+  if (q.status === 'right') {
+    inner = `
+      <p class="font-quran" style="font-size:19px;line-height:2.3;text-align:center">﴿${tsmAyahHtml(q, true)}﴾</p>
+      <p style="text-align:center;margin-top:0.6rem;font-weight:800;color:var(--gold)">✅ أحسنت! سمّعتها صح</p>
+      <p class="xs dim" style="text-align:center;margin-top:0.2rem">${esc(ref)}</p>
+      <button type="button" class="btn btn-acc btn-block" style="margin-top:0.8rem;padding:0.8rem" onclick="tsmNewQuestion()">⏭ سؤال جديد</button>`;
+  } else if (q.status === 'wrong') {
+    inner = `
+      <p class="font-quran" style="font-size:19px;line-height:2.3;text-align:center">﴿${tsmAyahHtml(q, true)}﴾</p>
+      <div style="margin-top:0.7rem;border:1px solid #e5a13d;border-radius:0.75rem;padding:0.7rem">
+        <p style="font-weight:800">❌ وقفنا هنا</p>
+        <p class="sm" style="margin-top:0.3rem">قلت: «${esc(q.saidWrong)}» — والصح: «<strong class="font-quran" style="font-size:17px">${esc(q.raws[q.expWrongIdx] || '')}</strong>»</p>
+        <p class="xs dim" style="margin-top:0.3rem">${esc(ref)} — والصوت اللي شغال دلوقتي هو الآية الصح بصوت قارئك.</p>
+      </div>
+      <div style="display:flex;gap:0.5rem;margin-top:0.8rem">
+        <button type="button" class="btn" style="flex:1;padding:0.8rem;border:1px solid var(--gold)" onclick="tsmPlayCorrect()">🔊 اسمع الصح</button>
+        <button type="button" class="btn btn-acc" style="flex:1;padding:0.8rem" onclick="tsmNewQuestion()">⏭ سؤال جديد</button>
+      </div>`;
+  } else if (q.status === 'revealed') {
+    inner = `
+      <p class="font-quran" style="font-size:19px;line-height:2.3;text-align:center">﴿${tsmAyahHtml(q, true)}﴾</p>
+      <p class="xs dim" style="text-align:center;margin-top:0.4rem">${esc(ref)}</p>
+      <div style="display:flex;gap:0.5rem;margin-top:0.8rem">
+        <button type="button" class="btn" style="flex:1;padding:0.8rem;border:1px solid var(--gold)" onclick="tsmPlayCorrect()">🔊 اسمع الآية</button>
+        <button type="button" class="btn btn-acc" style="flex:1;padding:0.8rem" onclick="tsmNewQuestion()">⏭ سؤال جديد</button>
+      </div>`;
+  } else if (q.status === 'unsupported') {
+    inner = `
+      <p class="font-quran" style="font-size:19px;line-height:2.3;text-align:center">﴿${tsmAyahHtml(q, false)}﴾</p>
+      <p class="sm" style="text-align:center;margin-top:0.6rem">المتصفح ده مفيهوش سماع صوتي — جرّب تفتح الموقع من كروم على الموبايل. لحد كده تقدر تسمّع بصوتك وتكشف الآية بنفسك.</p>
+      <div style="display:flex;gap:0.5rem;margin-top:0.8rem">
+        <button type="button" class="btn" style="flex:1;padding:0.8rem;border:1px solid var(--gold)" onclick="tsmReveal()">👀 اكشف الآية</button>
+        <button type="button" class="btn btn-acc" style="flex:1;padding:0.8rem" onclick="tsmNewQuestion()">⏭ سؤال جديد</button>
+      </div>`;
+  } else if (q.status === 'denied') {
+    inner = `
+      <p class="font-quran" style="font-size:19px;line-height:2.3;text-align:center">﴿${tsmAyahHtml(q, false)}﴾</p>
+      <p class="sm" style="text-align:center;margin-top:0.6rem">لازم تسمح للموقع يستخدم المايك عشان يسمعك ويصحّحك — دوس «سماح» لما المتصفح يطلبها، وجرّب تاني.</p>
+      <div style="display:flex;gap:0.5rem;margin-top:0.8rem">
+        <button type="button" class="btn btn-acc" style="flex:1;padding:0.8rem" onclick="TSM.q.status = 'ready'; tsmPaint()">🎙️ جرّب تاني</button>
+        <button type="button" class="btn" style="flex:1;padding:0.8rem;border:1px solid var(--gold)" onclick="tsmReveal()">👀 اكشف الآية</button>
+      </div>`;
+  } else {
+    const listening = q.status === 'listening';
+    inner = `
+      <p class="sm dim" style="text-align:center">الآية دي من ${esc(tsmScopeLabel())} — سمّعها من حفظك، وأول كلمة باينة كتلميح</p>
+      <p class="font-quran" style="font-size:19px;line-height:2.3;text-align:center;margin-top:0.5rem">﴿${tsmAyahHtml(q, false)}﴾</p>
+      <p id="tsm-heard" class="sm" style="text-align:center;margin-top:0.5rem;min-height:1.4em">${q.heard ? '🎧 سمعتك بتقول: ' + esc(q.heard) : (listening ? '🎧 بسمعك… اتكلم' : '')}</p>
+      <div style="display:flex;gap:0.5rem;margin-top:0.6rem">
+        <button type="button" class="btn ${listening ? '' : 'btn-acc'}" style="flex:1;padding:0.85rem;${listening ? 'border:1px solid #e88' : ''}" onclick="tsmToggleListen()">${listening ? '⏹ وقّف' : '🎙️ سمّع — الموقع يسمعك ويصحّحك'}</button>
+        <button type="button" class="btn" style="padding:0.85rem 1rem;border:1px solid var(--gold)" onclick="tsmReveal()">👀 اكشف</button>
+      </div>`;
+  }
+  host.innerHTML = `<div style="border:1px solid var(--line);border-radius:0.9rem;padding:0.9rem">${inner}</div>`;
 }
 
 /* ================= Manasik — «مناسك الحج والعمرة» (Mohamed, 2026-11-30) */
