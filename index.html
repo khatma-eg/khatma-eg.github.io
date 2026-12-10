@@ -706,7 +706,7 @@ ul { padding: 0; list-style: none; }
    ================================================================ */
 const API_URL = 'https://script.google.com/macros/s/AKfycbwZVLvvTJwtZeqvyiuQXjdwT9WZajSdgAZhaNO2WVWRGPx55gRSCXbReYcCcWkiC58gUQ/exec';
 const MUSHAF_IMG_BASE = 'https://cdn.jsdelivr.net/gh/GovarJabbar/Quran-PNG@master';
-const SITE_BUILD = '20261208-71';
+const SITE_BUILD = '20261210-72';
 /* Self-update guard: a phone may keep showing a cached copy of an
    older build (an old tab or a restored session — the old design
    appears until a manual refresh). Quietly ask the server for the
@@ -5834,7 +5834,7 @@ function tsmPagesHtml(q) {
   }
   return q.pages.map(pg => `
     <div style="margin-top:0.5rem">
-      <div style="position:relative;width:100%;max-width:560px;margin:0 auto">
+      <div class="real-page" style="position:relative;width:100%;max-width:560px;margin:0 auto;border-radius:0.4rem">
         <img src="${MUSHAF_IMG_BASE}/${String(pg).padStart(3, '0')}.png" alt="صفحة ${arNum(pg)} من المصحف" style="display:block;width:100%;border-radius:0.4rem" loading="lazy">
         ${(perPage.get(pg) || []).join('')}
       </div>
